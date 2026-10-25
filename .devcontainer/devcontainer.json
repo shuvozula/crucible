@@ -1,0 +1,33 @@
+{
+    "name": "Crucible Development",
+    "build": {
+        "dockerfile": "Dockerfile"
+    },
+    "workspaceFolder": "/workspace/crucible",
+    "remoteUser": "developer",
+    "forwardPorts": [8080],
+    "mounts": [
+        {
+            "type": "bind",
+            "source": "${localWorkspaceFolder}",
+            "target": "/workspace/crucible"
+        }
+    ],
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "rust-lang.rust-analyzer",
+                "matklad.rust-analyzer",
+                "tamasfe.even-better-toml",
+                "serayuzgur.crates",
+                "ms-vscode.vscode-typescript-next"
+            ]
+        }
+    },
+    "containerEnv": {
+        "WORKDIR": "/workspace"
+    },
+    "remoteEnv": {
+        "WORKDIR": "/workspace"
+    }
+}

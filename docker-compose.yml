@@ -1,0 +1,15 @@
+services:
+  crucible-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: crucible-dev-container
+    ports:
+      - "8080:8080"
+      - "3000:3000"
+    volumes:
+      - .:/workspace/crucible
+    environment:
+      - PORT=8080
+      - NODE_ENV=development
+    user: "1001:1001"

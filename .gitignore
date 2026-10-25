@@ -1,0 +1,33 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# Optional dependencies
+/node_modules/*/node_modules
+
+# Build artifacts
+/target
+/backend/target
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Rust
+**/target/
+**/*.rs.bk
+
+# Frontend node_modules
+frontend/node_modules/
