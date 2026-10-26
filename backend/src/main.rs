@@ -1,4 +1,6 @@
-use actix_web::{web, App, HttpServer, HttpResponse, Result, middleware::Logger};
+mod server;
+
+use actix_web::{App, HttpServer};
 use std::env;
 
 #[actix_web::main]
@@ -9,14 +11,9 @@ async fn main() -> std::io::Result<()> {
 
     HttpServer::new(|| {
         App::new()
-            .wrap(Logger::default())
-            .route("/health", web::get().to(health_check))
+            .configure(server::config)
     })
     .bind(format!("127.0.0.1:{}", port))?
     .run()
     .await
-}
-
-async fn health_check() -> Result<HttpResponse> {
-    Ok(HttpResponse::Ok().json("Crucible Manufacturing Execution System API"))
 }

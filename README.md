@@ -8,6 +8,8 @@ A full-stack manufacturing execution system with Rust backend and React frontend
 crucible/
 ├── backend/          # Rust backend API
 │   ├── src/          # Source code
+│   ├── tests/        # Integration tests
+│   ├── .rustfmt.toml # Formatting configuration
 │   └── Cargo.toml    # Dependencies
 ├── frontend/         # React frontend
 │   ├── src/          # Source code
@@ -25,7 +27,7 @@ crucible/
 2. Open the project folder in VS Code
 3. Run "Dev Containers: Reopen in Container"
 4. The container will automatically set up:
-   - Rust 1.70 toolchain
+   - Rust 1.89 toolchain
    - Node.js environment
    - All necessary development tools
    - Proper workspace mounting
@@ -56,6 +58,40 @@ npm install
 npm run build
 ```
 
+## Testing
+
+The backend includes integration tests using Actix Web's test framework:
+
+### Running Tests
+```bash
+cd backend
+cargo test
+```
+
+### Test Structure
+- Integration tests in `tests/integration_test.rs`
+- Comprehensive endpoint testing for all API routes
+- JSON response validation for all endpoints
+
+## Linting and Formatting
+
+The project includes linting configuration to ensure code quality:
+
+### Available Tools
+- **Clippy**: Rust's linter for catching common mistakes
+- **rustfmt**: Code formatter for consistent style
+
+### Running Linters
+```bash
+# Run clippy linter
+cd backend
+cargo clippy
+
+# Format code with rustfmt
+cd backend
+cargo fmt
+```
+
 ## Deployment
 
 ### Kubernetes (using Kustomize)
@@ -65,7 +101,7 @@ kubectl apply -k deployment/overlays/dev
 
 ## API Endpoints
 
-- `/health` - Health check endpoint
+- `/health` - Health check endpoint (returns JSON)
 - `/production` - Production data endpoints
 - `/quality` - Quality inspection endpoints  
 - `/maintenance` - Maintenance scheduling endpoints
@@ -77,3 +113,4 @@ kubectl apply -k deployment/overlays/dev
 - Multi-stage Docker build process that combines both components
 - Development container for consistent environment across team members
 - Proper error handling, logging, and database connectivity support
+- All API responses return JSON format
