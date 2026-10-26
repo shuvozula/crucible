@@ -2,10 +2,10 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
-import Dashboard from './pages/Dashboard';
-import ProductionMonitor from './pages/ProductionMonitor';
-import QualityControl from './pages/QualityControl';
-import Maintenance from './pages/Maintenance';
+import Dashboard from './pages/Dashboard.tsx';
+import ProductionMonitor from './pages/ProductionMonitor.tsx';
+import QualityControl from './pages/QualityControl.tsx';
+import Maintenance from './pages/Maintenance.tsx';
 
 const theme = createTheme({
   palette: {
