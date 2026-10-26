@@ -9,11 +9,8 @@ async fn main() -> std::io::Result<()> {
 
     let port = env::var("PORT").unwrap_or_else(|_| "8080".to_string());
 
-    HttpServer::new(|| {
-        App::new()
-            .configure(server::config)
-    })
-    .bind(format!("127.0.0.1:{}", port))?
-    .run()
-    .await
+    HttpServer::new(|| App::new().configure(server::config))
+        .bind(format!("127.0.0.1:{}", port))?
+        .run()
+        .await
 }

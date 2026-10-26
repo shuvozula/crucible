@@ -6,10 +6,9 @@ use serde_json::Value;
 #[actix_web::test]
 async fn test_health_endpoint_returns_json() -> Result<()> {
     // Test that health endpoint returns proper JSON with correct structure
-    let app = test::init_service(
-        App::new()
-            .route("/health", actix_web::web::get().to(health_check))
-    ).await;
+    let app =
+        test::init_service(App::new().route("/health", actix_web::web::get().to(health_check)))
+            .await;
 
     let req = test::TestRequest::get().uri("/health").to_request();
     let resp = test::call_service(&app, req).await;
@@ -25,7 +24,10 @@ async fn test_health_endpoint_returns_json() -> Result<()> {
 
     // Validate the expected structure
     assert_eq!(parsed["status"].as_str(), Some("healthy"));
-    assert_eq!(parsed["message"].as_str(), Some("Crucible Manufacturing Execution System API"));
+    assert_eq!(
+        parsed["message"].as_str(),
+        Some("Crucible Manufacturing Execution System API")
+    );
     assert_eq!(parsed["version"].as_str(), Some("1.0.0"));
 
     Ok(())
@@ -34,10 +36,7 @@ async fn test_health_endpoint_returns_json() -> Result<()> {
 #[actix_web::test]
 async fn test_index_endpoint_returns_json() -> Result<()> {
     // Test that root endpoint returns proper JSON with correct structure
-    let app = test::init_service(
-        App::new()
-            .route("/", actix_web::web::get().to(index))
-    ).await;
+    let app = test::init_service(App::new().route("/", actix_web::web::get().to(index))).await;
 
     let req = test::TestRequest::get().uri("/").to_request();
     let resp = test::call_service(&app, req).await;
@@ -53,7 +52,10 @@ async fn test_index_endpoint_returns_json() -> Result<()> {
 
     // Validate the expected structure
     assert_eq!(parsed["status"].as_str(), Some("running"));
-    assert_eq!(parsed["message"].as_str(), Some("Welcome to Crucible Manufacturing Execution System API"));
+    assert_eq!(
+        parsed["message"].as_str(),
+        Some("Welcome to Crucible Manufacturing Execution System API")
+    );
     assert_eq!(parsed["version"].as_str(), Some("1.0.0"));
 
     Ok(())

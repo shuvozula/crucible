@@ -15,6 +15,9 @@ RUN apk add --no-cache \
 # Install oh-my-zsh
 RUN sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
 
+# Install rustfmt and clippy components
+RUN rustup component add rustfmt clippy
+
 # Set up working directory
 WORKDIR /workspace
 

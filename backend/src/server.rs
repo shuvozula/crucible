@@ -1,4 +1,4 @@
-use actix_web::{web, App, HttpResponse, Result, HttpServer, middleware::Logger};
+use actix_web::{middleware::Logger, web, App, HttpResponse, HttpServer, Result};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -35,19 +35,15 @@ pub async fn index() -> Result<HttpResponse> {
 
 pub fn config(cfg: &mut web::ServiceConfig) {
     cfg.route("/health", web::get().to(health_check))
-       .route("/", web::get().to(index));
+        .route("/", web::get().to(index));
 }
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
     env_logger::init();
 
-    HttpServer::new(|| {
-        App::new()
-            .wrap(Logger::default())
-            .configure(config)
-    })
-    .bind("127.0.0.1:8080")?
-    .run()
-    .await
+    HttpServer::new(|| App::new().wrap(Logger::default()).configure(config))
+        .bind("127.0.0.1:8080")?
+        .run()
+        .await
 }
