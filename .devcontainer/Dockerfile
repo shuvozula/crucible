@@ -1,7 +1,7 @@
 # Simple, stable devcontainer for Crucible
 FROM rust:1.89-alpine
 
-# Install development dependencies
+# Install comprehensive development dependencies including all necessary build tools and libraries
 RUN apk add --no-cache \
     curl \
     wget \
@@ -10,7 +10,15 @@ RUN apk add --no-cache \
     git \
     nodejs \
     npm \
-    zsh
+    zsh \
+    sqlite-dev \
+    pkgconfig \
+    openssl-dev \
+    libffi-dev \
+    musl-dev \
+    gcc \
+    g++ \
+    make
 
 # Install oh-my-zsh
 RUN sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended

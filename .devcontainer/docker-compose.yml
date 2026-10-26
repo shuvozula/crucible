@@ -2,14 +2,18 @@ services:
   crucible-dev:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: .devcontainer/Dockerfile
     container_name: crucible-dev-container
     ports:
       - "8080:8080"
       - "3000:3000"
     volumes:
       - .:/workspace/crucible
+      - ~/.ssh:/home/developer/.ssh:ro
     environment:
       - PORT=8080
       - NODE_ENV=development
+      - USER=developer
     user: "1001:1001"
+    stdin_open: true
+    tty: true

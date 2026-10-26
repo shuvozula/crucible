@@ -1,116 +1,89 @@
 # Crucible Manufacturing Execution System
 
-A full-stack manufacturing execution system with Rust backend and React frontend.
+This is a manufacturing execution system backend built with Rust using the Actix Web framework.
 
 ## Project Structure
 
 ```
-crucible/
-├── backend/          # Rust backend API
-│   ├── src/          # Source code
-│   ├── tests/        # Integration tests
-│   ├── .rustfmt.toml # Formatting configuration
-│   └── Cargo.toml    # Dependencies
-├── frontend/         # React frontend
-│   ├── src/          # Source code
-│   └── package.json  # Frontend dependencies
-├── deployment/       # Kubernetes manifests
-├── Dockerfile        # Multi-stage build for backend and frontend
-└── .devcontainer.json # Development container configuration
+.
+├── .devcontainer/          # Dev container configuration with predictable naming
+│   ├── devcontainer.json   # VS Code devcontainer configuration
+│   ├── Dockerfile          # Docker image definition
+│   ├── docker-compose.yml  # Docker Compose for predictable container names
+│   └── README.md           # Dev container documentation
+├── backend/                # Rust backend application
+│   ├── src/                # Source code
+│   ├── tests/              # Integration tests
+│   ├── Cargo.toml          # Cargo manifest
+│   ├── .rustfmt.toml       # Rust formatting configuration
+│   └── clippy.toml         # Clippy linting configuration
+├── frontend/               # Frontend application (React)
+├── deployment/             # Deployment configurations
+└── docs/                   # Project documentation
 ```
 
-## Development Setup
+## Development Environment
 
-### Using Dev Container (Recommended)
+### Dev Container Setup
 
-1. Install the Dev Containers extension in VS Code
-2. Open the project folder in VS Code
-3. Run "Dev Containers: Reopen in Container"
-4. The container will automatically set up:
-   - Rust 1.89 toolchain
-   - Node.js environment
-   - All necessary development tools
-   - Proper workspace mounting
+This project uses VS Code devcontainers with predictable container naming:
 
-### Manual Setup
+1. Open the project in VS Code
+2. When prompted, reopen in container
+3. The container will be named `crucible-dev-container` automatically
 
-1. Install Rust: `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`
-2. Install Node.js and npm
-3. Navigate to backend directory and run `cargo build`
+### Predictable Container Names
 
-## Building the Application
+The development environment is configured to use predictable container names through:
+- Docker Compose configuration in `.devcontainer/docker-compose.yml`
+- Fixed container name `crucible-dev-container` 
+- VS Code devcontainer integration with `runArgs`
 
-### Build Docker Image
+### Features
+
+- **Rust Backend**: Built with Actix Web framework
+- **JSON API Endpoints**: Consistent JSON response format
+- **Comprehensive Testing**: Integration tests for all endpoints
+- **Code Quality Tools**: rustfmt and clippy integrated
+- **Dev Container**: Pre-configured development environment
+
+### Running the Development Environment
+
 ```bash
-docker build -t crucible-app .
+# Using VS Code:
+# - Open project in VS Code
+# - Reopen in container when prompted
+
+# Using Docker Compose directly:
+cd .devcontainer
+docker-compose up -d
 ```
 
-### Build Backend Only
-```bash
-cd backend
-cargo build --release
-```
+## API Endpoints
 
-### Build Frontend Only
-```bash
-cd frontend
-npm install
-npm run build
-```
+- `GET /health` - Health check endpoint returning JSON
+- `GET /` - Root endpoint returning JSON
 
 ## Testing
 
-The backend includes integration tests using Actix Web's test framework:
+Integration tests are included in the `backend/tests/` directory. Run tests with:
 
-### Running Tests
 ```bash
 cd backend
 cargo test
 ```
 
-### Test Structure
-- Integration tests in `tests/integration_test.rs`
-- Comprehensive endpoint testing for all API routes
-- JSON response validation for all endpoints
+## Code Quality
 
-## Linting and Formatting
+The project includes:
+- **rustfmt**: Automatic code formatting (stable features only)
+- **clippy**: Linting and code quality checks
+- All tools properly configured in devcontainer
 
-The project includes linting configuration to ensure code quality:
+## Contributing
 
-### Available Tools
-- **Clippy**: Rust's linter for catching common mistakes
-- **rustfmt**: Code formatter for consistent style
-
-### Running Linters
-```bash
-# Run clippy linter
-cd backend
-cargo clippy
-
-# Format code with rustfmt
-cd backend
-cargo fmt
-```
-
-## Deployment
-
-### Kubernetes (using Kustomize)
-```bash
-kubectl apply -k deployment/overlays/dev
-```
-
-## API Endpoints
-
-- `/health` - Health check endpoint (returns JSON)
-- `/production` - Production data endpoints
-- `/quality` - Quality inspection endpoints  
-- `/maintenance` - Maintenance scheduling endpoints
-
-## Features
-
-- Modular backend architecture with proper separation of concerns
-- Full Kubernetes deployment configuration with Kustomize
-- Multi-stage Docker build process that combines both components
-- Development container for consistent environment across team members
-- Proper error handling, logging, and database connectivity support
-- All API responses return JSON format
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Ensure all tests pass
+5. Submit a pull request

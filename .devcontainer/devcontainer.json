@@ -16,11 +16,11 @@
     "customizations": {
         "vscode": {
             "extensions": [
-                "rust-lang.rust-analyzer",
-                "matklad.rust-analyzer",
-                "tamasfe.even-better-toml",
-                "serayuzgur.crates",
-                "ms-vscode.vscode-typescript-next"
+                "CodeLLDB.vscode-lldb",
+                "ms-vscode.vscode-typescript-next",
+                "ms-vscode.vscode-go",
+                "serayuzgur.crates-io",
+                "tamasfe.even-better-toml"
             ]
         }
     },
@@ -29,5 +29,9 @@
     },
     "remoteEnv": {
         "WORKDIR": "/workspace"
-    }
+    },
+    "runArgs": [
+        "--name",
+        "crucible-dev-container"
+    ]
 }
