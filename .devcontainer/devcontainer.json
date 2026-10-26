@@ -1,17 +1,13 @@
 {
     "name": "Crucible Development",
-    "build": {
-        "dockerfile": "Dockerfile"
-    },
-    "workspaceFolder": "/workspace/crucible",
+    "dockerComposeFile": [
+        "./docker-compose.yml"
+    ],
+    "service": "crucible-dev",
+    "workspaceFolder": "/workspace",
     "remoteUser": "developer",
-    "forwardPorts": [8080],
-    "mounts": [
-        {
-            "type": "bind",
-            "source": "${localWorkspaceFolder}",
-            "target": "/workspace/crucible"
-        }
+    "forwardPorts": [
+        8080
     ],
     "customizations": {
         "vscode": {
@@ -21,17 +17,10 @@
                 "ms-vscode.vscode-go",
                 "serayuzgur.crates-io",
                 "tamasfe.even-better-toml"
-            ]
+            ],
+            "settings": {
+                "dev.containers.dockerCredentialHelper": false
+            }
         }
-    },
-    "containerEnv": {
-        "WORKDIR": "/workspace"
-    },
-    "remoteEnv": {
-        "WORKDIR": "/workspace"
-    },
-    "runArgs": [
-        "--name",
-        "crucible-dev-container"
-    ]
+    }
 }

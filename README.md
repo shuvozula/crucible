@@ -1,89 +1,54 @@
-# Crucible Manufacturing Execution System
+# Crucible Development Container
 
-This is a manufacturing execution system backend built with Rust using the Actix Web framework.
+## Overview
 
-## Project Structure
+This repository contains the devcontainer configuration for Crucible development. The setup has been optimized to work reliably with VS Code and avoid permission issues that were occurring with automatic feature installation.
 
-```
-.
-├── .devcontainer/          # Dev container configuration with predictable naming
-│   ├── devcontainer.json   # VS Code devcontainer configuration
-│   ├── Dockerfile          # Docker image definition
-│   ├── docker-compose.yml  # Docker Compose for predictable container names
-│   └── README.md           # Dev container documentation
-├── backend/                # Rust backend application
-│   ├── src/                # Source code
-│   ├── tests/              # Integration tests
-│   ├── Cargo.toml          # Cargo manifest
-│   ├── .rustfmt.toml       # Rust formatting configuration
-│   └── clippy.toml         # Clippy linting configuration
-├── frontend/               # Frontend application (React)
-├── deployment/             # Deployment configurations
-└── docs/                   # Project documentation
-```
+## Key Changes Made
 
-## Development Environment
+1. **Switched to Alpine base image** (`rust:1.89-alpine`) for better compatibility
+2. **Used developer user instead of root** to maintain proper permissions
+3. **Removed problematic DooD features** that were causing permission errors
+4. **Added Docker socket mounting** for host Docker access without requiring DooD
+5. **Configured bash shell** to avoid zsh colorization issues
 
-### Dev Container Setup
+## Configuration Files
 
-This project uses VS Code devcontainers with predictable container naming:
+### .devcontainer/Dockerfile
+- Uses Alpine Linux base image
+- Installs all necessary development dependencies
+- Creates developer user with proper permissions
+- Sets bash as default shell
 
-1. Open the project in VS Code
-2. When prompted, reopen in container
-3. The container will be named `crucible-dev-container` automatically
+### .devcontainer/docker-compose.yml
+- Uses network_mode: host for direct port access
+- Mounts Docker socket for host Docker access
+- Sets proper user permissions
+- Exposes necessary ports (8080, 3000)
 
-### Predictable Container Names
+### .devcontainer/devcontainer.json
+- Configures VS Code devcontainer settings
+- Enables proper extension support
+- Disables docker credential helper to avoid conflicts
 
-The development environment is configured to use predictable container names through:
-- Docker Compose configuration in `.devcontainer/docker-compose.yml`
-- Fixed container name `crucible-dev-container` 
-- VS Code devcontainer integration with `runArgs`
+## Usage
 
-### Features
+1. Open this project in VS Code
+2. VS Code will automatically detect and use the devcontainer configuration
+3. The container will start with all necessary dependencies pre-installed
 
-- **Rust Backend**: Built with Actix Web framework
-- **JSON API Endpoints**: Consistent JSON response format
-- **Comprehensive Testing**: Integration tests for all endpoints
-- **Code Quality Tools**: rustfmt and clippy integrated
-- **Dev Container**: Pre-configured development environment
+## Troubleshooting
 
-### Running the Development Environment
+If you encounter issues:
+1. Ensure Docker Desktop is running
+2. Verify that VS Code has devcontainer extension installed
+3. Check that your user has proper permissions to access Docker socket
+4. If problems persist, try rebuilding the container: `Ctrl+Shift+P` → "Dev Containers: Rebuild Container"
 
-```bash
-# Using VS Code:
-# - Open project in VS Code
-# - Reopen in container when prompted
+## Features
 
-# Using Docker Compose directly:
-cd .devcontainer
-docker-compose up -d
-```
-
-## API Endpoints
-
-- `GET /health` - Health check endpoint returning JSON
-- `GET /` - Root endpoint returning JSON
-
-## Testing
-
-Integration tests are included in the `backend/tests/` directory. Run tests with:
-
-```bash
-cd backend
-cargo test
-```
-
-## Code Quality
-
-The project includes:
-- **rustfmt**: Automatic code formatting (stable features only)
-- **clippy**: Linting and code quality checks
-- All tools properly configured in devcontainer
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Ensure all tests pass
-5. Submit a pull request
+- Full Rust development environment with rustfmt and clippy
+- Node.js and npm for frontend development
+- Git and SSH support
+- All necessary build tools and libraries
+- Direct access to host Docker daemon

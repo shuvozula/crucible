@@ -1,19 +1,21 @@
 services:
   crucible-dev:
+    container_name: crucible-dev-container
     build:
       context: .
-      dockerfile: .devcontainer/Dockerfile
-    container_name: crucible-dev-container
+      dockerfile: Dockerfile
+    working_dir: /workspace
+    network_mode: host
+    user: "developer"
+    privileged: true
     ports:
       - "8080:8080"
       - "3000:3000"
-    volumes:
-      - .:/workspace/crucible
-      - ~/.ssh:/home/developer/.ssh:ro
     environment:
       - PORT=8080
       - NODE_ENV=development
-      - USER=developer
-    user: "1001:1001"
-    stdin_open: true
-    tty: true
+    volumes:
+      - ../:/workspace
+      - ~/.ssh:/home/developer/.ssh:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: sleep infinity

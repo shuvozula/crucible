@@ -10,7 +10,7 @@ RUN apk add --no-cache \
     git \
     nodejs \
     npm \
-    zsh \
+    bash \
     sqlite-dev \
     pkgconfig \
     openssl-dev \
@@ -20,25 +20,21 @@ RUN apk add --no-cache \
     g++ \
     make
 
-# Install oh-my-zsh
-RUN sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
-
 # Install rustfmt and clippy components
 RUN rustup component add rustfmt clippy
 
 # Set up working directory
 WORKDIR /workspace
 
-# Create developer user
-RUN adduser -D -u 1001 developer
-USER developer
-ENV USER=developer
-ENV HOME=/home/developer
-ENV PATH="/home/developer/.cargo/bin:$PATH"
+# Set up user and proper home directory permissions for developer user
+RUN adduser -D developer && \
+    mkdir -p /home/developer/.cargo && \
+    chown -R developer:developer /home/developer/.cargo && \
+    chmod -R 755 /home/developer/.cargo
 
-# Set the default shell to zsh
-SHELL ["/bin/zsh", "-c"]
+# Set the default shell to bash
+SHELL ["/bin/bash", "-c"]
 
 EXPOSE 8080
 
-CMD ["/bin/zsh"]
+CMD ["/bin/bash"]
