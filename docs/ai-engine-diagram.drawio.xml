@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxGraphModel dx="1426" dy="793" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" background="#ffffff" math="0" shadow="0">
+  <root>
+    <mxCell id="0"/>
+    <mxCell id="1" parent="0"/>
+    <mxCell id="2" value="CRUCIBLE AI ENGINE" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+      <mxGeometry x="340" y="80" width="160" height="50" as="geometry"/>
+    </mxCell>
+    <mxCell id="3" value="REQUIREMENT ANALYSIS AGENT" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+      <mxGeometry x="40" y="180" width="120" height="60" as="geometry"/>
+    </mxCell>
+    <mxCell id="4" value="MODULE GENERATION AGENT" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+      <mxGeometry x="230" y="180" width="120" height="60" as="geometry"/>
+    </mxCell>
+    <mxCell id="5" value="SPECIFICATION ENGINE AGENT" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+      <mxGeometry x="420" y="180" width="120" height="60" as="geometry"/>
+    </mxCell>
+    <mxCell id="6" value="INTEGRATION AGENT" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+      <mxGeometry x="610" y="180" width="120" height="60" as="geometry"/>
+    </mxCell>
+    <mxCell id="7" value="PRODUCTION MANAGEMENT MODULE" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+      <mxGeometry x="40" y="320" width="120" height="60" as="geometry"/>
+    </mxCell>
+    <mxCell id="8" value="QUALITY MANAGEMENT MODULE" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+      <mxGeometry x="230" y="320" width="120" height="60" as="geometry"/>
+    </mxCell>
+    <mxCell id="9" value="MAINTENANCE MANAGEMENT MODULE" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+      <mxGeometry x="420" y="320" width="120" height="60" as="geometry"/>
+    </mxCell>
+    <mxCell id="10" value="INVENTORY MANAGEMENT MODULE" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+      <mxGeometry x="610" y="320" width="120" height="60" as="geometry"/>
+    </mxCell>
+    <mxCell id="11" value="SUPPLY CHAIN INTEGRATION MODULE" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+      <mxGeometry x="40" y="430" width="120" height="60" as="geometry"/>
+    </mxCell>
+    <mxCell id="12" value="RESOURCE MANAGEMENT MODULE" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+      <mxGeometry x="230" y="430" width="120" height="60" as="geometry"/>
+    </mxCell>
+    <mxCell id="13" value="DATA ANALYTICS &amp;amp; REPORTING MODULE" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+      <mxGeometry x="420" y="430" width="120" height="60" as="geometry"/>
+    </mxCell>
+    <mxCell id="14" value="COMPLIANCE &amp;amp; DOCUMENTATION MODULE" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+      <mxGeometry x="610" y="430" width="120" height="60" as="geometry"/>
+    </mxCell>
+    <mxCell id="15" value="TRACEABILITY &amp;amp; TRACKING MODULE" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+      <mxGeometry x="40" y="540" width="120" height="60" as="geometry"/>
+    </mxCell>
+    <mxCell id="16" value="FINANCIAL MANAGEMENT MODULE" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+      <mxGeometry x="230" y="540" width="120" height="60" as="geometry"/>
+    </mxCell>
+    <mxCell id="17" value="" style="endArrow=none;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="2" target="3">
+      <mxGeometry width="50" height="50" relative="1" as="geometry">
+        <mxPoint x="40" y="670" as="sourcePoint"/>
+        <mxPoint x="90" y="620" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="18" value="" style="endArrow=none;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="2" target="4">
+      <mxGeometry width="50" height="50" relative="1" as="geometry">
+        <mxPoint x="40" y="670" as="sourcePoint"/>
+        <mxPoint x="90" y="620" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="19" value="" style="endArrow=none;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="2" target="5">
+      <mxGeometry width="50" height="50" relative="1" as="geometry">
+        <mxPoint x="40" y="670" as="sourcePoint"/>
+        <mxPoint x="90" y="620" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="20" value="" style="endArrow=none;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="2" target="6">
+      <mxGeometry width="50" height="50" relative="1" as="geometry">
+        <mxPoint x="40" y="670" as="sourcePoint"/>
+        <mxPoint x="90" y="620" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="21" value="" style="endArrow=none;html=1;exitX=0.5;exitY=1;" edge="1" parent="1" source="3">
+      <mxGeometry width="50" height="50" relative="1" as="geometry">
+        <mxPoint x="40" y="670" as="sourcePoint"/>
+        <mxPoint x="100" y="290" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="22" value="" style="endArrow=none;html=1;exitX=0.5;exitY=1;" edge="1" parent="1" source="4">
+      <mxGeometry width="50" height="50" relative="1" as="geometry">
+        <mxPoint x="40" y="670" as="sourcePoint"/>
+        <mxPoint x="290" y="290" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="23" value="" style="endArrow=none;html=1;exitX=0.5;exitY=1;" edge="1" parent="1" source="5">
+      <mxGeometry width="50" height="50" relative="1" as="geometry">
+        <mxPoint x="40" y="670" as="sourcePoint"/>
+        <mxPoint x="480" y="290" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="24" value="" style="endArrow=none;html=1;exitX=0.5;exitY=1;" edge="1" parent="1" source="6">
+      <mxGeometry width="50" height="50" relative="1" as="geometry">
+        <mxPoint x="40" y="670" as="sourcePoint"/>
+        <mxPoint x="670" y="290" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="25" value="" style="endArrow=none;html=1;exitX=0.5;exitY=1;" edge="1" parent="1" source="7">
+      <mxGeometry width="50" height="50" relative="1" as="geometry">
+        <mxPoint x="40" y="670" as="sourcePoint"/>
+        <mxPoint x="100" y="430" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="26" value="" style="endArrow=none;html=1;exitX=0.5;exitY=1;" edge="1" parent="1" source="8">
+      <mxGeometry width="50" height="50" relative="1" as="geometry">
+        <mxPoint x="40" y="670" as="sourcePoint"/>
+        <mxPoint x="290" y="430" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="27" value="" style="endArrow=none;html=1;exitX=0.5;exitY=1;" edge="1" parent="1" source="9">
+      <mxGeometry width="50" height="50" relative="1" as="geometry">
+        <mxPoint x="40" y="670" as="sourcePoint"/>
+        <mxPoint x="480" y="430" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="28" value="" style="endArrow=none;html=1;exitX=0.5;exitY=1;" edge="1" parent="1" source="10">
+      <mxGeometry width="50" height="50" relative="1" as="geometry">
+        <mxPoint x="40" y="670" as="sourcePoint"/>
+        <mxPoint x="670" y="430" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="29" value="" style="endArrow=none;html=1;exitX=0.5;exitY=1;" edge="1" parent="1" source="11">
+      <mxGeometry width="50" height="50" relative="1" as="geometry">
+        <mxPoint x="40" y="670" as="sourcePoint"/>
+        <mxPoint x="100" y="540" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="30" value="" style="endArrow=none;html=1;exitX=0.5;exitY=1;" edge="1" parent="1" source="12">
+      <mxGeometry width="50" height="50" relative="1" as="geometry">
+        <mxPoint x="40" y="670" as="sourcePoint"/>
+        <mxPoint x="290" y="540" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="31" value="" style="endArrow=none;html=1;exitX=0.5;exitY=1;" edge="1" parent="1" source="13">
+      <mxGeometry width="50" height="50" relative="1" as="geometry">
+        <mxPoint x="40" y="670" as="sourcePoint"/>
+        <mxPoint x="480" y="540" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="32" value="" style="endArrow=none;html=1;exitX=0.5;exitY=1;" edge="1" parent="1" source="14">
+      <mxGeometry width="50" height="50" relative="1" as="geometry">
+        <mxPoint x="40" y="670" as="sourcePoint"/>
+        <mxPoint x="670" y="540" as="targetPoint"/>
+      </mxGeometry>
+    </mxCell>
+  </root>
+</mxGraphModel>
