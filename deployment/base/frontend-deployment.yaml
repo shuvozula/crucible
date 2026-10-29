@@ -16,9 +16,9 @@ spec:
     spec:
       containers:
       - name: frontend
-        image: crucible-frontend:latest
+        image: crucible-frontend
         ports:
-        - containerPort: 3000
+        - containerPort: 80
         resources:
           requests:
             memory: "64Mi"
@@ -36,5 +36,5 @@ spec:
     app: crucible-frontend
   ports:
   - port: 80
-    targetPort: 3000
+    targetPort: 80
   type: ClusterIP

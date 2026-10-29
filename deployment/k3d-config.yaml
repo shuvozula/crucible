@@ -1,0 +1,27 @@
+# k3d cluster configuration that uses host Docker daemon
+#
+# This configuration ensures that k3d uses the host's Docker daemon
+# instead of maintaining its own internal registry
+
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: crucible-k8s
+servers: 1
+agents: 0
+image: rancher/k3s:v1.28.6-k3s1
+ports:
+  - port: 8080:8080
+    nodeFilters:
+      - loadbalancer
+# Use host Docker daemon instead of internal registry
+options:
+  k3d:
+    # This allows access to the host Docker daemon
+    wait: true
+    timeout: 60s
+registries:
+  create:
+    name: crucible-registry # Name of the registry container (k3d will prefix with k3d-)
+    host: 0.0.0.0           # Network interface to listen on
+    hostPort: "5001"        # Port exposed on your local machine (e.g., localhost:5000)

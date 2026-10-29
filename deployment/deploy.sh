@@ -1,0 +1,97 @@
+#!/bin/bash
+
+# Deployment Script for Crucible
+# Builds images and deploys to k3d cluster
+
+set -e  # Exit on any error
+
+echo "=== Crucible Deployment Script ==="
+
+# Check if cluster is available
+echo ""
+echo "Checking cluster availability..."
+if ! k3d cluster list crucible-k8s >/dev/null 2>&1; then
+    echo "❌ Kubernetes cluster not available"
+    echo "Creating k3d cluster with configuration..."
+
+    # Create cluster using config file
+    k3d cluster create crucible-k8s --config deployment/k3d-config.yaml || {
+        echo "❌ Failed to create k3d cluster"
+        exit 1
+    }
+
+    echo "✅ Cluster created successfully"
+else
+    echo "✅ Cluster already exists"
+fi
+echo "✅ Cluster is available"
+
+# Get the registry address - use the port mapping directly
+REGISTRY="localhost:5001"
+
+# Build backend image
+echo ""
+echo "Building backend image..."
+cd /Users/shuvo/projects/crucible
+
+# Check if backend binary exists
+if [ ! -f "./backend/target/release/crucible-backend" ]; then
+    echo "⚠️ Backend binary not found, building now..."
+    cd ./backend
+    cargo clean && cargo build --release
+    cd ..
+fi
+
+echo "Building backend Docker image..."
+docker build -t crucible-backend:latest -f deployment/Dockerfile.backend .
+
+# Tag and push backend image to k3d registry
+echo ""
+echo "Tagging and pushing backend image to registry..."
+docker tag crucible-backend:latest ${REGISTRY}/crucible-backend:latest
+docker push ${REGISTRY}/crucible-backend:latest
+
+# Build frontend image (we'll use the existing build from devcontainer)
+echo ""
+echo "Building frontend image..."
+docker build -t crucible-frontend:latest -f deployment/Dockerfile.frontend .
+
+# Tag and push frontend image to k3d registry
+echo ""
+echo "Tagging and pushing frontend image to registry..."
+docker tag crucible-frontend:latest ${REGISTRY}/crucible-frontend:latest
+docker push ${REGISTRY}/crucible-frontend:latest
+
+echo ""
+echo "Images built and pushed successfully!"
+echo "  - crucible-backend:latest"
+echo "  - crucible-frontend:latest"
+
+# Deploy to kubernetes
+echo ""
+echo "Deploying to kubernetes cluster..."
+kubectl apply -k deployment/overlays/dev
+
+if [ $? -ne 0 ]; then
+    echo "❌ Deployment failed"
+    exit 1
+fi
+
+echo ""
+echo "✅ Deployment completed successfully!"
+
+# Show deployment status
+echo ""
+echo "Checking deployment status..."
+kubectl get pods
+
+echo ""
+echo "=== Deployment Summary ==="
+echo "Backend service: crucible-backend-svc (port 8080)"
+echo "Frontend service: crucible-frontend-svc (port 3000)"
+echo "Ingress configured for crucible.local"
+
+echo ""
+echo "To test locally:"
+echo "- Port forward backend: kubectl port-forward svc/crucible-backend-svc 8080:8080"
+echo "- Port forward frontend: kubectl port-forward svc/crucible-frontend-svc 3000:3000"

@@ -1,0 +1,52 @@
+# Multi-stage Dockerfile for Crucible Backend - Production Build
+
+# Stage 1: Build the Rust binary
+FROM rust:1.89-alpine AS builder
+
+# Install ca-certificates for HTTPS connections
+RUN apk --no-cache add ca-certificates
+
+# Install system dependencies needed for building
+RUN apk add --no-cache musl-dev gcc g++ make libc-dev
+
+# Create non-root user
+RUN adduser -D -u 1002 crucible
+
+WORKDIR /home/crucible
+
+# Copy the Cargo files first for better caching
+COPY backend/Cargo.toml ./
+
+# Copy source code
+COPY backend/src ./src
+
+# Build the release binary
+RUN cargo clean && \
+    cargo build --release
+
+# Stage 2: Runtime image
+FROM rust:1.89-alpine AS runtime
+
+# Install ca-certificates for HTTPS connections
+RUN apk --no-cache add ca-certificates
+
+# Create non-root user
+RUN adduser -D -u 1002 crucible
+
+WORKDIR /home/crucible
+
+# Copy the built binary from the builder stage
+COPY --from=builder /home/crucible/target/release/crucible-backend .
+
+# Expose the port that the backend listens on
+EXPOSE 8080
+
+# Set environment variables
+ENV PORT=8080
+ENV RUST_LOG=info
+
+# Use non-root user
+USER crucible
+
+# Default command - run the backend server
+CMD ["./crucible-backend"]

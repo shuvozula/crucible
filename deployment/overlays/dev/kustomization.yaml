@@ -23,8 +23,8 @@ secretGenerator:
 
 images:
 - name: crucible-backend
-  newName: crucible-backend
+  newName: crucible-registry:5000/crucible-backend
   newTag: latest
 - name: crucible-frontend
-  newName: crucible-frontend
+  newName: crucible-registry:5000/crucible-frontend
   newTag: latest

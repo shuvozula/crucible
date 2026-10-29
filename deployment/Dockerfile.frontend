@@ -1,0 +1,35 @@
+# Multi-stage Dockerfile for Crucible Frontend - Production Build
+
+# Stage 1: Builder
+FROM node:20-alpine AS builder
+
+# Set working directory
+WORKDIR /app
+
+# Copy package files first for better caching
+COPY ./frontend/package*.json ./
+
+# Install dependencies (including dev dependencies needed for build)
+# Use npm install with --no-package-lock to avoid lock file issues entirely
+RUN npm install --no-package-lock
+
+# Copy all frontend source files
+COPY ./frontend .
+
+# Build the React application
+RUN npm run build
+
+# Stage 2: Runtime
+FROM nginx:alpine
+
+# Copy the built static files from builder stage
+COPY --from=builder /app/build /usr/share/nginx/html
+
+# Copy nginx configuration
+COPY ./deployment/nginx.conf /etc/nginx/nginx.conf
+
+# Expose port for serving static files
+EXPOSE 80
+
+# Start nginx
+CMD ["nginx", "-g", "daemon off;"]
