@@ -1,0 +1,223 @@
+// Users table
+// Stores system user information including operator, manager, engineer, and admin roles.
+// Links to work orders and quality control records through assigned_to and inspector_id fields.
+Table users {
+  id int [pk, increment]
+  username varchar(50) [unique]
+  email varchar(255) [unique]
+  password_hash varchar(255)
+  first_name varchar(100)
+  last_name varchar(100)
+  role varchar(50) // 'operator', 'manager', 'engineer', 'admin'
+  department varchar(100)
+  is_active boolean [default: true]
+  created_at timestamp [default: `CURRENT_TIMESTAMP`]
+  updated_at timestamp [default: `CURRENT_TIMESTAMP`]
+}
+
+// Assets table
+// Represents physical manufacturing assets including products, components, and raw materials.
+// Serves as the master catalog for all items in the manufacturing process.
+// Linked to work orders, manufacturing orders, purchase order items, MBOMs, work instructions, and quality control records.
+Table assets {
+  id int [pk, increment]
+  asset_code varchar(50) [unique]
+  name varchar(255)
+  description text
+  category varchar(100)
+  unit_of_measure varchar(20)
+  weight decimal(10, 3)
+  dimensions varchar(100)
+  status varchar(20) [default: 'active'] // 'active', 'inactive', 'discontinued'
+  created_at timestamp [default: `CURRENT_TIMESTAMP`]
+  updated_at timestamp [default: `CURRENT_TIMESTAMP`]
+}
+
+// Work Centers table
+// Defines manufacturing work centers or production areas with their capabilities and locations.
+// Links to manufacturing orders and production runs through work_center_id field.
+Table work_centers {
+  id int [pk, increment]
+  code varchar(50) [unique]
+  name varchar(255)
+  description text
+  location varchar(100)
+  capacity integer
+  is_active boolean [default: true]
+  created_at timestamp [default: `CURRENT_TIMESTAMP`]
+  updated_at timestamp [default: `CURRENT_TIMESTAMP`]
+}
+
+// Work Orders table
+// Tracks individual work orders that define what needs to be manufactured or produced.
+// Links to assets (what's being made), users (assigned operator), and manufacturing orders.
+Table work_orders {
+  id int [pk, increment]
+  work_order_number varchar(50) [unique]
+  asset_id int [ref: > assets.id]
+  quantity decimal(10, 3)
+  priority varchar(20) [default: 'medium'] // 'low', 'medium', 'high', 'urgent'
+  status varchar(20) [default: 'pending'] // 'pending', 'approved', 'in_progress', 'completed', 'cancelled'
+  planned_start_date date
+  planned_end_date date
+  actual_start_date timestamp
+  actual_end_date timestamp
+  assigned_to int [ref: > users.id]
+  notes text
+  created_at timestamp [default: `CURRENT_TIMESTAMP`]
+  updated_at timestamp [default: `CURRENT_TIMESTAMP`]
+}
+
+// Manufacturing Orders table
+// Represents the formal manufacturing process for a specific product or asset.
+// Links to work orders (source), assets (what's being made), work centers, and users.
+Table manufacturing_orders {
+  id int [pk, increment]
+  mo_number varchar(50) [unique]
+  work_order_id int [ref: > work_orders.id]
+  asset_id int [ref: > assets.id]
+  quantity decimal(10, 3)
+  status varchar(20) [default: 'draft'] // 'draft', 'approved', 'in_progress', 'completed', 'cancelled'
+  planned_start_date date
+  planned_end_date date
+  actual_start_date timestamp
+  actual_end_date timestamp
+  work_center_id int [ref: > work_centers.id]
+  assigned_to int [ref: > users.id]
+  notes text
+  created_at timestamp [default: `CURRENT_TIMESTAMP`]
+  updated_at timestamp [default: `CURRENT_TIMESTAMP`]
+}
+
+// Purchase Orders table
+// Manages procurement activities for raw materials, components, or services needed for production.
+// Links to purchase order items and suppliers (via supplier_name/supplier_id fields).
+Table purchase_orders {
+  id int [pk, increment]
+  po_number varchar(50) [unique]
+  supplier_name varchar(255)
+  supplier_id integer
+  order_date date
+  delivery_date date
+  status varchar(20) [default: 'pending'] // 'pending', 'approved', 'in_progress', 'received', 'cancelled'
+  total_amount decimal(12, 2)
+  currency varchar(3) [default: 'USD']
+  notes text
+  created_at timestamp [default: `CURRENT_TIMESTAMP`]
+  updated_at timestamp [default: `CURRENT_TIMESTAMP`]
+}
+
+// Purchase Order Items table
+// Links purchase orders to specific assets/components being purchased with pricing details.
+// Connects to purchase_orders and assets tables.
+Table purchase_order_items {
+  id int [pk, increment]
+  purchase_order_id int [ref: > purchase_orders.id]
+  asset_id int [ref: > assets.id]
+  quantity decimal(10, 3)
+  unit_price decimal(10, 2)
+  total_price decimal(12, 2)
+  delivery_date date
+  notes text
+}
+
+// MBOM (Manufacturing Bill of Materials) table
+// Defines the hierarchical structure of components required to manufacture a product.
+// Links to assets (the finished good), users (created by), and mbom_items (components).
+Table mboms {
+  id int [pk, increment]
+  asset_id int [ref: > assets.id]
+  version varchar(20)
+  description text
+  effective_date date
+  status varchar(20) [default: 'active'] // 'active', 'inactive', 'draft'
+  created_by int [ref: > users.id]
+  created_at timestamp [default: `CURRENT_TIMESTAMP`]
+  updated_at timestamp [default: `CURRENT_TIMESTAMP`]
+}
+
+// MBOM Items table (Many-to-Many relationship)
+// Links manufacturing bills of materials to their component parts with quantities and specifications.
+// Connects mboms to assets (components) through component_asset_id.
+Table mbom_items {
+  id int [pk, increment]
+  mbom_id int [ref: > mboms.id]
+  component_asset_id int [ref: > assets.id]
+  quantity decimal(10, 3)
+  unit_of_measure varchar(20)
+  bom_level integer [default: 1]
+  sequence_number integer
+  notes text
+}
+
+// Work Instructions table
+// Contains detailed step-by-step instructions for manufacturing or assembling products.
+// Links to assets (what's being assembled), users (created by/approved by), and work_instruction_steps.
+Table work_instructions {
+  id int [pk, increment]
+  asset_id int [ref: > assets.id]
+  version varchar(20)
+  title varchar(255)
+  description text
+  content text // Could be HTML or markdown
+  status varchar(20) [default: 'draft'] // 'draft', 'approved', 'active', 'obsolete'
+  created_by int [ref: > users.id]
+  approved_by int [ref: > users.id]
+  approved_at timestamp
+  effective_date date
+  created_at timestamp [default: `CURRENT_TIMESTAMP`]
+  updated_at timestamp [default: `CURRENT_TIMESTAMP`]
+}
+
+// Work Instruction Steps table
+// Breaks down work instructions into individual steps with specific details and requirements.
+// Connects to work_instructions through work_instruction_id.
+Table work_instruction_steps {
+  id int [pk, increment]
+  work_instruction_id int [ref: > work_instructions.id]
+  step_number integer
+  description text
+  required_tools text
+  safety_precautions text
+  quality_checkpoints text
+  estimated_time decimal(5, 2) // in minutes
+  sequence_number integer
+  created_at timestamp [default: `CURRENT_TIMESTAMP`]
+  updated_at timestamp [default: `CURRENT_TIMESTAMP`]
+}
+
+// Production Runs table (Tracks actual manufacturing)
+// Records the execution of manufacturing orders in work centers with operator details.
+// Links to manufacturing_orders, work_centers, and users (operators).
+Table production_runs {
+  id int [pk, increment]
+  manufacturing_order_id int [ref: > manufacturing_orders.id]
+  work_center_id int [ref: > work_centers.id]
+  operator_id int [ref: > users.id]
+  start_time timestamp
+  end_time timestamp
+  actual_quantity decimal(10, 3)
+  status varchar(20) [default: 'in_progress'] // 'planned', 'in_progress', 'completed', 'cancelled'
+  notes text
+  created_at timestamp [default: `CURRENT_TIMESTAMP`]
+  updated_at timestamp [default: `CURRENT_TIMESTAMP`]
+}
+
+// Quality Control Records table
+// Documents quality inspections performed during or after production runs.
+// Links to production_runs, assets (inspected item), and users (inspectors).
+Table quality_control_records {
+  id int [pk, increment]
+  production_run_id int [ref: > production_runs.id]
+  asset_id int [ref: > assets.id]
+  inspection_date date
+  inspector_id int [ref: > users.id]
+  status varchar(20) [default: 'pending'] // 'pending', 'passed', 'failed'
+  findings text
+  corrective_actions text
+  created_at timestamp [default: `CURRENT_TIMESTAMP`]
+  updated_at timestamp [default: `CURRENT_TIMESTAMP`]
+}
+
+// Relationships - All relationships are already defined in table column references above
+// No explicit Ref statements needed as they're all defined in the column definitions
