@@ -1,0 +1,45 @@
+use serde::{Deserialize, Serialize};
+use chrono::NaiveDateTime;
+use sqlx::FromRow;
+
+#[derive(FromRow, Serialize, Deserialize, Debug, Clone)]
+pub struct PurchaseOrder {
+    pub id: i32,
+    pub po_number: String,
+    pub supplier_name: String,
+    pub supplier_id: Option<i32>,
+    pub order_date: chrono::NaiveDate,
+    pub delivery_date: Option<chrono::NaiveDate>,
+    pub status: String, // 'pending', 'approved', 'in_progress', 'received', 'cancelled'
+    pub total_amount: Option<f64>,
+    pub currency: String,
+    pub notes: Option<String>,
+    pub created_at: NaiveDateTime,
+    pub updated_at: NaiveDateTime,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct CreatePurchaseOrder {
+    pub po_number: String,
+    pub supplier_name: String,
+    pub supplier_id: Option<i32>,
+    pub order_date: chrono::NaiveDate,
+    pub delivery_date: Option<chrono::NaiveDate>,
+    pub status: String,
+    pub total_amount: Option<f64>,
+    pub currency: String,
+    pub notes: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct UpdatePurchaseOrder {
+    pub po_number: Option<String>,
+    pub supplier_name: Option<String>,
+    pub supplier_id: Option<i32>,
+    pub order_date: Option<chrono::NaiveDate>,
+    pub delivery_date: Option<chrono::NaiveDate>,
+    pub status: Option<String>,
+    pub total_amount: Option<f64>,
+    pub currency: Option<String>,
+    pub notes: Option<String>,
+}
