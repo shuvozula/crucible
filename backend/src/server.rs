@@ -1,5 +1,7 @@
-use actix_web::{middleware::Logger, web, App, HttpResponse, HttpServer, Result};
+use actix_web::{middleware::Logger, web, App, HttpResponse, HttpServer, Result, HttpServer};
 use serde::Serialize;
+use sqlx::PgPool;
+use std::env;
 
 #[derive(Serialize)]
 struct HealthResponse {
@@ -35,15 +37,13 @@ pub async fn index() -> Result<HttpResponse> {
 
 pub fn config(cfg: &mut web::ServiceConfig) {
     cfg.route("/health", web::get().to(health_check))
-        .route("/", web::get().to(index));
+        .route("/", web::get().to(index))
+        .configure(api::config);
 }
 
-#[actix_web::main]
-async fn main() -> std::io::Result<()> {
-    env_logger::init();
-
-    HttpServer::new(|| App::new().wrap(Logger::default()).configure(config))
-        .bind("127.0.0.1:8080")?
-        .run()
-        .await
+// This function is for initializing the database pool
+pub async fn init_pool() -> Result<PgPool, sqlx::Error> {
+    let database_url = env::var("DATABASE_URL")
+        .expect("DATABASE_URL must be set");
+    PgPool::connect(&database_url).await
 }

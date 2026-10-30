@@ -1,5 +1,15 @@
 // Placeholder for services module
 // This would contain business logic and database interactions
-pub mod production_service;
-pub mod quality_service;
-pub mod maintenance_service;
+pub mod users_service;
+pub mod assets_service;
+pub mod work_centers_service;
+pub mod work_orders_service;
+pub mod manufacturing_orders_service;
+pub mod purchase_orders_service;
+pub mod purchase_order_items_service;
+pub mod mboms_service;
+pub mod mbom_items_service;
+pub mod work_instructions_service;
+pub mod work_instruction_steps_service;
+pub mod production_runs_service;
+pub mod quality_control_records_service;
