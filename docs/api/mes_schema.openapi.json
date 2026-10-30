@@ -1,0 +1,750 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "MES API",
+    "version": "1.0.0",
+    "description": "Manufacturing Execution System API with CRUD endpoints for all MES models"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080/api"
+    }
+  ],
+  "paths": {
+    "/users": {
+      "get": {
+        "summary": "Get all users",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create new user",
+        "responses": {
+          "201": {
+            "description": "User created successfully"
+          }
+        }
+      }
+    },
+    "/users/{id}": {
+      "get": {
+        "summary": "Get user by ID",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Update user by ID",
+        "responses": {
+          "200": {
+            "description": "User updated successfully"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete user by ID",
+        "responses": {
+          "200": {
+            "description": "User deleted successfully"
+          }
+        }
+      }
+    },
+    "/assets": {
+      "get": {
+        "summary": "Get all assets",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create new asset",
+        "responses": {
+          "201": {
+            "description": "Asset created successfully"
+          }
+        }
+      }
+    },
+    "/assets/{id}": {
+      "get": {
+        "summary": "Get asset by ID",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Update asset by ID",
+        "responses": {
+          "200": {
+            "description": "Asset updated successfully"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete asset by ID",
+        "responses": {
+          "200": {
+            "description": "Asset deleted successfully"
+          }
+        }
+      }
+    },
+    "/work-centers": {
+      "get": {
+        "summary": "Get all work centers",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create new work center",
+        "responses": {
+          "201": {
+            "description": "Work center created successfully"
+          }
+        }
+      }
+    },
+    "/work-centers/{id}": {
+      "get": {
+        "summary": "Get work center by ID",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Update work center by ID",
+        "responses": {
+          "200": {
+            "description": "Work center updated successfully"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete work center by ID",
+        "responses": {
+          "200": {
+            "description": "Work center deleted successfully"
+          }
+        }
+      }
+    },
+    "/work-orders": {
+      "get": {
+        "summary": "Get all work orders",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create new work order",
+        "responses": {
+          "201": {
+            "description": "Work order created successfully"
+          }
+        }
+      }
+    },
+    "/work-orders/{id}": {
+      "get": {
+        "summary": "Get work order by ID",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Update work order by ID",
+        "responses": {
+          "200": {
+            "description": "Work order updated successfully"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete work order by ID",
+        "responses": {
+          "200": {
+            "description": "Work order deleted successfully"
+          }
+        }
+      }
+    },
+    "/manufacturing-orders": {
+      "get": {
+        "summary": "Get all manufacturing orders",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create new manufacturing order",
+        "responses": {
+          "201": {
+            "description": "Manufacturing order created successfully"
+          }
+        }
+      }
+    },
+    "/manufacturing-orders/{id}": {
+      "get": {
+        "summary": "Get manufacturing order by ID",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Update manufacturing order by ID",
+        "responses": {
+          "200": {
+            "description": "Manufacturing order updated successfully"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete manufacturing order by ID",
+        "responses": {
+          "200": {
+            "description": "Manufacturing order deleted successfully"
+          }
+        }
+      }
+    },
+    "/purchase-orders": {
+      "get": {
+        "summary": "Get all purchase orders",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create new purchase order",
+        "responses": {
+          "201": {
+            "description": "Purchase order created successfully"
+          }
+        }
+      }
+    },
+    "/purchase-orders/{id}": {
+      "get": {
+        "summary": "Get purchase order by ID",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Update purchase order by ID",
+        "responses": {
+          "200": {
+            "description": "Purchase order updated successfully"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete purchase order by ID",
+        "responses": {
+          "200": {
+            "description": "Purchase order deleted successfully"
+          }
+        }
+      }
+    },
+    "/purchase-order-items": {
+      "get": {
+        "summary": "Get all purchase order items",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create new purchase order item",
+        "responses": {
+          "201": {
+            "description": "Purchase order item created successfully"
+          }
+        }
+      }
+    },
+    "/purchase-order-items/{id}": {
+      "get": {
+        "summary": "Get purchase order item by ID",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Update purchase order item by ID",
+        "responses": {
+          "200": {
+            "description": "Purchase order item updated successfully"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete purchase order item by ID",
+        "responses": {
+          "200": {
+            "description": "Purchase order item deleted successfully"
+          }
+        }
+      }
+    },
+    "/mboms": {
+      "get": {
+        "summary": "Get all mboms",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create new mbom",
+        "responses": {
+          "201": {
+            "description": "Mbom created successfully"
+          }
+        }
+      }
+    },
+    "/mboms/{id}": {
+      "get": {
+        "summary": "Get mbom by ID",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Update mbom by ID",
+        "responses": {
+          "200": {
+            "description": "Mbom updated successfully"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete mbom by ID",
+        "responses": {
+          "200": {
+            "description": "Mbom deleted successfully"
+          }
+        }
+      }
+    },
+    "/mbom-items": {
+      "get": {
+        "summary": "Get all mbom items",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create new mbom item",
+        "responses": {
+          "201": {
+            "description": "Mbom item created successfully"
+          }
+        }
+      }
+    },
+    "/mbom-items/{id}": {
+      "get": {
+        "summary": "Get mbom item by ID",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Update mbom item by ID",
+        "responses": {
+          "200": {
+            "description": "Mbom item updated successfully"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete mbom item by ID",
+        "responses": {
+          "200": {
+            "description": "Mbom item deleted successfully"
+          }
+        }
+      }
+    },
+    "/work-instructions": {
+      "get": {
+        "summary": "Get all work instructions",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create new work instruction",
+        "responses": {
+          "201": {
+            "description": "Work instruction created successfully"
+          }
+        }
+      }
+    },
+    "/work-instructions/{id}": {
+      "get": {
+        "summary": "Get work instruction by ID",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Update work instruction by ID",
+        "responses": {
+          "200": {
+            "description": "Work instruction updated successfully"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete work instruction by ID",
+        "responses": {
+          "200": {
+            "description": "Work instruction deleted successfully"
+          }
+        }
+      }
+    },
+    "/work-instruction-steps": {
+      "get": {
+        "summary": "Get all work instruction steps",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create new work instruction step",
+        "responses": {
+          "201": {
+            "description": "Work instruction step created successfully"
+          }
+        }
+      }
+    },
+    "/work-instruction-steps/{id}": {
+      "get": {
+        "summary": "Get work instruction step by ID",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Update work instruction step by ID",
+        "responses": {
+          "200": {
+            "description": "Work instruction step updated successfully"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete work instruction step by ID",
+        "responses": {
+          "200": {
+            "description": "Work instruction step deleted successfully"
+          }
+        }
+      }
+    },
+    "/production-runs": {
+      "get": {
+        "summary": "Get all production runs",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create new production run",
+        "responses": {
+          "201": {
+            "description": "Production run created successfully"
+          }
+        }
+      }
+    },
+    "/production-runs/{id}": {
+      "get": {
+        "summary": "Get production run by ID",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Update production run by ID",
+        "responses": {
+          "200": {
+            "description": "Production run updated successfully"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete production run by ID",
+        "responses": {
+          "200": {
+            "description": "Production run deleted successfully"
+          }
+        }
+      }
+    },
+    "/quality-control-records": {
+      "get": {
+        "summary": "Get all quality control records",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create new quality control record",
+        "responses": {
+          "201": {
+            "description": "Quality control record created successfully"
+          }
+        }
+      }
+    },
+    "/quality-control-records/{id}": {
+      "get": {
+        "summary": "Get quality control record by ID",
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Update quality control record by ID",
+        "responses": {
+          "200": {
+            "description": "Quality control record updated successfully"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete quality control record by ID",
+        "responses": {
+          "200": {
+            "description": "Quality control record deleted successfully"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "username": { "type": "string" },
+          "email": { "type": "string" },
+          "password_hash": { "type": "string" },
+          "first_name": { "type": "string" },
+          "last_name": { "type": "string" },
+          "role": { "type": "string" },
+          "department": { "type": "string" },
+          "is_active": { "type": "boolean" }
+        }
+      },
+      "Asset": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "asset_code": { "type": "string" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "category": { "type": "string" },
+          "unit_of_measure": { "type": "string" },
+          "weight": { "type": "number" },
+          "dimensions": { "type": "string" },
+          "status": { "type": "string" }
+        }
+      },
+      "WorkCenter": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "code": { "type": "string" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "location": { "type": "string" },
+          "capacity": { "type": "integer" },
+          "is_active": { "type": "boolean" }
+        }
+      },
+      "WorkOrder": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "work_order_number": { "type": "string" },
+          "asset_id": { "type": "integer" },
+          "quantity": { "type": "number" },
+          "priority": { "type": "string" },
+          "status": { "type": "string" }
+        }
+      },
+      "ManufacturingOrder": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "mo_number": { "type": "string" },
+          "work_order_id": { "type": "integer" },
+          "asset_id": { "type": "integer" },
+          "quantity": { "type": "number" },
+          "status": { "type": "string" }
+        }
+      },
+      "PurchaseOrder": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "po_number": { "type": "string" },
+          "supplier_name": { "type": "string" },
+          "supplier_id": { "type": "integer" },
+          "order_date": { "type": "string", "format": "date" },
+          "status": { "type": "string" },
+          "total_amount": { "type": "number" },
+          "currency": { "type": "string" }
+        }
+      },
+      "PurchaseOrderItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "purchase_order_id": { "type": "integer" },
+          "asset_id": { "type": "integer" },
+          "quantity": { "type": "number" },
+          "unit_price": { "type": "number" },
+          "total_price": { "type": "number" }
+        }
+      },
+      "Mbom": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "asset_id": { "type": "integer" },
+          "version": { "type": "string" },
+          "description": { "type": "string" },
+          "effective_date": { "type": "string", "format": "date" },
+          "status": { "type": "string" }
+        }
+      },
+      "MbomItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "mbom_id": { "type": "integer" },
+          "component_asset_id": { "type": "integer" },
+          "quantity": { "type": "number" },
+          "unit_of_measure": { "type": "string" },
+          "bom_level": { "type": "integer" }
+        }
+      },
+      "WorkInstruction": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "asset_id": { "type": "integer" },
+          "version": { "type": "string" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "content": { "type": "string" },
+          "status": { "type": "string" }
+        }
+      },
+      "WorkInstructionStep": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "work_instruction_id": { "type": "integer" },
+          "step_number": { "type": "integer" },
+          "description": { "type": "string" },
+          "required_tools": { "type": "string" },
+          "safety_precautions": { "type": "string" },
+          "quality_checkpoints": { "type": "string" },
+          "estimated_time": { "type": "number" }
+        }
+      },
+      "ProductionRun": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "manufacturing_order_id": { "type": "integer" },
+          "work_center_id": { "type": "integer" },
+          "operator_id": { "type": "integer" },
+          "start_time": { "type": "string", "format": "date-time" },
+          "end_time": { "type": "string", "format": "date-time" },
+          "actual_quantity": { "type": "number" },
+          "status": { "type": "string" }
+        }
+      },
+      "QualityControlRecord": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "production_run_id": { "type": "integer" },
+          "asset_id": { "type": "integer" },
+          "inspection_date": { "type": "string", "format": "date" },
+          "inspector_id": { "type": "integer" },
+          "status": { "type": "string" },
+          "findings": { "type": "string" },
+          "corrective_actions": { "type": "string" }
+        }
+      }
+    }
+  }
+}
