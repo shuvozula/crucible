@@ -1,9 +1,11 @@
 use serde::{Deserialize, Serialize};
 use chrono::NaiveDateTime;
-use sqlx::FromRow;
+use sea_orm::entity::prelude::*;
 
-#[derive(FromRow, Serialize, Deserialize, Debug, Clone)]
-pub struct ProductionRun {
+#[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
+#[sea_orm(table_name = "production_runs")]
+pub struct Model {
+    #[sea_orm(primary_key, auto_increment = false)]
     pub id: i32,
     pub manufacturing_order_id: Option<i32>,
     pub work_center_id: Option<i32>,
@@ -16,6 +18,36 @@ pub struct ProductionRun {
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
 }
+
+#[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+pub enum Relation {
+    #[sea_orm(has_one = "super::manufacturing_orders::Entity")]
+    ManufacturingOrder,
+    #[sea_orm(has_one = "super::work_centers::Entity")]
+    WorkCenter,
+    #[sea_orm(has_one = "super::users::Entity")]
+    Operator,
+}
+
+impl Related<super::manufacturing_orders::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ManufacturingOrder.def()
+    }
+}
+
+impl Related<super::work_centers::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::WorkCenter.def()
+    }
+}
+
+impl Related<super::users::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Operator.def()
+    }
+}
+
+impl ActiveModelBehavior for ActiveModel {}
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct CreateProductionRun {

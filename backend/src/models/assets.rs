@@ -1,9 +1,11 @@
 use serde::{Deserialize, Serialize};
 use chrono::NaiveDateTime;
-use sqlx::FromRow;
+use sea_orm::entity::prelude::*;
 
-#[derive(FromRow, Serialize, Deserialize, Debug, Clone)]
-pub struct Asset {
+#[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
+#[sea_orm(table_name = "assets")]
+pub struct Model {
+    #[sea_orm(primary_key, auto_increment = false)]
     pub id: i32,
     pub asset_code: String,
     pub name: String,
@@ -16,6 +18,28 @@ pub struct Asset {
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
 }
+
+#[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+pub enum Relation {
+    #[sea_orm(has_many = "super::mboms::Entity")]
+    Mboms,
+    #[sea_orm(has_many = "super::work_orders::Entity")]
+    WorkOrders,
+}
+
+impl Related<super::mboms::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Mboms.def()
+    }
+}
+
+impl Related<super::work_orders::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::WorkOrders.def()
+    }
+}
+
+impl ActiveModelBehavior for ActiveModel {}
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct CreateAsset {

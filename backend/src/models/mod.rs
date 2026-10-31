@@ -11,6 +11,8 @@ pub mod work_instructions;
 pub mod work_instruction_steps;
 pub mod production_runs;
 pub mod quality_control_records;
+pub mod suppliers;
+pub mod products;
 
 // Re-export all models for easy access
 pub use users::*;
@@ -26,3 +28,5 @@ pub use work_instructions::*;
 pub use work_instruction_steps::*;
 pub use production_runs::*;
 pub use quality_control_records::*;
+pub use suppliers::*;
+pub use products::*;

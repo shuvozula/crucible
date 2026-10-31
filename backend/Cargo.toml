@@ -19,6 +19,8 @@ js-sys = "0.3.64"
 
 # Database
 sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls", "postgres"] }
+sea-orm = "2.0.4"
+tokio-postgres = "0.7"
 
 [dev-dependencies]
 mockall = "0.15"

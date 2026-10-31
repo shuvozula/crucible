@@ -1,9 +1,11 @@
 use serde::{Deserialize, Serialize};
 use chrono::NaiveDateTime;
-use sqlx::FromRow;
+use sea_orm::entity::prelude::*;
 
-#[derive(FromRow, Serialize, Deserialize, Debug, Clone)]
-pub struct WorkOrder {
+#[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
+#[sea_orm(table_name = "work_orders")]
+pub struct Model {
+    #[sea_orm(primary_key, auto_increment = false)]
     pub id: i32,
     pub work_order_number: String,
     pub asset_id: Option<i32>,
@@ -19,6 +21,36 @@ pub struct WorkOrder {
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
 }
+
+#[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+pub enum Relation {
+    #[sea_orm(has_one = "super::assets::Entity")]
+    Asset,
+    #[sea_orm(has_one = "super::users::Entity")]
+    AssignedUser,
+    #[sea_orm(has_many = "super::work_instruction_steps::Entity")]
+    WorkInstructionSteps,
+}
+
+impl Related<super::assets::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Asset.def()
+    }
+}
+
+impl Related<super::users::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::AssignedUser.def()
+    }
+}
+
+impl Related<super::work_instruction_steps::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::WorkInstructionSteps.def()
+    }
+}
+
+impl ActiveModelBehavior for ActiveModel {}
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct CreateWorkOrder {

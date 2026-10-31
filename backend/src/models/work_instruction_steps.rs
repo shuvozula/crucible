@@ -1,9 +1,11 @@
 use serde::{Deserialize, Serialize};
 use chrono::NaiveDateTime;
-use sqlx::FromRow;
+use sea_orm::entity::prelude::*;
 
-#[derive(FromRow, Serialize, Deserialize, Debug, Clone)]
-pub struct WorkInstructionStep {
+#[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
+#[sea_orm(table_name = "work_instruction_steps")]
+pub struct Model {
+    #[sea_orm(primary_key, auto_increment = false)]
     pub id: i32,
     pub work_instruction_id: i32,
     pub step_number: i32,
@@ -16,6 +18,20 @@ pub struct WorkInstructionStep {
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
 }
+
+#[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+pub enum Relation {
+    #[sea_orm(has_one = "super::work_instructions::Entity")]
+    WorkInstruction,
+}
+
+impl Related<super::work_instructions::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::WorkInstruction.def()
+    }
+}
+
+impl ActiveModelBehavior for ActiveModel {}
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct CreateWorkInstructionStep {
