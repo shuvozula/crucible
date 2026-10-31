@@ -1,4 +1,4 @@
-use actix_web::{middleware::Logger, web, App, HttpResponse, HttpServer, Result, HttpServer};
+use actix_web::{web, App, HttpResponse, Result};
 use serde::Serialize;
 use sqlx::PgPool;
 use std::env;
@@ -37,8 +37,7 @@ pub async fn index() -> Result<HttpResponse> {
 
 pub fn config(cfg: &mut web::ServiceConfig) {
     cfg.route("/health", web::get().to(health_check))
-        .route("/", web::get().to(index))
-        .configure(api::config);
+        .route("/", web::get().to(index));
 }
 
 // This function is for initializing the database pool

@@ -1,4 +1,4 @@
-use crate::models::{mbom_items, Creatembom_items, Updatembom_items};
+use crate::models::{MbomItem, CreateMbomItem, UpdateMbomItem};
 use sqlx::{PgPool, Row};
 
 /// Retrieves all MBOM items from the database
@@ -7,23 +7,22 @@ use sqlx::{PgPool, Row};
 /// * `pool` - Database connection pool
 ///
 /// # Returns
-/// * `Result<Vec<mbom_items>>` - Vector of all mbom_items or database error
+/// * `Result<Vec<MbomItem>>` - Vector of all mbom_items or database error
 ///
 /// # Errors
 /// * Returns sqlx::Error if database query fails
-pub async fn get_all_mbom_itemss(pool: &PgPool) -> Result<Vec<mbom_items>, sqlx::Error> {
-    let mbom_itemss = sqlx::query_as!(
-        mbom_items,
+pub async fn get_all_mbom_items(pool: &PgPool) -> Result<Vec<MbomItem>, sqlx::Error> {
+    let mbom_items = sqlx::query_as!(
         r#"
         SELECT *
-        FROM mbom_itemss
+        FROM mbom_items
         ORDER BY id
         "#
     )
     .fetch_all(pool)
     .await?;
 
-    Ok(mbom_itemss)
+    Ok(mbom_items)
 }
 
 /// Retrieves an MBOM item by ID from the database
@@ -33,16 +32,16 @@ pub async fn get_all_mbom_itemss(pool: &PgPool) -> Result<Vec<mbom_items>, sqlx:
 /// * `id` - MBOM item ID to retrieve
 ///
 /// # Returns
-/// * `Result<Option<mbom_items>>` - MBOM item if found, None if not found, or database error
+/// * `Result<Option<MbomItem>>` - MBOM item if found, None if not found, or database error
 ///
 /// # Errors
 /// * Returns sqlx::Error if database query fails
-pub async fn get_mbom_items_by_id(pool: &PgPool, id: i32) -> Result<Option<mbom_items>, sqlx::Error> {
+pub async fn get_mbom_items_by_id(pool: &PgPool, id: i32) -> Result<Option<MbomItem>, sqlx::Error> {
     let mbom_items = sqlx::query_as!(
-        mbom_items,
+        MbomItem,
         r#"
         SELECT *
-        FROM mbom_itemss
+        FROM mbom_items
         WHERE id = $1
         "#,
         id
@@ -57,21 +56,21 @@ pub async fn get_mbom_items_by_id(pool: &PgPool, id: i32) -> Result<Option<mbom_
 ///
 /// # Args
 /// * `pool` - Database connection pool
-/// * `mbom_items_data` - Data for creating a new mbom_items
+/// * `mbom_items_data` - Data for creating a new MBOM item
 ///
 /// # Returns
-/// * `Result<mbom_items>` - The created mbom_items or database error
+/// * `Result<MbomItem>` - The created MBOM item or database error
 ///
 /// # Errors
 /// * Returns sqlx::Error if database query fails
-pub async fn create_mbom_items(pool: &PgPool, mbom_items_data: &Creatembom_items) -> Result<mbom_items, sqlx::Error> {
+pub async fn create_mbom_items(pool: &PgPool, mbom_items_data: &CreateMbomItem) -> Result<MbomItem, sqlx::Error> {
     // This is a placeholder - actual implementation would need to be customized
     // based on the specific model structure and fields
 
     let mbom_items = sqlx::query_as!(
-        mbom_items,
+        MbomItem,
         r#"
-        INSERT INTO mbom_itemss (id) VALUES (1)
+        INSERT INTO mbom_items (id) VALUES (1)
         RETURNING *
         "#,
     )
@@ -86,21 +85,21 @@ pub async fn create_mbom_items(pool: &PgPool, mbom_items_data: &Creatembom_items
 /// # Args
 /// * `pool` - Database connection pool
 /// * `id` - MBOM item ID to update
-/// * `mbom_items_data` - Data for updating the mbom_items
+/// * `mbom_items_data` - Data for updating the MBOM item
 ///
 /// # Returns
-/// * `Result<Option<mbom_items>>` - Updated mbom_items if found, None if not found, or database error
+/// * `Result<Option<MbomItem>>` - Updated MBOM item if found, None if not found, or database error
 ///
 /// # Errors
 /// * Returns sqlx::Error if database query fails
-pub async fn update_mbom_items(pool: &PgPool, id: i32, mbom_items_data: &Updatembom_items) -> Result<Option<mbom_items>, sqlx::Error> {
+pub async fn update_mbom_items(pool: &PgPool, id: i32, mbom_items_data: &UpdateMbomItem) -> Result<Option<MbomItem>, sqlx::Error> {
     // This is a placeholder - actual implementation would need to be customized
     // based on the specific model structure and fields
 
     let mbom_items = sqlx::query_as!(
-        mbom_items,
+        MbomItem,
         r#"
-        UPDATE mbom_itemss
+        UPDATE mbom_items
         SET updated_at = NOW()
         WHERE id = $1
         RETURNING *
@@ -120,13 +119,13 @@ pub async fn update_mbom_items(pool: &PgPool, id: i32, mbom_items_data: &Updatem
 /// * `id` - MBOM item ID to delete
 ///
 /// # Returns
-/// * `Result<bool>` - True if mbom_items was deleted, false if not found, or database error
+/// * `Result<bool>` - True if the MBOM item was deleted, false if not found, or database error
 ///
 /// # Errors
 /// * Returns sqlx::Error if database query fails
 pub async fn delete_mbom_items(pool: &PgPool, id: i32) -> Result<bool, sqlx::Error> {
     let result = sqlx::query!(
-        "DELETE FROM mbom_itemss WHERE id = $1",
+        "DELETE FROM mbom_items WHERE id = $1",
         id
     )
     .execute(pool)

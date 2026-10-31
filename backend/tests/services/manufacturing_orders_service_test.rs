@@ -1,0 +1,95 @@
+//! Integration tests for manufacturing_orders_service module
+//!
+//! This module contains comprehensive integration tests for the manufacturing orders service,
+//! ensuring that all CRUD operations work correctly with the database.
+
+use rstest::*;
+use sqlx::PgPool;
+use common::db_fixture;
+
+#[cfg(test)]
+mod manufacturing_orders_service_tests {
+    use super::*;
+    use crucible_backend::services::manufacturing_orders_service;
+    use crucible_backend::models::{CreateManufacturingOrder, UpdateManufacturingOrder};
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_get_all_manufacturing_orders(#[future] db_fixture::db_pool: PgPool) {
+        let pool = db_pool.await;
+
+        // Test that we can retrieve all manufacturing orders
+        let result = manufacturing_orders_service::get_all_manufacturing_orders(&pool).await;
+
+        assert!(result.is_ok());
+        // We don't assert on specific count since database might be empty or have data
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_get_manufacturing_order_by_id(#[future] db_fixture::db_pool: PgPool) {
+        let pool = db_pool.await;
+
+        // Test with non-existent ID
+        let result = manufacturing_orders_service::get_manufacturing_order_by_id(&pool, 999999).await;
+
+        assert!(result.is_ok());
+        assert!(result.unwrap().is_none());
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_create_and_delete_manufacturing_order(#[future] db_fixture::db_pool: PgPool) {
+        let pool = db_pool.await;
+
+        // Create a test manufacturing order
+        let create_data = CreateManufacturingOrder {
+            order_number: "MO-TEST-001".to_string(),
+            work_order_id: 1,
+            product_id: 1,
+            quantity: 100,
+            status: "pending".to_string(),
+            priority: "medium".to_string(),
+            start_date: chrono::Utc::now().date_naive(),
+            due_date: chrono::Utc::now().date_naive(),
+            notes: Some("Test manufacturing order".to_string()),
+        };
+
+        // Create the manufacturing order
+        let created = manufacturing_orders_service::create_manufacturing_order(&pool, &create_data).await;
+        assert!(created.is_ok());
+
+        let manufacturing_order = created.unwrap();
+
+        // Verify the created manufacturing order has expected values
+        assert_eq!(manufacturing_order.order_number, "MO-TEST-001");
+        assert_eq!(manufacturing_order.status, "pending");
+
+        // Test retrieving by ID
+        let retrieved = manufacturing_orders_service::get_manufacturing_order_by_id(&pool, manufacturing_order.id).await;
+        assert!(retrieved.is_ok());
+        assert!(retrieved.unwrap().is_some());
+
+        // Test updating the manufacturing order
+        let update_data = UpdateManufacturingOrder {
+            order_number: Some("MO-TEST-002".to_string()),
+            work_order_id: Some(2),
+            product_id: Some(2),
+            quantity: Some(150),
+            status: Some("completed".to_string()),
+            priority: Some("high".to_string()),
+            start_date: None,
+            due_date: None,
+            notes: Some("Updated test manufacturing order".to_string()),
+        };
+
+        let updated = manufacturing_orders_service::update_manufacturing_order(&pool, manufacturing_order.id, &update_data).await;
+        assert!(updated.is_ok());
+        assert!(updated.unwrap().is_some());
+
+        // Test deleting the manufacturing order
+        let deleted = manufacturing_orders_service::delete_manufacturing_order(&pool, manufacturing_order.id).await;
+        assert!(deleted.is_ok());
+        assert!(deleted.unwrap());
+    }
+}

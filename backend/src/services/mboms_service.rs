@@ -1,4 +1,4 @@
-use crate::models::{MBOM, CreateMBOM, UpdateMBOM};
+use crate::models::{Mbom, CreateMbom, UpdateMbom};
 use sqlx::{PgPool, Row};
 
 /// Retrieves all MBOMs from the database
@@ -7,13 +7,13 @@ use sqlx::{PgPool, Row};
 /// * `pool` - Database connection pool
 ///
 /// # Returns
-/// * `Result<Vec<MBOM>>` - Vector of all MBOMs or database error
+/// * `Result<Vec<Mbom>>` - Vector of all MBOMs or database error
 ///
 /// # Errors
 /// * Returns sqlx::Error if database query fails
-pub async fn get_all_mboms(pool: &PgPool) -> Result<Vec<MBOM>, sqlx::Error> {
+pub async fn get_all_mboms(pool: &PgPool) -> Result<Vec<Mbom>, sqlx::Error> {
     let mboms = sqlx::query_as!(
-        MBOM,
+        Mbom,
         r#"
         SELECT id, name, description, version, product_id, status, created_by, modified_by, created_at, updated_at
         FROM mboms
@@ -33,13 +33,13 @@ pub async fn get_all_mboms(pool: &PgPool) -> Result<Vec<MBOM>, sqlx::Error> {
 /// * `id` - MBOM ID to retrieve
 ///
 /// # Returns
-/// * `Result<Option<MBOM>>` - MBOM if found, None if not found, or database error
+/// * `Result<Option<Mbom>>` - MBOM if found, None if not found, or database error
 ///
 /// # Errors
 /// * Returns sqlx::Error if database query fails
-pub async fn get_mbom_by_id(pool: &PgPool, id: i32) -> Result<Option<MBOM>, sqlx::Error> {
+pub async fn get_mbom_by_id(pool: &PgPool, id: i32) -> Result<Option<Mbom>, sqlx::Error> {
     let mbom = sqlx::query_as!(
-        MBOM,
+        Mbom,
         r#"
         SELECT id, name, description, version, product_id, status, created_by, modified_by, created_at, updated_at
         FROM mboms
@@ -60,13 +60,13 @@ pub async fn get_mbom_by_id(pool: &PgPool, id: i32) -> Result<Option<MBOM>, sqlx
 /// * `mbom_data` - Data for creating a new MBOM
 ///
 /// # Returns
-/// * `Result<MBOM>` - The created MBOM or database error
+/// * `Result<Mbom>` - The created MBOM or database error
 ///
 /// # Errors
 /// * Returns sqlx::Error if database query fails
-pub async fn create_mbom(pool: &PgPool, mbom_data: &CreateMBOM) -> Result<MBOM, sqlx::Error> {
+pub async fn create_mbom(pool: &PgPool, mbom_data: &CreateMbom) -> Result<Mbom, sqlx::Error> {
     let mbom = sqlx::query_as!(
-        MBOM,
+        Mbom,
         r#"
         INSERT INTO mboms (name, description, version, product_id, status, created_by, modified_by)
         VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -94,13 +94,13 @@ pub async fn create_mbom(pool: &PgPool, mbom_data: &CreateMBOM) -> Result<MBOM, 
 /// * `mbom_data` - Data for updating the MBOM
 ///
 /// # Returns
-/// * `Result<Option<MBOM>>` - Updated MBOM if found, None if not found, or database error
+/// * `Result<Option<Mbom>>` - Updated MBOM if found, None if not found, or database error
 ///
 /// # Errors
 /// * Returns sqlx::Error if database query fails
-pub async fn update_mbom(pool: &PgPool, id: i32, mbom_data: &UpdateMBOM) -> Result<Option<MBOM>, sqlx::Error> {
+pub async fn update_mbom(pool: &PgPool, id: i32, mbom_data: &UpdateMbom) -> Result<Option<Mbom>, sqlx::Error> {
     let mbom = sqlx::query_as!(
-        MBOM,
+        Mbom,
         r#"
         UPDATE mboms
         SET name = COALESCE($1, name),

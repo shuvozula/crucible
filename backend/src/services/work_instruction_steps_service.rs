@@ -1,4 +1,4 @@
-use crate::models::{work_instruction_steps, Creatework_instruction_steps, Updatework_instruction_steps};
+use crate::models::{WorkInstructionStep, CreateWorkInstructionStep, UpdateWorkInstructionStep};
 use sqlx::{PgPool, Row};
 
 /// Retrieves all work instruction steps from the database
@@ -7,23 +7,23 @@ use sqlx::{PgPool, Row};
 /// * `pool` - Database connection pool
 ///
 /// # Returns
-/// * `Result<Vec<work_instruction_steps>>` - Vector of all work_instruction_steps or database error
+/// * `Result<Vec<WorkInstructionStep>>` - Vector of all work_instruction_steps or database error
 ///
 /// # Errors
 /// * Returns sqlx::Error if database query fails
-pub async fn get_all_work_instruction_stepss(pool: &PgPool) -> Result<Vec<work_instruction_steps>, sqlx::Error> {
-    let work_instruction_stepss = sqlx::query_as!(
-        work_instruction_steps,
+pub async fn get_all_work_instruction_steps(pool: &PgPool) -> Result<Vec<WorkInstructionStep>, sqlx::Error> {
+    let work_instruction_steps = sqlx::query_as!(
+        WorkInstructionStep,
         r#"
         SELECT *
-        FROM work_instruction_stepss
+        FROM work_instruction_steps
         ORDER BY id
         "#
     )
     .fetch_all(pool)
     .await?;
 
-    Ok(work_instruction_stepss)
+    Ok(work_instruction_steps)
 }
 
 /// Retrieves a work instruction step by ID from the database
@@ -33,16 +33,16 @@ pub async fn get_all_work_instruction_stepss(pool: &PgPool) -> Result<Vec<work_i
 /// * `id` - Work instruction step ID to retrieve
 ///
 /// # Returns
-/// * `Result<Option<work_instruction_steps>>` - Work instruction step if found, None if not found, or database error
+/// * `Result<Option<WorkInstructionStep>>` - Work instruction step if found, None if not found, or database error
 ///
 /// # Errors
 /// * Returns sqlx::Error if database query fails
-pub async fn get_work_instruction_steps_by_id(pool: &PgPool, id: i32) -> Result<Option<work_instruction_steps>, sqlx::Error> {
+pub async fn get_work_instruction_step_by_id(pool: &PgPool, id: i32) -> Result<Option<WorkInstructionStep>, sqlx::Error> {
     let work_instruction_steps = sqlx::query_as!(
-        work_instruction_steps,
+        WorkInstructionStep,
         r#"
         SELECT *
-        FROM work_instruction_stepss
+        FROM work_instruction_steps
         WHERE id = $1
         "#,
         id
@@ -57,21 +57,21 @@ pub async fn get_work_instruction_steps_by_id(pool: &PgPool, id: i32) -> Result<
 ///
 /// # Args
 /// * `pool` - Database connection pool
-/// * `work_instruction_steps_data` - Data for creating a new work_instruction_steps
+/// * `work_instruction_step_data` - Data for creating a new work instruction step
 ///
 /// # Returns
-/// * `Result<work_instruction_steps>` - The created work_instruction_steps or database error
+/// * `Result<WorkInstructionStep>` - The created work instruction step or database error
 ///
 /// # Errors
 /// * Returns sqlx::Error if database query fails
-pub async fn create_work_instruction_steps(pool: &PgPool, work_instruction_steps_data: &Creatework_instruction_steps) -> Result<work_instruction_steps, sqlx::Error> {
+pub async fn create_work_instruction_step(pool: &PgPool, work_instruction_step_data: &CreateWorkInstructionStep) -> Result<WorkInstructionStep, sqlx::Error> {
     // This is a placeholder - actual implementation would need to be customized
     // based on the specific model structure and fields
 
     let work_instruction_steps = sqlx::query_as!(
-        work_instruction_steps,
+        WorkInstructionStep,
         r#"
-        INSERT INTO work_instruction_stepss (id) VALUES (1)
+        INSERT INTO work_instruction_steps (id) VALUES (1)
         RETURNING *
         "#,
     )
@@ -86,21 +86,21 @@ pub async fn create_work_instruction_steps(pool: &PgPool, work_instruction_steps
 /// # Args
 /// * `pool` - Database connection pool
 /// * `id` - Work instruction step ID to update
-/// * `work_instruction_steps_data` - Data for updating the work_instruction_steps
+/// * `work_instruction_step_data` - Data for updating the work instruction step
 ///
 /// # Returns
-/// * `Result<Option<work_instruction_steps>>` - Updated work_instruction_steps if found, None if not found, or database error
+/// * `Result<Option<WorkInstructionStep>>` - Updated work instruction step if found, None if not found, or database error
 ///
 /// # Errors
 /// * Returns sqlx::Error if database query fails
-pub async fn update_work_instruction_steps(pool: &PgPool, id: i32, work_instruction_steps_data: &Updatework_instruction_steps) -> Result<Option<work_instruction_steps>, sqlx::Error> {
+pub async fn update_work_instruction_step(pool: &PgPool, id: i32, work_instruction_step_data: &UpdateWorkInstructionStep) -> Result<Option<WorkInstructionStep>, sqlx::Error> {
     // This is a placeholder - actual implementation would need to be customized
     // based on the specific model structure and fields
 
     let work_instruction_steps = sqlx::query_as!(
-        work_instruction_steps,
+        WorkInstructionStep,
         r#"
-        UPDATE work_instruction_stepss
+        UPDATE work_instruction_steps
         SET updated_at = NOW()
         WHERE id = $1
         RETURNING *
@@ -120,13 +120,13 @@ pub async fn update_work_instruction_steps(pool: &PgPool, id: i32, work_instruct
 /// * `id` - Work instruction step ID to delete
 ///
 /// # Returns
-/// * `Result<bool>` - True if work_instruction_steps was deleted, false if not found, or database error
+/// * `Result<bool>` - True if the work instruction step was deleted, false if not found, or database error
 ///
 /// # Errors
 /// * Returns sqlx::Error if database query fails
-pub async fn delete_work_instruction_steps(pool: &PgPool, id: i32) -> Result<bool, sqlx::Error> {
+pub async fn delete_work_instruction_step(pool: &PgPool, id: i32) -> Result<bool, sqlx::Error> {
     let result = sqlx::query!(
-        "DELETE FROM work_instruction_stepss WHERE id = $1",
+        "DELETE FROM work_instruction_steps WHERE id = $1",
         id
     )
     .execute(pool)
