@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use chrono::NaiveDateTime;
-use sea_orm::entity::prelude::*;
+use sea_orm::{entity::prelude::*, sea_query::value::prelude::rust_decimal};
 
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "work_instruction_steps")]
@@ -13,7 +13,7 @@ pub struct Model {
     pub required_tools: Option<String>,
     pub safety_precautions: Option<String>,
     pub quality_checkpoints: Option<String>,
-    pub estimated_time: Option<f64>, // in minutes
+    pub estimated_time: Option<rust_decimal::Decimal>, // in minutes
     pub sequence_number: Option<i32>,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
@@ -21,7 +21,11 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
-    #[sea_orm(has_one = "super::work_instructions::Entity")]
+    #[sea_orm(
+        belongs_to = "super::work_instructions::Entity",
+        from = "Column::WorkInstructionId",
+        to = "super::work_instructions::Column::Id"
+    )]
     WorkInstruction,
 }
 
@@ -41,7 +45,7 @@ pub struct CreateWorkInstructionStep {
     pub required_tools: Option<String>,
     pub safety_precautions: Option<String>,
     pub quality_checkpoints: Option<String>,
-    pub estimated_time: Option<f64>,
+    pub estimated_time: Option<rust_decimal::Decimal>,
     pub sequence_number: Option<i32>,
 }
 

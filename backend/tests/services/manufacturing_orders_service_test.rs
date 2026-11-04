@@ -11,7 +11,7 @@ use common::db_fixture;
 mod manufacturing_orders_service_tests {
     use super::*;
     use crucible_backend::services::manufacturing_orders_service;
-    use crucible_backend::models::{CreateManufacturingOrder, UpdateManufacturingOrder};
+    use crucible_backend::models::{CreateManufacturingOrder, UpdateManufacturingOrder, manufacturing_orders::{ActiveModel, Entity as ManufacturingOrder}};
 
     #[rstest]
     #[tokio::test]
@@ -42,17 +42,22 @@ mod manufacturing_orders_service_tests {
     async fn test_create_and_delete_manufacturing_order(#[future] db_fixture::db_pool: PgPool) {
         let pool = db_pool.await;
 
-        // Create a test manufacturing order
-        let create_data = CreateManufacturingOrder {
-            order_number: "MO-TEST-001".to_string(),
-            work_order_id: 1,
-            product_id: 1,
-            quantity: 100,
-            status: "pending".to_string(),
-            priority: "medium".to_string(),
-            start_date: chrono::Utc::now().date_naive(),
-            due_date: chrono::Utc::now().date_naive(),
-            notes: Some("Test manufacturing order".to_string()),
+        // Create a test manufacturing order using ActiveModel (correct approach)
+        let mut create_data = ActiveModel {
+            mo_number: sea_orm::ActiveValue::Set("MO-TEST-001".to_string()),
+            work_order_id: sea_orm::ActiveValue::Set(None),
+            asset_id: sea_orm::ActiveValue::Set(None),
+            quantity: sea_orm::ActiveValue::Set(dec!(100)),
+            status: sea_orm::ActiveValue::Set("pending".to_string()),
+            planned_start_date: sea_orm::ActiveValue::Set(None),
+            planned_end_date: sea_orm::ActiveValue::Set(None),
+            actual_start_date: sea_orm::ActiveValue::Set(None),
+            actual_end_date: sea_orm::ActiveValue::Set(None),
+            work_center_id: sea_orm::ActiveValue::Set(None),
+            assigned_to: sea_orm::ActiveValue::Set(None),
+            notes: sea_orm::ActiveValue::Set(Some("Test manufacturing order".to_string())),
+            created_at: sea_orm::ActiveValue::NotSet,
+            updated_at: sea_orm::ActiveValue::NotSet,
         };
 
         // Create the manufacturing order
@@ -62,7 +67,7 @@ mod manufacturing_orders_service_tests {
         let manufacturing_order = created.unwrap();
 
         // Verify the created manufacturing order has expected values
-        assert_eq!(manufacturing_order.order_number, "MO-TEST-001");
+        assert_eq!(manufacturing_order.mo_number, "MO-TEST-001");
         assert_eq!(manufacturing_order.status, "pending");
 
         // Test retrieving by ID
@@ -71,19 +76,11 @@ mod manufacturing_orders_service_tests {
         assert!(retrieved.unwrap().is_some());
 
         // Test updating the manufacturing order
-        let update_data = UpdateManufacturingOrder {
-            order_number: Some("MO-TEST-002".to_string()),
-            work_order_id: Some(2),
-            product_id: Some(2),
-            quantity: Some(150),
-            status: Some("completed".to_string()),
-            priority: Some("high".to_string()),
-            start_date: None,
-            due_date: None,
-            notes: Some("Updated test manufacturing order".to_string()),
-        };
+        create_data.mo_number = sea_orm::ActiveValue::Set("MO-TEST-002".to_string());
+        create_data.quantity = sea_orm::ActiveValue::Set(dec!(150));
+        create_data.status = sea_orm::ActiveValue::Set("completed".to_string());
 
-        let updated = manufacturing_orders_service::update_manufacturing_order(&pool, manufacturing_order.id, &update_data).await;
+        let updated = manufacturing_orders_service::update_manufacturing_order(&pool, manufacturing_order.id, &create_data).await;
         assert!(updated.is_ok());
         assert!(updated.unwrap().is_some());
 

@@ -1,161 +1,135 @@
-use crate::models::{Supplier, CreateSupplier, UpdateSupplier};
-use sqlx::{PgPool, Row};
+use crate::models::supplier::{ActiveModel, Entity as Supplier, Model as SupplierModel, Column};
+use sea_orm::*;
+use sea_orm::entity::prelude::*;
 
-/// Retrieves all suppliers from the database
-///
-/// # Args
-/// * `pool` - Database connection pool
-///
-/// # Returns
-/// * `Result<Vec<Supplier>>` - Vector of all suppliers or database error
-///
-/// # Errors
-/// * Returns sqlx::Error if database query fails
-pub async fn get_all_suppliers(pool: &PgPool) -> Result<Vec<Supplier>, sqlx::Error> {
-    let suppliers = sqlx::query_as!(
-        Supplier,
-        r#"
-        SELECT id, name, contact_person, email, phone, address, city, state, zip_code, country, status, created_at, updated_at
-        FROM suppliers
-        ORDER BY id
-        "#
-    )
-    .fetch_all(pool)
-    .await?;
+/**
+Retrieves all suppliers from the database
 
-    Ok(suppliers)
+# Args
+* `db` - Database connection
+
+# Returns
+* `Result<Vec<SupplierModel>>` - Vector of all suppliers or database error
+
+# Errors
+* Returns DbErr if database query fails
+*/
+pub async fn get_all_suppliers(db: &DatabaseConnection) -> Result<Vec<SupplierModel>, DbErr> {
+    Supplier::find()
+        .order_by(Column::Id, Order::Asc)
+        .all(db)
+        .await
 }
 
-/// Retrieves a supplier by ID from the database
-///
-/// # Args
-/// * `pool` - Database connection pool
-/// * `id` - Supplier ID to retrieve
-///
-/// # Returns
-/// * `Result<Option<Supplier>>` - Supplier if found, None if not found, or database error
-///
-/// # Errors
-/// * Returns sqlx::Error if database query fails
-pub async fn get_supplier_by_id(pool: &PgPool, id: i32) -> Result<Option<Supplier>, sqlx::Error> {
-    let supplier = sqlx::query_as!(
-        Supplier,
-        r#"
-        SELECT id, name, contact_person, email, phone, address, city, state, zip_code, country, status, created_at, updated_at
-        FROM suppliers
-        WHERE id = $1
-        "#,
-        id
-    )
-    .fetch_optional(pool)
-    .await?;
+/**
+Retrieves a supplier by ID from the database
 
-    Ok(supplier)
+# Args
+* `db` - Database connection
+* `id` - Supplier ID to retrieve
+
+# Returns
+* `Result<Option<SupplierModel>>` - Supplier if found, None if not found, or database error
+
+# Errors
+* Returns DbErr if database query fails
+*/
+pub async fn get_supplier_by_id(db: &DatabaseConnection, id: i32) -> Result<Option<SupplierModel>, DbErr> {
+    Supplier::find_by_id(id)
+        .one(db)
+        .await
 }
 
-/// Creates a new supplier in the database
-///
-/// # Args
-/// * `pool` - Database connection pool
-/// * `supplier_data` - Data for creating a new supplier
-///
-/// # Returns
-/// * `Result<Supplier>` - The created supplier or database error
-///
-/// # Errors
-/// * Returns sqlx::Error if database query fails
-pub async fn create_supplier(pool: &PgPool, supplier_data: &CreateSupplier) -> Result<Supplier, sqlx::Error> {
-    let supplier = sqlx::query_as!(
-        Supplier,
-        r#"
-        INSERT INTO suppliers (name, contact_person, email, phone, address, city, state, zip_code, country, status)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-        RETURNING id, name, contact_person, email, phone, address, city, state, zip_code, country, status, created_at, updated_at
-        "#,
-        supplier_data.name,
-        supplier_data.contact_person,
-        supplier_data.email,
-        supplier_data.phone,
-        supplier_data.address,
-        supplier_data.city,
-        supplier_data.state,
-        supplier_data.zip_code,
-        supplier_data.country,
-        supplier_data.status
-    )
-    .fetch_one(pool)
-    .await?;
+/**
+Creates a new supplier in the database
 
-    Ok(supplier)
+# Args
+* `db` - Database connection
+* `supplier_data` - Data for creating a new supplier
+
+# Returns
+* `Result<SupplierModel>` - The created supplier or database error
+
+# Errors
+* Returns DbErr if database query fails
+*/
+pub async fn create_supplier(db: &DatabaseConnection, supplier_data: &ActiveModel) -> Result<SupplierModel, DbErr> {
+    supplier_data.save(db).await
 }
 
-/// Updates an existing supplier in the database
-///
-/// # Args
-/// * `pool` - Database connection pool
-/// * `id` - Supplier ID to update
-/// * `supplier_data` - Data for updating the supplier
-///
-/// # Returns
-/// * `Result<Option<Supplier>>` - Updated supplier if found, None if not found, or database error
-///
-/// # Errors
-/// * Returns sqlx::Error if database query fails
-pub async fn update_supplier(pool: &PgPool, id: i32, supplier_data: &UpdateSupplier) -> Result<Option<Supplier>, sqlx::Error> {
-    let supplier = sqlx::query_as!(
-        Supplier,
-        r#"
-        UPDATE suppliers
-        SET name = COALESCE($1, name),
-            contact_person = COALESCE($2, contact_person),
-            email = COALESCE($3, email),
-            phone = COALESCE($4, phone),
-            address = COALESCE($5, address),
-            city = COALESCE($6, city),
-            state = COALESCE($7, state),
-            zip_code = COALESCE($8, zip_code),
-            country = COALESCE($9, country),
-            status = COALESCE($10, status),
-            updated_at = NOW()
-        WHERE id = $11
-        RETURNING id, name, contact_person, email, phone, address, city, state, zip_code, country, status, created_at, updated_at
-        "#,
-        supplier_data.name,
-        supplier_data.contact_person,
-        supplier_data.email,
-        supplier_data.phone,
-        supplier_data.address,
-        supplier_data.city,
-        supplier_data.state,
-        supplier_data.zip_code,
-        supplier_data.country,
-        supplier_data.status,
-        id
-    )
-    .fetch_optional(pool)
-    .await?;
+/**
+Updates an existing supplier in the database
 
-    Ok(supplier)
+# Args
+* `db` - Database connection
+* `id` - Supplier ID to update
+* `supplier_data` - Data for updating the supplier
+
+# Returns
+* `Result<Option<SupplierModel>>` - Updated supplier if found, None if not found, or database error
+
+# Errors
+* Returns DbErr if database query fails
+*/
+pub async fn update_supplier(db: &DatabaseConnection, id: i32, supplier_data: &ActiveModel) -> Result<Option<SupplierModel>, DbErr> {
+    let supplier = Supplier::find_by_id(id).one(db).await?;
+
+    if let Some(supplier) = supplier {
+        // Update the existing supplier
+        let mut supplier_model: ActiveModel = supplier.into();
+
+        // Copy values from supplier_data to supplier_model
+        if let Some(name) = &supplier_data.name {
+            supplier_model.name = name.clone().into();
+        }
+        if let Some(contact_person) = &supplier_data.contact_person {
+            supplier_model.contact_person = contact_person.clone().into();
+        }
+        if let Some(email) = &supplier_data.email {
+            supplier_model.email = email.clone().into();
+        }
+        if let Some(phone) = &supplier_data.phone {
+            supplier_model.phone = phone.clone().into();
+        }
+        if let Some(address) = &supplier_data.address {
+            supplier_model.address = address.clone().into();
+        }
+        if let Some(city) = &supplier_data.city {
+            supplier_model.city = city.clone().into();
+        }
+        if let Some(state) = &supplier_data.state {
+            supplier_model.state = state.clone().into();
+        }
+        if let Some(zip_code) = &supplier_data.zip_code {
+            supplier_model.zip_code = zip_code.clone().into();
+        }
+        if let Some(country) = &supplier_data.country {
+            supplier_model.country = country.clone().into();
+        }
+        if let Some(status) = &supplier_data.status {
+            supplier_model.status = status.clone().into();
+        }
+
+        supplier_model.update(db).await
+    } else {
+        Ok(None)
+    }
 }
 
-/// Deletes a supplier from the database
-///
-/// # Args
-/// * `pool` - Database connection pool
-/// * `id` - Supplier ID to delete
-///
-/// # Returns
-/// * `Result<bool>` - True if supplier was deleted, false if not found, or database error
-///
-/// # Errors
-/// * Returns sqlx::Error if database query fails
-pub async fn delete_supplier(pool: &PgPool, id: i32) -> Result<bool, sqlx::Error> {
-    let result = sqlx::query!(
-        "DELETE FROM suppliers WHERE id = $1",
-        id
-    )
-    .execute(pool)
-    .await?;
+/**
+Deletes a supplier from the database
 
-    Ok(result.rows_affected() > 0)
+# Args
+* `db` - Database connection
+* `id` - Supplier ID to delete
+
+# Returns
+* `Result<bool>` - True if supplier was deleted, false if not found, or database error
+
+# Errors
+* Returns DbErr if database query fails
+*/
+pub async fn delete_supplier(db: &DatabaseConnection, id: i32) -> Result<bool, DbErr> {
+    let result = Supplier::delete_by_id(id).exec(db).await?;
+    Ok(result.rows_affected > 0)
 }

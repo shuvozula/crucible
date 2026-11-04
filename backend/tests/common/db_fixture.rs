@@ -1,64 +1,88 @@
 //! Module for setting up a test database pool for integration tests in the backend
 
-use rstest::*;
+use rstest::fixture;
 use std::sync::OnceLock;
-use sqlx::{Connection, Executor, PgConnection, PgPool};
+use migration::{Migrator, MigratorTrait};
+use sea_orm::{Database, DatabaseConnection, DatabaseTransaction, TransactionTrait};
 use testcontainers_modules::{
     postgres::Postgres,
     testcontainers::{runners::AsyncRunner, ContainerAsync},
 };
 use uuid::Uuid;
 
-// Global variable to keep the Docker container alive for the entire test session (Pytest Session Scope)
-static POSTGRES_CONTAINER: OnceLock<ContainerAsync<Postgres>> = OnceLock::new();
+// Import all models for table creation
+use crucible_backend::models::*;
 
-/// Create a test database pool with isolated database
-/// This replicates the Pytest fixture pattern by spinning up a container,
-/// creating a unique database, running migrations, and returning a connection pool
+static TEST_SESSION: OnceLock<TestSession> = OnceLock::new();
+
+pub struct TestSession {
+    pub db: DatabaseConnection,
+    // We keep this here so the container stays alive for the entire test session.
+    _container: ContainerAsync<Postgres>,
+}
+
+pub struct TxnGaurd {
+    pub tx: DatabaseTransaction,
+}
+
+impl Drop for TxnGaurd {
+    fn drop(&mut self) {
+        // Rollback the transaction when the guard is dropped
+        let _ = self.tx.rollback();
+        log::debug!("Rolled back transaction for test");
+    }
+}
+
+/**
+Create a test database pool with isolated database and initialized tables
+Executes instantly for every test because it pulls  from a statically
+initialized OnceLock under the hood.
+*/
 #[fixture]
-pub async fn db_pool() -> PgPool {
-    // 1. Ensure the Docker container is started EXACTLY ONCE for the entire test run
-    let container = if let Some(c) = POSTGRES_CONTAINER.get() {
+pub async fn db_pool() -> &'static DatabaseConnection {
+    let session = if let Some(c) = TEST_SESSION.get() {
         c
     } else {
         // Spin up a fresh Postgres Docker container
-        let started_container = Postgres::default()
+        let container = Postgres::default()
             .with_user("postgres")
             .with_password("postgres")
             .start()
             .await
-            .unwrap();
+            .expect("Failed to start Postgres container");
 
-        let _ = POSTGRES_CONTAINER.set(started_container);
-        POSTGRES_CONTAINER.get().unwrap()
+        // Fetch the dynamic port Docker assigned to this container
+        let host = container.get_host().await.expect("Failed to get host");;
+        let port = container.get_host_port_ipv4(5432).await.expect("Failed to get host port");
+        let base_url = format!("postgres://postgres:postgres@{}:{}/postgres", host, port);
+
+        // establish SeaORM connection pool
+        let db = Database::connect(&base_url)
+            .await
+            .expect("Failed to connect to Postgres container");
+
+        // setup tables / run migrations
+        Migrator::up(&db, None)
+            .await
+            .expect("Failed to run migrations");
+
+        // store it globally to reuse in tests
+        TEST_SESSION.get_or_init(|| TestSession {
+            db,
+            _container: container,
+        })
     };
 
-    // 2. Fetch the dynamic port Docker assigned to this container
-    let host = container.get_host().await.unwrap();
-    let port = container.get_host_port_ipv4(5432).await.unwrap();
+    &session.db
+}
 
-    // Base connection string to the default 'postgres' management DB
-    let base_url = format!("postgres://postgres:postgres@{}:{}/postgres", host, port);
 
-    // 3. Generate a completely unique database name for THIS specific test execution
-    let unique_db_name = format!("test_db_{}", Uuid::new_v4().simple());
-
-    // Connect to the main instance to provision our new isolated test database
-    let mut conn = PgConnection::connect(&base_url).await.unwrap();
-    conn.execute(format!("CREATE DATABASE \"{}\";", unique_db_name).as_str())
+#[fixture]
+pub async fn txn(#[future] db_pool: &'static DatabaseConnection) -> TxnGaurd {
+    let db = db_pool.await;
+    let txn = db.begin_partial_transaction()
         .await
-        .unwrap();
+        .expect("Failed to begin transaction");
 
-    // 4. Connect to our newly created, isolated database
-    let isolated_db_url = format!("postgres://postgres:postgres@{}:{}/{}", host, port, unique_db_name);
-    let pool = PgPool::connect(&isolated_db_url).await.unwrap();
-
-    // 5. Run your SQLx migrations to build schemas/tables for this test
-    sqlx::migrate!("./migrations")
-        .run(&pool)
-        .await
-        .unwrap();
-
-    // Return the ready-to-use isolated pool
-    pool
+    TxnGaurd { txn }
 }

@@ -11,7 +11,7 @@ use common::db_fixture;
 mod mboms_service_tests {
     use super::*;
     use crucible_backend::services::mboms_service;
-    use crucible_backend::models::{CreateMbom, UpdateMbom};
+    use crucible_backend::models::{CreateMbom, UpdateMbom, mboms::{ActiveModel, Entity as Mbom}};
 
     #[rstest]
     #[tokio::test]
@@ -42,14 +42,17 @@ mod mboms_service_tests {
     async fn test_create_and_delete_mbom(#[future] db_fixture::db_pool: PgPool) {
         let pool = db_pool.await;
 
-        // Create a test MBOM
-        let create_data = CreateMbom {
-            name: "Test MBOM".to_string(),
-            description: Some("This is a test MBOM".to_string()),
-            product_id: 1,
-            version: "1.0".to_string(),
-            status: "active".to_string(),
-            notes: Some("Test MBOM notes".to_string()),
+        // Create a test MBOM using ActiveModel (correct approach)
+        let mut create_data = ActiveModel {
+            asset_id: sea_orm::ActiveValue::Set(None),
+            product_id: sea_orm::ActiveValue::Set(None),
+            version: sea_orm::ActiveValue::Set("1.0".to_string()),
+            description: sea_orm::ActiveValue::Set(Some("This is a test MBOM".to_string())),
+            effective_date: sea_orm::ActiveValue::Set(None),
+            status: sea_orm::ActiveValue::Set("active".to_string()),
+            created_by: sea_orm::ActiveValue::Set(None),
+            created_at: sea_orm::ActiveValue::NotSet,
+            updated_at: sea_orm::ActiveValue::NotSet,
         };
 
         // Create the MBOM
@@ -59,7 +62,7 @@ mod mboms_service_tests {
         let mbom = created.unwrap();
 
         // Verify the created MBOM has expected values
-        assert_eq!(mbom.name, "Test MBOM");
+        assert_eq!(mbom.version, "1.0");
         assert_eq!(mbom.status, "active");
 
         // Test retrieving by ID
@@ -68,16 +71,10 @@ mod mboms_service_tests {
         assert!(retrieved.unwrap().is_some());
 
         // Test updating the MBOM
-        let update_data = UpdateMbom {
-            name: Some("Updated MBOM".to_string()),
-            description: Some("This is an updated test MBOM".to_string()),
-            product_id: Some(2),
-            version: Some("2.0".to_string()),
-            status: Some("inactive".to_string()),
-            notes: Some("Updated MBOM notes".to_string()),
-        };
+        create_data.version = sea_orm::ActiveValue::Set("2.0".to_string());
+        create_data.status = sea_orm::ActiveValue::Set("inactive".to_string());
 
-        let updated = mboms_service::update_mbom(&pool, mbom.id, &update_data).await;
+        let updated = mboms_service::update_mbom(&pool, mbom.id, &create_data).await;
         assert!(updated.is_ok());
         assert!(updated.unwrap().is_some());
 

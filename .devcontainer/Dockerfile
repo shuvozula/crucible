@@ -1,5 +1,5 @@
 # Simple, stable devcontainer for Crucible
-FROM rust:1.94-alpine
+FROM rust:1.99-alpine
 
 # Install comprehensive development dependencies including all necessary build tools and libraries
 RUN apk add --no-cache \

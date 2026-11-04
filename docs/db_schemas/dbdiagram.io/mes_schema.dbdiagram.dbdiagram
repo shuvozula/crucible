@@ -10,80 +10,80 @@
       {
         "name": "users",
         "schemaName": "public",
-        "x": 16,
-        "y": 16
+        "x": 12,
+        "y": 12
       },
       {
         "name": "assets",
         "schemaName": "public",
-        "x": 16,
+        "x": 12,
         "y": 808
       },
       {
         "name": "work_centers",
         "schemaName": "public",
-        "x": 16,
-        "y": 440
+        "x": 12,
+        "y": 442
       },
       {
         "name": "work_orders",
         "schemaName": "public",
-        "x": 544,
-        "y": 56
+        "x": 546.85791015625,
+        "y": 53
       },
       {
         "name": "manufacturing_orders",
         "schemaName": "public",
-        "x": 1104,
-        "y": 56
+        "x": 1105.61474609375,
+        "y": 53
       },
       {
         "name": "purchase_orders",
         "schemaName": "public",
-        "x": 16,
-        "y": 1240
+        "x": 12,
+        "y": 1238
       },
       {
         "name": "purchase_order_items",
         "schemaName": "public",
-        "x": 544,
-        "y": 1488
+        "x": 546.85791015625,
+        "y": 1484
       },
       {
         "name": "mboms",
         "schemaName": "public",
-        "x": 544,
-        "y": 600
+        "x": 546.85791015625,
+        "y": 601
       },
       {
         "name": "mbom_items",
         "schemaName": "public",
-        "x": 1104,
-        "y": 608
+        "x": 1105.61474609375,
+        "y": 611
       },
       {
         "name": "work_instructions",
         "schemaName": "public",
-        "x": 544,
-        "y": 992
+        "x": 546.85791015625,
+        "y": 989
       },
       {
         "name": "work_instruction_steps",
         "schemaName": "public",
-        "x": 1104,
-        "y": 944
+        "x": 1105.61474609375,
+        "y": 946
       },
       {
         "name": "production_runs",
         "schemaName": "public",
-        "x": 1640,
-        "y": 56
+        "x": 1640.93603515625,
+        "y": 53
       },
       {
         "name": "quality_control_records",
         "schemaName": "public",
-        "x": 2160,
-        "y": 16
+        "x": 2163.13818359375,
+        "y": 12
       }
     ],
     "tableGroupCollapseStates": [],

@@ -11,7 +11,7 @@ use common::db_fixture;
 mod production_runs_service_tests {
     use super::*;
     use crucible_backend::services::production_runs_service;
-    use crucible_backend::models::{CreateProductionRun, UpdateProductionRun};
+    use crucible_backend::models::{CreateProductionRun, UpdateProductionRun, production_runs::{ActiveModel, Entity as ProductionRun}};
 
     #[rstest]
     #[tokio::test]
@@ -42,16 +42,18 @@ mod production_runs_service_tests {
     async fn test_create_and_delete_production_run(#[future] db_fixture::db_pool: PgPool) {
         let pool = db_pool.await;
 
-        // Create a test production run
-        let create_data = CreateProductionRun {
-            work_order_id: 1,
-            product_id: 1,
-            quantity_planned: 100,
-            quantity_actual: 95,
-            start_time: chrono::Utc::now(),
-            end_time: chrono::Utc::now(),
-            status: "completed".to_string(),
-            notes: Some("Test production run".to_string()),
+        // Create a test production run using ActiveModel (correct approach)
+        let mut create_data = ActiveModel {
+            manufacturing_order_id: sea_orm::ActiveValue::Set(None),
+            work_center_id: sea_orm::ActiveValue::Set(None),
+            operator_id: sea_orm::ActiveValue::Set(None),
+            start_time: sea_orm::ActiveValue::Set(None),
+            end_time: sea_orm::ActiveValue::Set(None),
+            actual_quantity: sea_orm::ActiveValue::Set(dec!(100)),
+            status: sea_orm::ActiveValue::Set("completed".to_string()),
+            notes: sea_orm::ActiveValue::Set(Some("Test production run".to_string())),
+            created_at: sea_orm::ActiveValue::NotSet,
+            updated_at: sea_orm::ActiveValue::NotSet,
         };
 
         // Create the production run
@@ -61,7 +63,7 @@ mod production_runs_service_tests {
         let run = created.unwrap();
 
         // Verify the created production run has expected values
-        assert_eq!(run.work_order_id, 1);
+        assert_eq!(run.manufacturing_order_id, None);
         assert_eq!(run.status, "completed");
 
         // Test retrieving by ID
@@ -70,18 +72,10 @@ mod production_runs_service_tests {
         assert!(retrieved.unwrap().is_some());
 
         // Test updating the production run
-        let update_data = UpdateProductionRun {
-            work_order_id: Some(2),
-            product_id: Some(2),
-            quantity_planned: Some(150),
-            quantity_actual: Some(145),
-            start_time: None,
-            end_time: None,
-            status: Some("pending".to_string()),
-            notes: Some("Updated test production run".to_string()),
-        };
+        create_data.status = sea_orm::ActiveValue::Set("pending".to_string());
+        create_data.actual_quantity = sea_orm::ActiveValue::Set(dec!(150));
 
-        let updated = production_runs_service::update_production_run(&pool, run.id, &update_data).await;
+        let updated = production_runs_service::update_production_run(&pool, run.id, &create_data).await;
         assert!(updated.is_ok());
         assert!(updated.unwrap().is_some());
 

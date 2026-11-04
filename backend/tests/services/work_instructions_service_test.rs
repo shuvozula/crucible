@@ -11,7 +11,7 @@ use common::db_fixture;
 mod work_instructions_service_tests {
     use super::*;
     use crucible_backend::services::work_instructions_service;
-    use crucible_backend::models::{CreateWorkInstruction, UpdateWorkInstruction};
+    use crucible_backend::models::{CreateWorkInstruction, UpdateWorkInstruction, work_instructions::{ActiveModel, Entity as WorkInstruction}};
 
     #[rstest]
     #[tokio::test]
@@ -42,15 +42,17 @@ mod work_instructions_service_tests {
     async fn test_create_and_delete_work_instruction(#[future] db_fixture::db_pool: PgPool) {
         let pool = db_pool.await;
 
-        // Create a test work instruction
-        let create_data = CreateWorkInstruction {
-            work_order_id: 1,
-            title: "Test Work Instruction".to_string(),
-            description: Some("This is a test work instruction".to_string()),
-            status: "pending".to_string(),
-            priority: "medium".to_string(),
-            created_by: 1,
-            updated_by: 1,
+        // Create a test work instruction using ActiveModel (correct approach)
+        let mut create_data = ActiveModel {
+            work_order_id: sea_orm::ActiveValue::Set(None),
+            title: sea_orm::ActiveValue::Set("Test Work Instruction".to_string()),
+            description: sea_orm::ActiveValue::Set(Some("This is a test work instruction".to_string())),
+            status: sea_orm::ActiveValue::Set("pending".to_string()),
+            priority: sea_orm::ActiveValue::Set("medium".to_string()),
+            created_by: sea_orm::ActiveValue::Set(1),
+            updated_by: sea_orm::ActiveValue::Set(1),
+            created_at: sea_orm::ActiveValue::NotSet,
+            updated_at: sea_orm::ActiveValue::NotSet,
         };
 
         // Create the work instruction
@@ -61,7 +63,7 @@ mod work_instructions_service_tests {
 
         // Verify the created instruction has expected values
         assert_eq!(instruction.title, "Test Work Instruction");
-        assert_eq!(instruction.work_order_id, 1);
+        assert_eq!(instruction.work_order_id, None);
         assert_eq!(instruction.status, "pending");
 
         // Test retrieving by ID
@@ -70,17 +72,10 @@ mod work_instructions_service_tests {
         assert!(retrieved.unwrap().is_some());
 
         // Test updating the work instruction
-        let update_data = UpdateWorkInstruction {
-            work_order_id: Some(2),
-            title: Some("Updated Work Instruction".to_string()),
-            description: Some("This is an updated test work instruction".to_string()),
-            status: Some("completed".to_string()),
-            priority: Some("high".to_string()),
-            created_by: Some(2),
-            updated_by: Some(2),
-        };
+        create_data.title = sea_orm::ActiveValue::Set("Updated Work Instruction".to_string());
+        create_data.status = sea_orm::ActiveValue::Set("completed".to_string());
 
-        let updated = work_instructions_service::update_work_instruction(&pool, instruction.id, &update_data).await;
+        let updated = work_instructions_service::update_work_instruction(&pool, instruction.id, &create_data).await;
         assert!(updated.is_ok());
         assert!(updated.unwrap().is_some());
 

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use chrono::NaiveDateTime;
-use sea_orm::entity::prelude::*;
+use sea_orm::{entity::prelude::*, sea_query::value::prelude::rust_decimal};
 
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "work_orders")]
@@ -8,8 +8,11 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     pub id: i32,
     pub work_order_number: String,
+    pub work_instruction_id: Option<i32>,
+    pub work_center_id: Option<i32>,
+    pub product_id: Option<i32>,
     pub asset_id: Option<i32>,
-    pub quantity: f64,
+    pub quantity: rust_decimal::Decimal,
     pub priority: String, // 'low', 'medium', 'high', 'urgent'
     pub status: String, // 'pending', 'approved', 'in_progress', 'completed', 'cancelled'
     pub planned_start_date: Option<chrono::NaiveDate>,
@@ -24,12 +27,36 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
-    #[sea_orm(has_one = "super::assets::Entity")]
+    #[sea_orm(
+        belongs_to = "super::assets::Entity",
+        from = "Column::AssetId",
+        to = "super::assets::Column::Id"
+    )]
     Asset,
-    #[sea_orm(has_one = "super::users::Entity")]
+    #[sea_orm(
+        belongs_to = "super::users::Entity",
+        from = "Column::AssignedTo",
+        to = "super::users::Column::Id"
+    )]
     AssignedUser,
-    #[sea_orm(has_many = "super::work_instruction_steps::Entity")]
-    WorkInstructionSteps,
+    #[sea_orm(
+        belongs_to = "super::work_instructions::Entity",
+        from = "Column::WorkInstructionId",
+        to = "super::work_instructions::Column::Id"
+    )]
+    WorkInstruction,
+    #[sea_orm(
+        belongs_to = "super::work_centers::Entity",
+        from = "Column::WorkCenterId",
+        to = "super::work_centers::Column::Id"
+    )]
+    WorkCenter,
+    #[sea_orm(
+        belongs_to = "super::products::Entity",
+        from = "Column::ProductId",
+        to = "super::products::Column::Id"
+    )]
+    Product,
 }
 
 impl Related<super::assets::Entity> for Entity {
@@ -44,9 +71,21 @@ impl Related<super::users::Entity> for Entity {
     }
 }
 
-impl Related<super::work_instruction_steps::Entity> for Entity {
+impl Related<super::work_instructions::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::WorkInstructionSteps.def()
+        Relation::WorkInstruction.def()
+    }
+}
+
+impl Related<super::work_centers::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::WorkCenter.def()
+    }
+}
+
+impl Related<super::products::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Product.def()
     }
 }
 
@@ -56,7 +95,8 @@ impl ActiveModelBehavior for ActiveModel {}
 pub struct CreateWorkOrder {
     pub work_order_number: String,
     pub asset_id: Option<i32>,
-    pub quantity: f64,
+    pub product_id: Option<i32>,
+    pub quantity: rust_decimal::Decimal,
     pub priority: String,
     pub status: String,
     pub planned_start_date: Option<chrono::NaiveDate>,
@@ -69,7 +109,7 @@ pub struct CreateWorkOrder {
 pub struct UpdateWorkOrder {
     pub work_order_number: Option<String>,
     pub asset_id: Option<i32>,
-    pub quantity: Option<f64>,
+    pub quantity: Option<rust_decimal::Decimal>,
     pub priority: Option<String>,
     pub status: Option<String>,
     pub planned_start_date: Option<chrono::NaiveDate>,

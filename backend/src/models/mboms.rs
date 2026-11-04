@@ -8,6 +8,7 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     pub id: i32,
     pub asset_id: Option<i32>,
+    pub product_id: Option<i32>,
     pub version: String,
     pub description: Option<String>,
     pub effective_date: Option<chrono::NaiveDate>,
@@ -21,6 +22,12 @@ pub struct Model {
 pub enum Relation {
     #[sea_orm(has_one = "super::assets::Entity")]
     Asset,
+    #[sea_orm(
+        belongs_to = "super::products::Entity",
+        from = "Column::ProductId",
+        to = "super::products::Column::Id"
+    )]
+    Product,
     #[sea_orm(has_many = "super::mbom_items::Entity")]
     MbomItems,
 }
@@ -34,6 +41,12 @@ impl Related<super::assets::Entity> for Entity {
 impl Related<super::mbom_items::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::MbomItems.def()
+    }
+}
+
+impl Related<super::products::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Product.def()
     }
 }
 

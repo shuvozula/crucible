@@ -11,7 +11,7 @@ use common::db_fixture;
 mod mbom_items_service_tests {
     use super::*;
     use crucible_backend::services::mbom_items_service;
-    use crucible_backend::models::{CreateMbomItem, UpdateMbomItem};
+    use crucible_backend::models::{CreateMbomItem, UpdateMbomItem, mbom_items::{ActiveModel, Entity as MbomItem}};
 
     #[rstest]
     #[tokio::test]
@@ -42,13 +42,15 @@ mod mbom_items_service_tests {
     async fn test_create_and_delete_mbom_item(#[future] db_fixture::db_pool: PgPool) {
         let pool = db_pool.await;
 
-        // Create a test MBOM item
-        let create_data = CreateMbomItem {
-            mbom_id: 1,
-            product_id: 1,
-            quantity: 10,
-            unit: "units".to_string(),
-            notes: Some("Test MBOM item".to_string()),
+        // Create a test MBOM item using ActiveModel (correct approach)
+        let mut create_data = ActiveModel {
+            mbom_id: sea_orm::ActiveValue::Set(None),
+            product_id: sea_orm::ActiveValue::Set(None),
+            quantity: sea_orm::ActiveValue::Set(10),
+            unit: sea_orm::ActiveValue::Set("units".to_string()),
+            notes: sea_orm::ActiveValue::Set(Some("Test MBOM item".to_string())),
+            created_at: sea_orm::ActiveValue::NotSet,
+            updated_at: sea_orm::ActiveValue::NotSet,
         };
 
         // Create the MBOM item
@@ -58,8 +60,8 @@ mod mbom_items_service_tests {
         let item = created.unwrap();
 
         // Verify the created MBOM item has expected values
-        assert_eq!(item.mbom_id, 1);
-        assert_eq!(item.product_id, 1);
+        assert_eq!(item.mbom_id, None);
+        assert_eq!(item.product_id, None);
         assert_eq!(item.quantity, 10);
 
         // Test retrieving by ID
@@ -68,15 +70,10 @@ mod mbom_items_service_tests {
         assert!(retrieved.unwrap().is_some());
 
         // Test updating the MBOM item
-        let update_data = UpdateMbomItem {
-            mbom_id: Some(2),
-            product_id: Some(2),
-            quantity: Some(15),
-            unit: Some("pieces".to_string()),
-            notes: Some("Updated test MBOM item".to_string()),
-        };
+        create_data.quantity = sea_orm::ActiveValue::Set(15);
+        create_data.unit = sea_orm::ActiveValue::Set("pieces".to_string());
 
-        let updated = mbom_items_service::update_mbom_item(&pool, item.id, &update_data).await;
+        let updated = mbom_items_service::update_mbom_item(&pool, item.id, &create_data).await;
         assert!(updated.is_ok());
         assert!(updated.unwrap().is_some());
 

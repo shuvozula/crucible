@@ -1,8 +1,8 @@
 //! Module for organizing all tests in the backend
 
-use rstest::*;
+#[cfg(test)]
+mod common;
 
-// Import all service tests
 #[cfg(test)]
 mod services {
     // Import individual service tests

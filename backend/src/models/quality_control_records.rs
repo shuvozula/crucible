@@ -9,6 +9,8 @@ pub struct Model {
     pub id: i32,
     pub production_run_id: Option<i32>,
     pub asset_id: Option<i32>,
+    pub product_id: Option<i32>,
+    pub supplier_id: Option<i32>,
     pub inspection_date: chrono::NaiveDate,
     pub inspector_id: Option<i32>,
     pub status: String, // 'pending', 'passed', 'failed'
@@ -20,12 +22,36 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
-    #[sea_orm(has_one = "super::production_runs::Entity")]
+    #[sea_orm(
+        belongs_to = "super::production_runs::Entity",
+        from = "Column::ProductionRunId",
+        to = "super::production_runs::Column::Id"
+    )]
     ProductionRun,
-    #[sea_orm(has_one = "super::assets::Entity")]
+    #[sea_orm(
+        belongs_to = "super::assets::Entity",
+        from = "Column::AssetId",
+        to = "super::assets::Column::Id"
+    )]
     Asset,
-    #[sea_orm(has_one = "super::users::Entity")]
+    #[sea_orm(
+        belongs_to = "super::users::Entity",
+        from = "Column::InspectorId",
+        to = "super::users::Column::Id"
+    )]
     Inspector,
+    #[sea_orm(
+        belongs_to = "super::products::Entity",
+        from = "Column::ProductId",
+        to = "super::products::Column::Id"
+    )]
+    Product,
+    #[sea_orm(
+        belongs_to = "super::suppliers::Entity",
+        from = "Column::SupplierId",
+        to = "super::suppliers::Column::Id"
+    )]
+    Supplier,
 }
 
 impl Related<super::production_runs::Entity> for Entity {
@@ -43,6 +69,18 @@ impl Related<super::assets::Entity> for Entity {
 impl Related<super::users::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Inspector.def()
+    }
+}
+
+impl Related<super::products::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Product.def()
+    }
+}
+
+impl Related<super::suppliers::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Supplier.def()
     }
 }
 

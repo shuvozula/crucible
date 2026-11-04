@@ -20,9 +20,17 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
-    #[sea_orm(has_one = "super::users::Entity")]
+    #[sea_orm(
+        belongs_to = "super::users::Entity",
+        from = "Column::CreatedBy",
+        to = "super::users::Column::Id"
+    )]
     CreatedByUser,
-    #[sea_orm(has_one = "super::users::Entity")]
+    #[sea_orm(
+        belongs_to = "super::users::Entity",
+        from = "Column::ModifiedBy",
+        to = "super::users::Column::Id"
+    )]
     ModifiedByUser,
     #[sea_orm(has_many = "super::assets::Entity")]
     Assets,
@@ -40,15 +48,14 @@ pub enum Relation {
     QualityControlRecords,
 }
 
-impl Related<super::users::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::CreatedByUser.def()
-    }
-}
+impl Linked for Entity {
+    type FromEntity = Entity;
+    type ToEntity = super::users::Entity;
 
-impl Related<super::users::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::ModifiedByUser.def()
+    fn link(&self) -> Vec<RelationDef> {
+        match self {
+            _ => vec![Relation::CreatedByUser.def()]
+        }
     }
 }
 

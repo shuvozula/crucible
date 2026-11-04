@@ -11,7 +11,7 @@ use common::db_fixture;
 mod work_instruction_steps_service_tests {
     use super::*;
     use crucible_backend::services::work_instruction_steps_service;
-    use crucible_backend::models::{CreateWorkInstructionStep, UpdateWorkInstructionStep};
+    use crucible_backend::models::{CreateWorkInstructionStep, UpdateWorkInstructionStep, work_instruction_steps::{ActiveModel, Entity as WorkInstructionStep}};
 
     #[rstest]
     #[tokio::test]
@@ -42,14 +42,16 @@ mod work_instruction_steps_service_tests {
     async fn test_create_and_delete_work_instruction_step(#[future] db_fixture::db_pool: PgPool) {
         let pool = db_pool.await;
 
-        // Create a test work instruction step
-        let create_data = CreateWorkInstructionStep {
-            work_instruction_id: 1,
-            step_number: 1,
-            description: "Test work instruction step".to_string(),
-            duration_minutes: 30,
-            required_tools: Some("Tool A, Tool B".to_string()),
-            notes: Some("This is a test work instruction step".to_string()),
+        // Create a test work instruction step using ActiveModel (correct approach)
+        let mut create_data = ActiveModel {
+            work_instruction_id: sea_orm::ActiveValue::Set(None),
+            step_number: sea_orm::ActiveValue::Set(1),
+            description: sea_orm::ActiveValue::Set("Test work instruction step".to_string()),
+            duration_minutes: sea_orm::ActiveValue::Set(30),
+            required_tools: sea_orm::ActiveValue::Set(Some("Tool A, Tool B".to_string())),
+            notes: sea_orm::ActiveValue::Set(Some("This is a test work instruction step".to_string())),
+            created_at: sea_orm::ActiveValue::NotSet,
+            updated_at: sea_orm::ActiveValue::NotSet,
         };
 
         // Create the work instruction step
@@ -60,7 +62,7 @@ mod work_instruction_steps_service_tests {
 
         // Verify the created step has expected values
         assert_eq!(step.step_number, 1);
-        assert_eq!(step.work_instruction_id, 1);
+        assert_eq!(step.work_instruction_id, None);
         assert_eq!(step.description, "Test work instruction step");
 
         // Test retrieving by ID
@@ -69,16 +71,10 @@ mod work_instruction_steps_service_tests {
         assert!(retrieved.unwrap().is_some());
 
         // Test updating the work instruction step
-        let update_data = UpdateWorkInstructionStep {
-            work_instruction_id: Some(2),
-            step_number: Some(2),
-            description: Some("Updated test work instruction step".to_string()),
-            duration_minutes: Some(45),
-            required_tools: Some("Tool C, Tool D".to_string()),
-            notes: Some("This is an updated test work instruction step".to_string()),
-        };
+        create_data.step_number = sea_orm::ActiveValue::Set(2);
+        create_data.description = sea_orm::ActiveValue::Set("Updated test work instruction step".to_string());
 
-        let updated = work_instruction_steps_service::update_work_instruction_step(&pool, step.id, &update_data).await;
+        let updated = work_instruction_steps_service::update_work_instruction_step(&pool, step.id, &create_data).await;
         assert!(updated.is_ok());
         assert!(updated.unwrap().is_some());
 

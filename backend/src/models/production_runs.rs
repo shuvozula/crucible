@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use chrono::NaiveDateTime;
-use sea_orm::entity::prelude::*;
+use sea_orm::{entity::prelude::*, sea_query::value::prelude::rust_decimal};
 
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "production_runs")]
@@ -12,7 +12,7 @@ pub struct Model {
     pub operator_id: Option<i32>,
     pub start_time: Option<NaiveDateTime>,
     pub end_time: Option<NaiveDateTime>,
-    pub actual_quantity: Option<f64>,
+    pub actual_quantity: Option<rust_decimal::Decimal>,
     pub status: String, // 'planned', 'in_progress', 'completed', 'cancelled'
     pub notes: Option<String>,
     pub created_at: NaiveDateTime,
@@ -21,11 +21,23 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
-    #[sea_orm(has_one = "super::manufacturing_orders::Entity")]
+    #[sea_orm(
+        belongs_to = "super::manufacturing_orders::Entity",
+        from = "Column::ManufacturingOrderId",
+        to = "super::manufacturing_orders::Column::Id"
+    )]
     ManufacturingOrder,
-    #[sea_orm(has_one = "super::work_centers::Entity")]
+    #[sea_orm(
+        belongs_to = "super::work_centers::Entity",
+        from = "Column::WorkCenterId",
+        to = "super::work_centers::Column::Id"
+    )]
     WorkCenter,
-    #[sea_orm(has_one = "super::users::Entity")]
+    #[sea_orm(
+        belongs_to = "super::users::Entity",
+        from = "Column::OperatorId",
+        to = "super::users::Column::Id"
+    )]
     Operator,
 }
 
@@ -56,7 +68,7 @@ pub struct CreateProductionRun {
     pub operator_id: Option<i32>,
     pub start_time: Option<NaiveDateTime>,
     pub end_time: Option<NaiveDateTime>,
-    pub actual_quantity: Option<f64>,
+    pub actual_quantity: Option<rust_decimal::Decimal>,
     pub status: String,
     pub notes: Option<String>,
 }

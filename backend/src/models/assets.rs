@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use chrono::NaiveDateTime;
-use sea_orm::entity::prelude::*;
+use sea_orm::{entity::prelude::*, sea_query::value::prelude::rust_decimal};
 
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "assets")]
@@ -9,10 +9,11 @@ pub struct Model {
     pub id: i32,
     pub asset_code: String,
     pub name: String,
+    pub product_id: Option<i32>,
     pub description: Option<String>,
     pub category: Option<String>,
     pub unit_of_measure: Option<String>,
-    pub weight: Option<f64>,
+    pub weight: Option<rust_decimal::Decimal>,
     pub dimensions: Option<String>,
     pub status: String, // 'active', 'inactive', 'discontinued'
     pub created_at: NaiveDateTime,
@@ -25,6 +26,12 @@ pub enum Relation {
     Mboms,
     #[sea_orm(has_many = "super::work_orders::Entity")]
     WorkOrders,
+    #[sea_orm(
+        belongs_to = "super::products::Entity",
+        from = "Column::ProductId",
+        to = "super::products::Column::Id"
+    )]
+    Product,
 }
 
 impl Related<super::mboms::Entity> for Entity {
@@ -39,6 +46,12 @@ impl Related<super::work_orders::Entity> for Entity {
     }
 }
 
+impl Related<super::products::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Product.def()
+    }
+}
+
 impl ActiveModelBehavior for ActiveModel {}
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -48,7 +61,7 @@ pub struct CreateAsset {
     pub description: Option<String>,
     pub category: Option<String>,
     pub unit_of_measure: Option<String>,
-    pub weight: Option<f64>,
+    pub weight: Option<rust_decimal::Decimal>,
     pub dimensions: Option<String>,
     pub status: String,
 }
@@ -60,7 +73,7 @@ pub struct UpdateAsset {
     pub description: Option<String>,
     pub category: Option<String>,
     pub unit_of_measure: Option<String>,
-    pub weight: Option<f64>,
+    pub weight: Option<rust_decimal::Decimal>,
     pub dimensions: Option<String>,
     pub status: Option<String>,
 }

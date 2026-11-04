@@ -4,7 +4,7 @@
 //! ensuring that all CRUD operations work correctly with the database.
 
 use rstest::*;
-use sqlx::PgPool;
+use sea_orm::DatabaseConnection;
 use common::db_fixture;
 
 #[cfg(test)]
@@ -15,7 +15,7 @@ mod purchase_order_items_service_tests {
 
     #[rstest]
     #[tokio::test]
-    async fn test_get_all_purchase_order_items(#[future] db_fixture::db_pool: PgPool) {
+    async fn test_get_all_purchase_order_items(#[future] db_fixture::db_pool: &'static DatabaseConnection) {
         let pool = db_pool.await;
 
         // Test that we can retrieve all purchase order items
@@ -27,7 +27,7 @@ mod purchase_order_items_service_tests {
 
     #[rstest]
     #[tokio::test]
-    async fn test_get_purchase_order_item_by_id(#[future] db_fixture::db_pool: PgPool) {
+    async fn test_get_purchase_order_item_by_id(#[future] db_fixture::db_pool: &'static DatabaseConnection) {
         let pool = db_pool.await;
 
         // Test with non-existent ID
@@ -39,7 +39,7 @@ mod purchase_order_items_service_tests {
 
     #[rstest]
     #[tokio::test]
-    async fn test_create_and_delete_purchase_order_item(#[future] db_fixture::db_pool: PgPool) {
+    async fn test_create_and_delete_purchase_order_item(#[future] db_fixture::db_pool: &'static DatabaseConnection) {
         let pool = db_pool.await;
 
         // Create a test purchase order item

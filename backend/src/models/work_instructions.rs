@@ -8,6 +8,7 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     pub id: i32,
     pub asset_id: Option<i32>,
+    pub product_id: Option<i32>,
     pub version: String,
     pub title: String,
     pub description: Option<String>,
@@ -23,14 +24,32 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
-    #[sea_orm(has_one = "super::assets::Entity")]
+    #[sea_orm(
+        belongs_to = "super::assets::Entity",
+        from = "Column::AssetId",
+        to = "super::assets::Column::Id"
+    )]
     Asset,
     #[sea_orm(has_many = "super::work_instruction_steps::Entity")]
     WorkInstructionSteps,
-    #[sea_orm(has_one = "super::users::Entity")]
+    #[sea_orm(
+        belongs_to = "super::users::Entity",
+        from = "Column::CreatedBy",
+        to = "super::users::Column::Id"
+    )]
     CreatedByUser,
-    #[sea_orm(has_one = "super::users::Entity")]
+    #[sea_orm(
+        belongs_to = "super::users::Entity",
+        from = "Column::ApprovedBy",
+        to = "super::users::Column::Id"
+    )]
     ApprovedByUser,
+    #[sea_orm(
+        belongs_to = "super::products::Entity",
+        from = "Column::ProductId",
+        to = "super::products::Column::Id"
+    )]
+    Product,
 }
 
 impl Related<super::assets::Entity> for Entity {
@@ -45,15 +64,21 @@ impl Related<super::work_instruction_steps::Entity> for Entity {
     }
 }
 
-impl Related<super::users::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::CreatedByUser.def()
+// Handled multiple relationships to the same Entity (Users) via a custom implementation block
+impl Linked for Entity {
+    type FromEntity = Entity;
+    type ToEntity = super::users::Entity;
+
+    fn link(&self) -> Vec<RelationDef> {
+        match self {
+            _ => vec![Relation::CreatedByUser.def()],
+        }
     }
 }
 
-impl Related<super::users::Entity> for Entity {
+impl Related<super::products::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::ApprovedByUser.def()
+        Relation::Product.def()
     }
 }
 

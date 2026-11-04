@@ -1,6 +1,5 @@
 use serde::{Deserialize, Serialize};
-use chrono::NaiveDateTime;
-use sea_orm::entity::prelude::*;
+use sea_orm::{entity::prelude::*, sea_query::value::prelude::rust_decimal};
 
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "mbom_items")]
@@ -9,7 +8,7 @@ pub struct Model {
     pub id: i32,
     pub mbom_id: i32,
     pub component_asset_id: Option<i32>,
-    pub quantity: f64,
+    pub quantity: rust_decimal::Decimal,
     pub unit_of_measure: Option<String>,
     pub bom_level: i32,
     pub sequence_number: Option<i32>,
@@ -18,9 +17,17 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
-    #[sea_orm(has_one = "super::mboms::Entity")]
+    #[sea_orm(
+        belongs_to = "super::mboms::Entity",
+        from = "Column::MbomId",
+        to = "super::mboms::Column::Id"
+    )]
     Mbom,
-    #[sea_orm(has_one = "super::assets::Entity")]
+    #[sea_orm(
+        belongs_to = "super::assets::Entity",
+        from = "Column::ComponentAssetId",
+        to = "super::assets::Column::Id"
+    )]
     ComponentAsset,
 }
 
@@ -42,7 +49,7 @@ impl ActiveModelBehavior for ActiveModel {}
 pub struct CreateMbomItem {
     pub mbom_id: i32,
     pub component_asset_id: Option<i32>,
-    pub quantity: f64,
+    pub quantity: rust_decimal::Decimal,
     pub unit_of_measure: Option<String>,
     pub bom_level: i32,
     pub sequence_number: Option<i32>,

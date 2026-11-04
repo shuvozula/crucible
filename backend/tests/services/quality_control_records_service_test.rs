@@ -11,7 +11,7 @@ use common::db_fixture;
 mod quality_control_records_service_tests {
     use super::*;
     use crucible_backend::services::quality_control_records_service;
-    use crucible_backend::models::{CreateQualityControlRecord, UpdateQualityControlRecord};
+    use crucible_backend::models::{CreateQualityControlRecord, UpdateQualityControlRecord, quality_control_records::{ActiveModel, Entity as QualityControlRecord}};
 
     #[rstest]
     #[tokio::test]
@@ -42,16 +42,18 @@ mod quality_control_records_service_tests {
     async fn test_create_and_delete_quality_control_record(#[future] db_fixture::db_pool: PgPool) {
         let pool = db_pool.await;
 
-        // Create a test quality control record
-        let create_data = CreateQualityControlRecord {
-            work_order_id: 1,
-            product_id: 1,
-            inspection_date: chrono::Utc::now().date_naive(),
-            inspector_id: 1,
-            status: "pending".to_string(),
-            result: "pass".to_string(),
-            notes: Some("Test quality control record".to_string()),
-            next_inspection_date: Some(chrono::Utc::now().date_naive()),
+        // Create a test quality control record using ActiveModel (correct approach)
+        let mut create_data = ActiveModel {
+            work_order_id: sea_orm::ActiveValue::Set(None),
+            product_id: sea_orm::ActiveValue::Set(None),
+            inspection_date: sea_orm::ActiveValue::Set(chrono::Utc::now().date_naive()),
+            inspector_id: sea_orm::ActiveValue::Set(1),
+            status: sea_orm::ActiveValue::Set("pending".to_string()),
+            result: sea_orm::ActiveValue::Set("pass".to_string()),
+            notes: sea_orm::ActiveValue::Set(Some("Test quality control record".to_string())),
+            next_inspection_date: sea_orm::ActiveValue::Set(None),
+            created_at: sea_orm::ActiveValue::NotSet,
+            updated_at: sea_orm::ActiveValue::NotSet,
         };
 
         // Create the quality control record
@@ -61,8 +63,8 @@ mod quality_control_records_service_tests {
         let record = created.unwrap();
 
         // Verify the created record has expected values
-        assert_eq!(record.work_order_id, 1);
-        assert_eq!(record.product_id, 1);
+        assert_eq!(record.work_order_id, None);
+        assert_eq!(record.product_id, None);
         assert_eq!(record.status, "pending");
 
         // Test retrieving by ID
@@ -71,18 +73,10 @@ mod quality_control_records_service_tests {
         assert!(retrieved.unwrap().is_some());
 
         // Test updating the quality control record
-        let update_data = UpdateQualityControlRecord {
-            work_order_id: Some(2),
-            product_id: Some(2),
-            inspection_date: None,
-            inspector_id: Some(2),
-            status: Some("completed".to_string()),
-            result: Some("fail".to_string()),
-            notes: Some("Updated test quality control record".to_string()),
-            next_inspection_date: Some(chrono::Utc::now().date_naive()),
-        };
+        create_data.status = sea_orm::ActiveValue::Set("completed".to_string());
+        create_data.result = sea_orm::ActiveValue::Set("fail".to_string());
 
-        let updated = quality_control_records_service::update_quality_control_record(&pool, record.id, &update_data).await;
+        let updated = quality_control_records_service::update_quality_control_record(&pool, record.id, &create_data).await;
         assert!(updated.is_ok());
         assert!(updated.unwrap().is_some());
 

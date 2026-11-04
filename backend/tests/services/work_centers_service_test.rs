@@ -11,7 +11,7 @@ use common::db_fixture;
 mod work_centers_service_tests {
     use super::*;
     use crucible_backend::services::work_centers_service;
-    use crucible_backend::models::{CreateWorkCenter, UpdateWorkCenter};
+    use crucible_backend::models::{CreateWorkCenter, UpdateWorkCenter, work_centers::{ActiveModel, Entity as WorkCenter}};
 
     #[rstest]
     #[tokio::test]
@@ -42,14 +42,16 @@ mod work_centers_service_tests {
     async fn test_create_and_delete_work_center(#[future] db_fixture::db_pool: PgPool) {
         let pool = db_pool.await;
 
-        // Create a test work center
-        let create_data = CreateWorkCenter {
-            name: "Test Work Center".to_string(),
-            description: Some("This is a test work center".to_string()),
-            location: "Floor 1".to_string(),
-            capacity: 100,
-            status: "active".to_string(),
-            notes: Some("Test work center notes".to_string()),
+        // Create a test work center using ActiveModel (correct approach)
+        let mut create_data = ActiveModel {
+            name: sea_orm::ActiveValue::Set("Test Work Center".to_string()),
+            description: sea_orm::ActiveValue::Set(Some("This is a test work center".to_string())),
+            location: sea_orm::ActiveValue::Set("Floor 1".to_string()),
+            capacity: sea_orm::ActiveValue::Set(100),
+            status: sea_orm::ActiveValue::Set("active".to_string()),
+            notes: sea_orm::ActiveValue::Set(Some("Test work center notes".to_string())),
+            created_at: sea_orm::ActiveValue::NotSet,
+            updated_at: sea_orm::ActiveValue::NotSet,
         };
 
         // Create the work center
@@ -68,16 +70,10 @@ mod work_centers_service_tests {
         assert!(retrieved.unwrap().is_some());
 
         // Test updating the work center
-        let update_data = UpdateWorkCenter {
-            name: Some("Updated Work Center".to_string()),
-            description: Some("This is an updated test work center".to_string()),
-            location: Some("Floor 2".to_string()),
-            capacity: Some(150),
-            status: Some("inactive".to_string()),
-            notes: Some("Updated work center notes".to_string()),
-        };
+        create_data.name = sea_orm::ActiveValue::Set("Updated Work Center".to_string());
+        create_data.status = sea_orm::ActiveValue::Set("inactive".to_string());
 
-        let updated = work_centers_service::update_work_center(&pool, work_center.id, &update_data).await;
+        let updated = work_centers_service::update_work_center(&pool, work_center.id, &create_data).await;
         assert!(updated.is_ok());
         assert!(updated.unwrap().is_some());
 

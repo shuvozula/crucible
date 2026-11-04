@@ -4,18 +4,18 @@
 //! ensuring that all CRUD operations work correctly with the database.
 
 use rstest::*;
-use sqlx::PgPool;
+use sea_orm::DatabaseConnection;
 use common::db_fixture;
 
 #[cfg(test)]
 mod purchase_orders_service_tests {
     use super::*;
     use crucible_backend::services::purchase_orders_service;
-    use crucible_backend::models::{CreatePurchaseOrder, UpdatePurchaseOrder};
+    use crucible_backend::models::{CreatePurchaseOrder, UpdatePurchaseOrder, purchase_orders::{ActiveModel, Entity as PurchaseOrder}};
 
     #[rstest]
     #[tokio::test]
-    async fn test_get_all_purchase_orders(#[future] db_fixture::db_pool: PgPool) {
+    async fn test_get_all_purchase_orders(#[future] db_fixture::db_pool: &'static DatabaseConnection) {
         let pool = db_pool.await;
 
         // Test that we can retrieve all purchase orders
@@ -27,7 +27,7 @@ mod purchase_orders_service_tests {
 
     #[rstest]
     #[tokio::test]
-    async fn test_get_purchase_order_by_id(#[future] db_fixture::db_pool: PgPool) {
+    async fn test_get_purchase_order_by_id(#[future] db_fixture::db_pool: &'static DatabaseConnection) {
         let pool = db_pool.await;
 
         // Test with non-existent ID
@@ -39,18 +39,20 @@ mod purchase_orders_service_tests {
 
     #[rstest]
     #[tokio::test]
-    async fn test_create_and_delete_purchase_order(#[future] db_fixture::db_pool: PgPool) {
+    async fn test_create_and_delete_purchase_order(#[future] db_fixture::db_pool: &'static DatabaseConnection) {
         let pool = db_pool.await;
 
-        // Create a test purchase order
-        let create_data = CreatePurchaseOrder {
-            po_number: "PO-TEST-001".to_string(),
-            supplier_id: 1,
-            status: "pending".to_string(),
-            order_date: chrono::Utc::now().date_naive(),
-            delivery_date: chrono::Utc::now().date_naive(),
-            total_amount: 1000.00,
-            notes: Some("Test purchase order".to_string()),
+        // Create a test purchase order using ActiveModel (correct approach)
+        let mut create_data = ActiveModel {
+            po_number: sea_orm::ActiveValue::Set("PO-TEST-001".to_string()),
+            supplier_id: sea_orm::ActiveValue::Set(1),
+            status: sea_orm::ActiveValue::Set("pending".to_string()),
+            order_date: sea_orm::ActiveValue::Set(chrono::Utc::now().date_naive()),
+            delivery_date: sea_orm::ActiveValue::Set(chrono::Utc::now().date_naive()),
+            total_amount: sea_orm::ActiveValue::Set(dec!(1000.00)),
+            notes: sea_orm::ActiveValue::Set(Some("Test purchase order".to_string())),
+            created_at: sea_orm::ActiveValue::NotSet,
+            updated_at: sea_orm::ActiveValue::NotSet,
         };
 
         // Create the purchase order
@@ -70,17 +72,12 @@ mod purchase_orders_service_tests {
         assert!(retrieved.unwrap().is_some());
 
         // Test updating the purchase order
-        let update_data = UpdatePurchaseOrder {
-            po_number: Some("PO-TEST-002".to_string()),
-            supplier_id: Some(2),
-            status: Some("completed".to_string()),
-            order_date: None,
-            delivery_date: None,
-            total_amount: Some(1500.00),
-            notes: Some("Updated test purchase order".to_string()),
-        };
+        create_data.po_number = sea_orm::ActiveValue::Set("PO-TEST-002".to_string());
+        create_data.supplier_id = sea_orm::ActiveValue::Set(2);
+        create_data.status = sea_orm::ActiveValue::Set("completed".to_string());
+        create_data.total_amount = sea_orm::ActiveValue::Set(dec!(1500.00));
 
-        let updated = purchase_orders_service::update_purchase_order(&pool, purchase_order.id, &update_data).await;
+        let updated = purchase_orders_service::update_purchase_order(&pool, purchase_order.id, &create_data).await;
         assert!(updated.is_ok());
         assert!(updated.unwrap().is_some());
 
