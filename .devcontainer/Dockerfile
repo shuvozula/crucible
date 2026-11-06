@@ -1,33 +1,42 @@
-# Simple, stable devcontainer for Crucible
-FROM rust:1.99-alpine
+# Ubuntu-based devcontainer for Crucible
+# Uses Ubuntu to support docker-outside-of-docker (requires apt-get)
+FROM rust:1.99-bookworm
 
-# Install comprehensive development dependencies including all necessary build tools and libraries
-RUN apk add --no-cache \
+# Install comprehensive development dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     wget \
     gnupg \
-    build-base \
+    build-essential \
     git \
     nodejs \
     npm \
     bash \
-    sqlite-dev \
-    pkgconfig \
-    openssl-dev \
+    libsqlite3-dev \
+    pkg-config \
+    libssl-dev \
     libffi-dev \
-    musl-dev \
-    gcc \
-    g++ \
-    make
+    ca-certificates \
+    apt-transport-https \
+    lsb-release \
+    && rm -rf /var/lib/apt/lists/*
 
-# Install rustfmt and clippy components
-RUN rustup component add rustfmt clippy
+# Install Docker CE client for docker-outside-of-docker
+RUN curl -fsSL https://download.docker.com/linux/debian/gpg | gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg && \
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/debian $(lsb_release -cs) stable" > /etc/apt/sources.list.d/docker.list && \
+    apt-get update && apt-get install -y --no-install-recommends docker-ce-cli && \
+    rm -rf /var/lib/apt/lists/*
 
-# Set up user and proper home directory permissions for developer user FIRST
-RUN adduser -D developer && \
+# Install rustfmt, clippy, and rust-src components
+RUN rustup component add rustfmt clippy rust-src
+
+# Set up developer user and proper home directory permissions
+RUN useradd -m -s /bin/bash developer && \
     mkdir -p /home/developer/.cargo && \
     chown -R developer:developer /home/developer/.cargo && \
     chmod -R 755 /home/developer/.cargo
+# Add the developer user to the daemon group (GID 1) so it can read/write the socket
+RUN usermod -aG daemon developer
 
 # Set up working directory
 WORKDIR /workspace

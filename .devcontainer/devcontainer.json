@@ -9,6 +9,17 @@
     "forwardPorts": [
         8080
     ],
+    "updateRemoteUserUID": true,
+    "features": {
+        "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
+            "version": "latest",
+            "enableNonRootDocker": true,
+            "moby": "true"
+        }
+    },
+    "containerEnv": {
+        "DOCKER_HOST": "unix:///var/run/docker.sock"
+    },
     "customizations": {
         "vscode": {
             "extensions": [

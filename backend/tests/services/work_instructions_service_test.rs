@@ -1,86 +1,93 @@
 //! Integration tests for work_instructions_service module
 //!
-//! This module contains comprehensive integration tests for the work instructions service,
-//! ensuring that all CRUD operations work correctly with the database.
+//! Tests all CRUD operations with the database using transaction isolation.
 
 use rstest::*;
-use sqlx::PgPool;
-use common::db_fixture;
+use crate::common::db_container;
 
 #[cfg(test)]
 mod work_instructions_service_tests {
     use super::*;
+    use crucible_backend::models::work_instructions::ActiveModel;
     use crucible_backend::services::work_instructions_service;
-    use crucible_backend::models::{CreateWorkInstruction, UpdateWorkInstruction, work_instructions::{ActiveModel, Entity as WorkInstruction}};
+    use sea_orm::ActiveValue;
 
     #[rstest]
     #[tokio::test]
-    async fn test_get_all_work_instructions(#[future] db_fixture::db_pool: PgPool) {
-        let pool = db_pool.await;
+    async fn test_get_all_work_instructions(
+        #[future]
+        #[from(db_container)]
+        db: &'static sea_orm::DatabaseConnection
+    ) {
+        let db = db.await;
 
-        // Test that we can retrieve all work instructions
-        let result = work_instructions_service::get_all_work_instructions(&pool).await;
-
+        let result = work_instructions_service::get_all_work_instructions(db).await;
         assert!(result.is_ok());
-        // We don't assert on specific count since database might be empty or have data
+        assert!(result.unwrap().is_empty());
     }
 
     #[rstest]
     #[tokio::test]
-    async fn test_get_work_instruction_by_id(#[future] db_fixture::db_pool: PgPool) {
-        let pool = db_pool.await;
+    async fn test_get_work_instruction_by_id(
+        #[future]
+        #[from(db_container)]
+        db: &'static sea_orm::DatabaseConnection
+    ) {
+        let db = db.await;
 
-        // Test with non-existent ID
-        let result = work_instructions_service::get_work_instruction_by_id(&pool, 999999).await;
-
+        let result = work_instructions_service::get_work_instruction_by_id(db, 999999).await;
         assert!(result.is_ok());
         assert!(result.unwrap().is_none());
     }
 
     #[rstest]
     #[tokio::test]
-    async fn test_create_and_delete_work_instruction(#[future] db_fixture::db_pool: PgPool) {
-        let pool = db_pool.await;
+    async fn test_create_update_delete_work_instruction(
+        #[future]
+        #[from(db_container)]
+        db: &'static sea_orm::DatabaseConnection
+    ) {
+        let db = db.await;
 
-        // Create a test work instruction using ActiveModel (correct approach)
-        let mut create_data = ActiveModel {
-            work_order_id: sea_orm::ActiveValue::Set(None),
-            title: sea_orm::ActiveValue::Set("Test Work Instruction".to_string()),
-            description: sea_orm::ActiveValue::Set(Some("This is a test work instruction".to_string())),
-            status: sea_orm::ActiveValue::Set("pending".to_string()),
-            priority: sea_orm::ActiveValue::Set("medium".to_string()),
-            created_by: sea_orm::ActiveValue::Set(1),
-            updated_by: sea_orm::ActiveValue::Set(1),
-            created_at: sea_orm::ActiveValue::NotSet,
-            updated_at: sea_orm::ActiveValue::NotSet,
+        let mut wi_data = ActiveModel {
+            id: ActiveValue::Set(1),
+            asset_id: ActiveValue::Set(None),
+            product_id: ActiveValue::Set(None),
+            version: ActiveValue::Set("1.0".to_string()),
+            title: ActiveValue::Set("Test Work Instruction".to_string()),
+            description: ActiveValue::Set(Some("Test description".to_string())),
+            content: ActiveValue::Set(Some("Step 1: Do thing".to_string())),
+            status: ActiveValue::Set("draft".to_string()),
+            created_by: ActiveValue::Set(None),
+            approved_by: ActiveValue::Set(None),
+            approved_at: ActiveValue::Set(None),
+            effective_date: ActiveValue::Set(None),
+            created_at: ActiveValue::NotSet,
+            updated_at: ActiveValue::NotSet,
         };
 
-        // Create the work instruction
-        let created = work_instructions_service::create_work_instruction(&pool, &create_data).await;
+        let created = work_instructions_service::create_work_instruction(db, &wi_data).await;
         assert!(created.is_ok());
+        let wi = created.unwrap();
 
-        let instruction = created.unwrap();
+        assert_eq!(wi.title, "Test Work Instruction");
+        assert_eq!(wi.status, "draft");
 
-        // Verify the created instruction has expected values
-        assert_eq!(instruction.title, "Test Work Instruction");
-        assert_eq!(instruction.work_order_id, None);
-        assert_eq!(instruction.status, "pending");
-
-        // Test retrieving by ID
-        let retrieved = work_instructions_service::get_work_instruction_by_id(&pool, instruction.id).await;
+        // Retrieve by ID
+        let retrieved = work_instructions_service::get_work_instruction_by_id(db, wi.id).await;
         assert!(retrieved.is_ok());
         assert!(retrieved.unwrap().is_some());
 
-        // Test updating the work instruction
-        create_data.title = sea_orm::ActiveValue::Set("Updated Work Instruction".to_string());
-        create_data.status = sea_orm::ActiveValue::Set("completed".to_string());
+        // Update
+        wi_data.title = ActiveValue::Set("Updated Work Instruction".to_string());
+        wi_data.status = ActiveValue::Set("approved".to_string());
 
-        let updated = work_instructions_service::update_work_instruction(&pool, instruction.id, &create_data).await;
+        let updated = work_instructions_service::update_work_instruction(db, wi.id, &wi_data).await;
         assert!(updated.is_ok());
         assert!(updated.unwrap().is_some());
 
-        // Test deleting the work instruction
-        let deleted = work_instructions_service::delete_work_instruction(&pool, instruction.id).await;
+        // Delete
+        let deleted = work_instructions_service::delete_work_instruction(db, wi.id).await;
         assert!(deleted.is_ok());
         assert!(deleted.unwrap());
     }

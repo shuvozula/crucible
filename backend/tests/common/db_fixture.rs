@@ -1,4 +1,8 @@
-//! Module for setting up a test database pool for integration tests in the backend
+//! Module for setting up a test database pool for integration tests in the backend.
+//!
+//! Provides two rstest fixtures:
+//! - `db_container`: spins up a shared Postgres container + runs migrations (once)
+//! - `test_txn`   : wraps each test in a transaction that rolls back on drop
 
 use rstest::fixture;
 use std::sync::OnceLock;
@@ -8,39 +12,36 @@ use testcontainers_modules::{
     postgres::Postgres,
     testcontainers::{runners::AsyncRunner, ContainerAsync},
 };
-use uuid::Uuid;
 
-// Import all models for table creation
-use crucible_backend::models::*;
+static TEST_CONTAINER: OnceLock<TestContainer> = OnceLock::new();
 
-static TEST_SESSION: OnceLock<TestSession> = OnceLock::new();
-
-pub struct TestSession {
-    pub db: DatabaseConnection,
-    // We keep this here so the container stays alive for the entire test session.
+struct TestContainer {
+    db: DatabaseConnection,
+    // Keep the container alive for the entire test session.
     _container: ContainerAsync<Postgres>,
 }
 
-pub struct TxnGaurd {
-    pub tx: DatabaseTransaction,
+/// Guard that rolls back the transaction when dropped at the end of each test.
+pub struct TxnGuard {
+    pub tx: Option<DatabaseTransaction>,
 }
 
-impl Drop for TxnGaurd {
+impl Drop for TxnGuard {
     fn drop(&mut self) {
-        // Rollback the transaction when the guard is dropped
-        let _ = self.tx.rollback();
-        log::debug!("Rolled back transaction for test");
+        if let Some(tx) = self.tx.take() {
+            tokio::spawn(async move {
+                let _ = tx.rollback().await;
+                log::debug!("Rolled back transaction for test");
+            });
+        }
     }
 }
 
-/**
-Create a test database pool with isolated database and initialized tables
-Executes instantly for every test because it pulls  from a statically
-initialized OnceLock under the hood.
-*/
+/// Shared fixture: creates a Postgres container once and runs migrations.
+/// Returns the static DatabaseConnection (lifetime lives for the whole process).
 #[fixture]
-pub async fn db_pool() -> &'static DatabaseConnection {
-    let session = if let Some(c) = TEST_SESSION.get() {
+pub async fn db_container() -> &'static DatabaseConnection {
+    let container = if let Some(c) = TEST_CONTAINER.get() {
         c
     } else {
         // Spin up a fresh Postgres Docker container
@@ -51,38 +52,35 @@ pub async fn db_pool() -> &'static DatabaseConnection {
             .await
             .expect("Failed to start Postgres container");
 
-        // Fetch the dynamic port Docker assigned to this container
-        let host = container.get_host().await.expect("Failed to get host");;
-        let port = container.get_host_port_ipv4(5432).await.expect("Failed to get host port");
-        let base_url = format!("postgres://postgres:postgres@{}:{}/postgres", host, port);
+        let host = container.get_host().await.expect("Failed to get host");
+        let port = container.get_host_port_ipv4(5432).await.expect("Failed to get port");
+        let url = format!("postgres://postgres:postgres@{}:{}/postgres", host, port);
 
-        // establish SeaORM connection pool
-        let db = Database::connect(&base_url)
+        let db = Database::connect(&url)
             .await
             .expect("Failed to connect to Postgres container");
 
-        // setup tables / run migrations
         Migrator::up(&db, None)
             .await
             .expect("Failed to run migrations");
 
-        // store it globally to reuse in tests
-        TEST_SESSION.get_or_init(|| TestSession {
+        let _ = TEST_CONTAINER.set(TestContainer {
             db,
             _container: container,
-        })
+        });
+        TEST_CONTAINER
+            .get()
+            .expect("Test container was not initialized")
     };
 
-    &session.db
+    &container.db
 }
 
-
+/// Per-test fixture: wraps the test in a transaction that rolls back after the test.
+/// Use this fixture in every test to ensure data isolation between tests.
 #[fixture]
-pub async fn txn(#[future] db_pool: &'static DatabaseConnection) -> TxnGaurd {
-    let db = db_pool.await;
-    let txn = db.begin_partial_transaction()
-        .await
-        .expect("Failed to begin transaction");
-
-    TxnGaurd { txn }
+pub async fn test_txn(#[future] db_container: &'static DatabaseConnection) -> TxnGuard {
+    let db = db_container.await;
+    let tx = db.begin().await.expect("Failed to begin transaction");
+    TxnGuard { tx: Some(tx) }
 }

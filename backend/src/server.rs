@@ -1,6 +1,6 @@
-use actix_web::{web, App, HttpResponse, Result};
+use actix_web::{web, HttpResponse, Result};
 use serde::Serialize;
-use sqlx::PgPool;
+use sea_orm::sqlx::PgPool;
 use std::env;
 
 #[derive(Serialize)]
@@ -41,7 +41,7 @@ pub fn config(cfg: &mut web::ServiceConfig) {
 }
 
 // This function is for initializing the database pool
-pub async fn init_pool() -> Result<PgPool, sqlx::Error> {
+pub async fn init_pool() -> Result<PgPool, sea_orm::sqlx::Error> {
     let database_url = env::var("DATABASE_URL")
         .expect("DATABASE_URL must be set");
     PgPool::connect(&database_url).await

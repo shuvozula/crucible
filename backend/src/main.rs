@@ -2,7 +2,6 @@ mod server;
 
 use actix_web::{App, HttpServer, web};
 use std::env;
-use sqlx::PgPool;
 use actix_web::middleware::Logger;
 
 #[actix_web::main]

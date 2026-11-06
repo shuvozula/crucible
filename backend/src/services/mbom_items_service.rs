@@ -33,7 +33,7 @@ Retrieves an MBOM item by ID from the database
 # Errors
 * Returns DbErr if database query fails
 */
-pub async fn get_mbom_items_by_id(db: &DatabaseConnection, id: i32) -> Result<Option<MbomItemModel>, DbErr> {
+pub async fn get_mbom_item_by_id(db: &DatabaseConnection, id: i32) -> Result<Option<MbomItemModel>, DbErr> {
     MbomItem::find_by_id(id)
         .one(db)
         .await
@@ -52,7 +52,7 @@ Creates a new MBOM item in the database
 # Errors
 * Returns DbErr if database query fails
 */
-pub async fn create_mbom_items(db: &DatabaseConnection, mbom_items_data: &ActiveModel) -> Result<MbomItemModel, DbErr> {
+pub async fn create_mbom_item(db: &DatabaseConnection, mbom_items_data: &ActiveModel) -> Result<MbomItemModel, DbErr> {
     mbom_items_data.clone().insert(db).await
 }
 
@@ -70,7 +70,7 @@ Updates an existing MBOM item in the database
 # Errors
 * Returns DbErr if database query fails
 */
-pub async fn update_mbom_items(db: &DatabaseConnection, id: i32, mbom_items_data: &ActiveModel) -> Result<Option<MbomItemModel>, DbErr> {
+pub async fn update_mbom_item(db: &DatabaseConnection, id: i32, mbom_items_data: &ActiveModel) -> Result<Option<MbomItemModel>, DbErr> {
     let mbom_item = MbomItem::find_by_id(id).one(db).await?;
 
     if let Some(mbom_item) = mbom_item {
@@ -120,7 +120,7 @@ Deletes a MBOM item from the database
 # Errors
 * Returns DbErr if database query fails
 */
-pub async fn delete_mbom_items(db: &DatabaseConnection, id: i32) -> Result<bool, DbErr> {
+pub async fn delete_mbom_item(db: &DatabaseConnection, id: i32) -> Result<bool, DbErr> {
     let result = MbomItem::delete_by_id(id).exec(db).await?;
     Ok(result.rows_affected > 0)
 }

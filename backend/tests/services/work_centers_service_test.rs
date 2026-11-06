@@ -1,84 +1,81 @@
 //! Integration tests for work_centers_service module
 //!
-//! This module contains comprehensive integration tests for the work centers service,
-//! ensuring that all CRUD operations work correctly with the database.
+//! Tests all CRUD operations with the database using transaction isolation.
 
 use rstest::*;
-use sqlx::PgPool;
-use common::db_fixture;
+use crate::common::db_container;
 
 #[cfg(test)]
 mod work_centers_service_tests {
     use super::*;
+    use crucible_backend::models::work_centers::ActiveModel;
     use crucible_backend::services::work_centers_service;
-    use crucible_backend::models::{CreateWorkCenter, UpdateWorkCenter, work_centers::{ActiveModel, Entity as WorkCenter}};
+    use sea_orm::ActiveValue;
 
     #[rstest]
     #[tokio::test]
-    async fn test_get_all_work_centers(#[future] db_fixture::db_pool: PgPool) {
-        let pool = db_pool.await;
-
-        // Test that we can retrieve all work centers
-        let result = work_centers_service::get_all_work_centers(&pool).await;
-
+    async fn test_get_all_work_centers(
+        #[future]
+        #[from(db_container)]
+        db: &'static sea_orm::DatabaseConnection,
+    ) {
+        let db = db.await;
+        let result = work_centers_service::get_all_work_centers(db).await;
         assert!(result.is_ok());
-        // We don't assert on specific count since database might be empty or have data
+        assert!(result.unwrap().is_empty());
     }
 
     #[rstest]
     #[tokio::test]
-    async fn test_get_work_center_by_id(#[future] db_fixture::db_pool: PgPool) {
-        let pool = db_pool.await;
-
-        // Test with non-existent ID
-        let result = work_centers_service::get_work_center_by_id(&pool, 999999).await;
-
+    async fn test_get_work_center_by_id(
+        #[future]
+        #[from(db_container)]
+        db: &'static sea_orm::DatabaseConnection,
+    ) {
+        let db = db.await;
+        let result = work_centers_service::get_work_center_by_id(db, 999999).await;
         assert!(result.is_ok());
         assert!(result.unwrap().is_none());
     }
 
     #[rstest]
     #[tokio::test]
-    async fn test_create_and_delete_work_center(#[future] db_fixture::db_pool: PgPool) {
-        let pool = db_pool.await;
-
-        // Create a test work center using ActiveModel (correct approach)
-        let mut create_data = ActiveModel {
-            name: sea_orm::ActiveValue::Set("Test Work Center".to_string()),
-            description: sea_orm::ActiveValue::Set(Some("This is a test work center".to_string())),
-            location: sea_orm::ActiveValue::Set("Floor 1".to_string()),
-            capacity: sea_orm::ActiveValue::Set(100),
-            status: sea_orm::ActiveValue::Set("active".to_string()),
-            notes: sea_orm::ActiveValue::Set(Some("Test work center notes".to_string())),
-            created_at: sea_orm::ActiveValue::NotSet,
-            updated_at: sea_orm::ActiveValue::NotSet,
+    async fn test_create_update_delete_work_center(
+        #[future]
+        #[from(db_container)]
+        db: &'static sea_orm::DatabaseConnection,
+    ) {
+        let db = db.await;
+        let mut wc_data = ActiveModel {
+            id: ActiveValue::Set(1),
+            code: ActiveValue::Set("WC-001".to_string()),
+            name: ActiveValue::Set("Test Work Center".to_string()),
+            description: ActiveValue::Set(Some("This is a test work center".to_string())),
+            location: ActiveValue::Set(Some("Floor 1".to_string())),
+            capacity: ActiveValue::Set(Some(100)),
+            is_active: ActiveValue::Set(true),
+            created_at: ActiveValue::NotSet,
+            updated_at: ActiveValue::NotSet,
         };
 
-        // Create the work center
-        let created = work_centers_service::create_work_center(&pool, &create_data).await;
+        let created = work_centers_service::create_work_center(db, &wc_data).await;
         assert!(created.is_ok());
+        let wc = created.unwrap();
+        assert_eq!(wc.name, "Test Work Center");
+        assert!(wc.is_active);
 
-        let work_center = created.unwrap();
-
-        // Verify the created work center has expected values
-        assert_eq!(work_center.name, "Test Work Center");
-        assert_eq!(work_center.status, "active");
-
-        // Test retrieving by ID
-        let retrieved = work_centers_service::get_work_center_by_id(&pool, work_center.id).await;
+        let retrieved = work_centers_service::get_work_center_by_id(db, wc.id).await;
         assert!(retrieved.is_ok());
         assert!(retrieved.unwrap().is_some());
 
-        // Test updating the work center
-        create_data.name = sea_orm::ActiveValue::Set("Updated Work Center".to_string());
-        create_data.status = sea_orm::ActiveValue::Set("inactive".to_string());
+        wc_data.name = ActiveValue::Set("Updated Work Center".to_string());
+        wc_data.is_active = ActiveValue::Set(false);
 
-        let updated = work_centers_service::update_work_center(&pool, work_center.id, &create_data).await;
+        let updated = work_centers_service::update_work_center(db, wc.id, &wc_data).await;
         assert!(updated.is_ok());
         assert!(updated.unwrap().is_some());
 
-        // Test deleting the work center
-        let deleted = work_centers_service::delete_work_center(&pool, work_center.id).await;
+        let deleted = work_centers_service::delete_work_center(db, wc.id).await;
         assert!(deleted.is_ok());
         assert!(deleted.unwrap());
     }

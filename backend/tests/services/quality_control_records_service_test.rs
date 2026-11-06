@@ -1,87 +1,92 @@
 //! Integration tests for quality_control_records_service module
 //!
-//! This module contains comprehensive integration tests for the quality control records service,
-//! ensuring that all CRUD operations work correctly with the database.
+//! Tests all CRUD operations with the database using transaction isolation.
 
 use rstest::*;
-use sqlx::PgPool;
-use common::db_fixture;
+use crate::common::db_container;
 
 #[cfg(test)]
 mod quality_control_records_service_tests {
     use super::*;
+    use crucible_backend::models::quality_control_records::ActiveModel;
     use crucible_backend::services::quality_control_records_service;
-    use crucible_backend::models::{CreateQualityControlRecord, UpdateQualityControlRecord, quality_control_records::{ActiveModel, Entity as QualityControlRecord}};
+    use sea_orm::ActiveValue;
 
     #[rstest]
     #[tokio::test]
-    async fn test_get_all_quality_control_records(#[future] db_fixture::db_pool: PgPool) {
-        let pool = db_pool.await;
+    async fn test_get_all_quality_control_records(
+        #[future]
+        #[from(db_container)]
+        db: &'static sea_orm::DatabaseConnection,
+    ) {
+        let db = db.await;
 
-        // Test that we can retrieve all quality control records
-        let result = quality_control_records_service::get_all_quality_control_records(&pool).await;
-
+        let result = quality_control_records_service::get_all_quality_control_records(db).await;
         assert!(result.is_ok());
-        // We don't assert on specific count since database might be empty or have data
+        assert!(result.unwrap().is_empty());
     }
 
     #[rstest]
     #[tokio::test]
-    async fn test_get_quality_control_record_by_id(#[future] db_fixture::db_pool: PgPool) {
-        let pool = db_pool.await;
+    async fn test_get_quality_control_record_by_id(
+        #[future]
+        #[from(db_container)]
+        db: &'static sea_orm::DatabaseConnection,
+    ) {
+        let db = db.await;
 
-        // Test with non-existent ID
-        let result = quality_control_records_service::get_quality_control_record_by_id(&pool, 999999).await;
-
+        let result = quality_control_records_service::get_quality_control_record_by_id(db, 999999).await;
         assert!(result.is_ok());
         assert!(result.unwrap().is_none());
     }
 
     #[rstest]
     #[tokio::test]
-    async fn test_create_and_delete_quality_control_record(#[future] db_fixture::db_pool: PgPool) {
-        let pool = db_pool.await;
+    async fn test_create_update_delete_quality_control_record(
+        #[future]
+        #[from(db_container)]
+        db: &'static sea_orm::DatabaseConnection,
+    ) {
+        let db = db.await;
 
-        // Create a test quality control record using ActiveModel (correct approach)
-        let mut create_data = ActiveModel {
-            work_order_id: sea_orm::ActiveValue::Set(None),
-            product_id: sea_orm::ActiveValue::Set(None),
-            inspection_date: sea_orm::ActiveValue::Set(chrono::Utc::now().date_naive()),
-            inspector_id: sea_orm::ActiveValue::Set(1),
-            status: sea_orm::ActiveValue::Set("pending".to_string()),
-            result: sea_orm::ActiveValue::Set("pass".to_string()),
-            notes: sea_orm::ActiveValue::Set(Some("Test quality control record".to_string())),
-            next_inspection_date: sea_orm::ActiveValue::Set(None),
-            created_at: sea_orm::ActiveValue::NotSet,
-            updated_at: sea_orm::ActiveValue::NotSet,
+        let today = chrono::NaiveDate::from_ymd_opt(2025, 1, 15).unwrap();
+
+        let mut qc_data = ActiveModel {
+            id: ActiveValue::Set(1),
+            production_run_id: ActiveValue::Set(None),
+            asset_id: ActiveValue::Set(None),
+            product_id: ActiveValue::Set(None),
+            supplier_id: ActiveValue::Set(None),
+            inspection_date: ActiveValue::Set(today),
+            inspector_id: ActiveValue::Set(None),
+            status: ActiveValue::Set("pending".to_string()),
+            findings: ActiveValue::Set(Some("All checks passed".to_string())),
+            corrective_actions: ActiveValue::Set(None),
+            created_at: ActiveValue::NotSet,
+            updated_at: ActiveValue::NotSet,
         };
 
-        // Create the quality control record
-        let created = quality_control_records_service::create_quality_control_record(&pool, &create_data).await;
+        let created = quality_control_records_service::create_quality_control_record(db, &qc_data).await;
         assert!(created.is_ok());
-
         let record = created.unwrap();
 
-        // Verify the created record has expected values
-        assert_eq!(record.work_order_id, None);
-        assert_eq!(record.product_id, None);
         assert_eq!(record.status, "pending");
 
-        // Test retrieving by ID
-        let retrieved = quality_control_records_service::get_quality_control_record_by_id(&pool, record.id).await;
+        // Retrieve by ID
+        let retrieved = quality_control_records_service::get_quality_control_record_by_id(db, record.id).await;
         assert!(retrieved.is_ok());
         assert!(retrieved.unwrap().is_some());
 
-        // Test updating the quality control record
-        create_data.status = sea_orm::ActiveValue::Set("completed".to_string());
-        create_data.result = sea_orm::ActiveValue::Set("fail".to_string());
+        // Update
+        qc_data.status = ActiveValue::Set("passed".to_string());
+        qc_data.findings = ActiveValue::Set(Some("Updated findings".to_string()));
 
-        let updated = quality_control_records_service::update_quality_control_record(&pool, record.id, &create_data).await;
+        let updated = quality_control_records_service::update_quality_control_record(db, record.id, &qc_data).await;
         assert!(updated.is_ok());
         assert!(updated.unwrap().is_some());
 
-        // Test deleting the quality control record
-        let deleted = quality_control_records_service::delete_quality_control_record(&pool, record.id).await;
+        // Delete
+        let deleted = quality_control_records_service::delete_quality_control_record(db, record.id).await;
         assert!(deleted.is_ok());
         assert!(deleted.unwrap());
     }

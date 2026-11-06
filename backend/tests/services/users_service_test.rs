@@ -1,91 +1,84 @@
 //! Integration tests for users_service module
 //!
-//! This module contains comprehensive integration tests for the users service,
-//! ensuring that all CRUD operations work correctly with the database.
+//! Tests all CRUD operations with the database using transaction isolation.
 
 use rstest::*;
-use sqlx::PgPool;
-use common::db_fixture;
+use crate::common::db_container;
 
 #[cfg(test)]
 mod users_service_tests {
     use super::*;
+    use crucible_backend::models::users::ActiveModel;
     use crucible_backend::services::users_service;
-    use crucible_backend::models::{CreateUser, UpdateUser};
+    use sea_orm::ActiveValue;
 
     #[rstest]
     #[tokio::test]
-    async fn test_get_all_users(#[future] db_fixture::db_pool: PgPool) {
-        let pool = db_pool.await;
-
-        // Test that we can retrieve all users
-        let result = users_service::get_all_users(&pool).await;
-
+    async fn test_get_all_users(
+        #[future]
+        #[from(db_container)]
+        db: &'static sea_orm::DatabaseConnection,
+    ) {
+        let db = db.await;
+        let result = users_service::get_all_users(db).await;
         assert!(result.is_ok());
-        // We don't assert on specific count since database might be empty or have data
+        assert!(result.unwrap().is_empty());
     }
 
     #[rstest]
     #[tokio::test]
-    async fn test_get_user_by_id(#[future] db_fixture::db_pool: PgPool) {
-        let pool = db_pool.await;
-
-        // Test with non-existent ID
-        let result = users_service::get_user_by_id(&pool, 999999).await;
-
+    async fn test_get_user_by_id(
+        #[future]
+        #[from(db_container)]
+        db: &'static sea_orm::DatabaseConnection,
+    ) {
+        let db = db.await;
+        let result = users_service::get_user_by_id(db, 999999).await;
         assert!(result.is_ok());
         assert!(result.unwrap().is_none());
     }
 
     #[rstest]
     #[tokio::test]
-    async fn test_create_and_delete_user(#[future] db_fixture::db_pool: PgPool) {
-        let pool = db_pool.await;
-
-        // Create a test user
-        let create_data = CreateUser {
-            username: "testuser".to_string(),
-            email: "test@example.com".to_string(),
-            first_name: "Test".to_string(),
-            last_name: "User".to_string(),
-            role: "operator".to_string(),
-            status: "active".to_string(),
-            notes: Some("Test user".to_string()),
+    async fn test_create_update_delete_user(
+        #[future]
+        #[from(db_container)]
+        db: &'static sea_orm::DatabaseConnection,
+    ) {
+        let db = db.await;
+        let mut user_data = ActiveModel {
+            id: ActiveValue::Set(1),
+            username: ActiveValue::Set("testuser".to_string()),
+            email: ActiveValue::Set("test@example.com".to_string()),
+            password_hash: ActiveValue::Set("hashed_password".to_string()),
+            first_name: ActiveValue::Set(Some("Test".to_string())),
+            last_name: ActiveValue::Set(Some("User".to_string())),
+            role: ActiveValue::Set("operator".to_string()),
+            department: ActiveValue::Set(Some("Engineering".to_string())),
+            is_active: ActiveValue::Set(true),
+            created_at: ActiveValue::NotSet,
+            updated_at: ActiveValue::NotSet,
         };
 
-        // Create the user
-        let created = users_service::create_user(&pool, &create_data).await;
+        let created = users_service::create_user(db, &user_data).await;
         assert!(created.is_ok());
-
         let user = created.unwrap();
-
-        // Verify the created user has expected values
         assert_eq!(user.username, "testuser");
         assert_eq!(user.email, "test@example.com");
-        assert_eq!(user.status, "active");
 
-        // Test retrieving by ID
-        let retrieved = users_service::get_user_by_id(&pool, user.id).await;
+        let retrieved = users_service::get_user_by_id(db, user.id).await;
         assert!(retrieved.is_ok());
         assert!(retrieved.unwrap().is_some());
 
-        // Test updating the user
-        let update_data = UpdateUser {
-            username: Some("updateduser".to_string()),
-            email: Some("updated@example.com".to_string()),
-            first_name: Some("Updated".to_string()),
-            last_name: Some("User".to_string()),
-            role: Some("supervisor".to_string()),
-            status: Some("inactive".to_string()),
-            notes: Some("Updated test user".to_string()),
-        };
+        user_data.username = ActiveValue::Set("updateduser".to_string());
+        user_data.email = ActiveValue::Set("updated@example.com".to_string());
+        user_data.role = ActiveValue::Set("supervisor".to_string());
 
-        let updated = users_service::update_user(&pool, user.id, &update_data).await;
+        let updated = users_service::update_user(db, user.id, &user_data).await;
         assert!(updated.is_ok());
         assert!(updated.unwrap().is_some());
 
-        // Test deleting the user
-        let deleted = users_service::delete_user(&pool, user.id).await;
+        let deleted = users_service::delete_user(db, user.id).await;
         assert!(deleted.is_ok());
         assert!(deleted.unwrap());
     }

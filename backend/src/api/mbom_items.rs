@@ -4,11 +4,11 @@ use crate::models::{mbom_items, Creatembom_items, Updatembom_items};
 use sqlx::PgPool;
 
 pub fn config(cfg: &mut web::ServiceConfig) {
-    cfg.route("/mbom_itemss", web::get().to(get_mbom_itemss))
-        .route("/mbom_itemss", web::post().to(create_mbom_items))
-        .route("/mbom_itemss/{id}", web::get().to(get_mbom_items_by_id))
-        .route("/mbom_itemss/{id}", web::put().to(update_mbom_items))
-        .route("/mbom_itemss/{id}", web::delete().to(delete_mbom_items));
+    cfg.route("/mbom_items", web::get().to(get_mbom_items))
+        .route("/mbom_items", web::post().to(create_mbom_item))
+        .route("/mbom_items/{id}", web::get().to(get_mbom_item_by_id))
+        .route("/mbom_items/{id}", web::put().to(update_mbom_item))
+        .route("/mbom_items/{id}", web::delete().to(delete_mbom_item));
 }
 
 /// Retrieves all MBOM items from the database
@@ -17,19 +17,19 @@ pub fn config(cfg: &mut web::ServiceConfig) {
 /// * `pool` - Database connection pool
 ///
 /// # Returns
-/// * `Result<HttpResponse>` - JSON response with list of mbom_itemss or error
+/// * `Result<HttpResponse>` - JSON response with list of mbom_items or error
 ///
 /// # Errors
 /// * Returns 500 Internal Server Error if database query fails
-async fn get_mbom_itemss(pool: web::Data<PgPool>) -> Result<HttpResponse> {
-    match crate::services::mbom_items_service::get_all_mbom_itemss(&pool).await {
-        Ok(mbom_itemss) => Ok(HttpResponse::Ok().json(json!({
+async fn get_mbom_items(pool: web::Data<PgPool>) -> Result<HttpResponse> {
+    match crate::services::mbom_items_service::get_all_mbom_items(&pool).await {
+        Ok(mbom_items) => Ok(HttpResponse::Ok().json(json!({
             "status": "success",
-            "data": mbom_itemss
+            "data": mbom_items
         }))),
         Err(e) => Ok(HttpResponse::InternalServerError().json(json!({
             "status": "error",
-            "message": format!("Failed to fetch mbom_itemss: {}", e)
+            "message": format!("Failed to fetch mbom_items: {}", e)
         })))
     }
 }
@@ -46,11 +46,11 @@ async fn get_mbom_itemss(pool: web::Data<PgPool>) -> Result<HttpResponse> {
 /// # Errors
 /// * Returns 404 Not Found if mbom_items not found
 /// * Returns 500 Internal Server Error if database query fails
-async fn get_mbom_items_by_id(
+async fn get_mbom_item_by_id(
     pool: web::Data<PgPool>,
     id: web::Path<i32>
 ) -> Result<HttpResponse> {
-    match crate::services::mbom_items_service::get_mbom_items_by_id(&pool, *id).await {
+    match crate::services::mbom_items_service::get_mbom_item_by_id(&pool, *id).await {
         Ok(Some(mbom_items)) => Ok(HttpResponse::Ok().json(json!({
             "status": "success",
             "data": mbom_items
@@ -77,11 +77,11 @@ async fn get_mbom_items_by_id(
 ///
 /// # Errors
 /// * Returns 500 Internal Server Error if database query fails
-async fn create_mbom_items(
+async fn create_mbom_item(
     pool: web::Data<PgPool>,
     mbom_items_data: web::Json<Creatembom_items>
 ) -> Result<HttpResponse> {
-    match crate::services::mbom_items_service::create_mbom_items(&pool, &mbom_items_data).await {
+    match crate::services::mbom_items_service::create_mbom_item(&pool, &mbom_items_data).await {
         Ok(mbom_items) => Ok(HttpResponse::Created().json(json!({
             "status": "success",
             "data": mbom_items
@@ -106,12 +106,12 @@ async fn create_mbom_items(
 /// # Errors
 /// * Returns 404 Not Found if mbom_items not found
 /// * Returns 500 Internal Server Error if database query fails
-async fn update_mbom_items(
+async fn update_mbom_item(
     pool: web::Data<PgPool>,
     id: web::Path<i32>,
     mbom_items_data: web::Json<Updatembom_items>
 ) -> Result<HttpResponse> {
-    match crate::services::mbom_items_service::update_mbom_items(&pool, *id, &mbom_items_data).await {
+    match crate::services::mbom_items_service::update_mbom_item(&pool, *id, &mbom_items_data).await {
         Ok(Some(mbom_items)) => Ok(HttpResponse::Ok().json(json!({
             "status": "success",
             "data": mbom_items
@@ -139,11 +139,11 @@ async fn update_mbom_items(
 /// # Errors
 /// * Returns 404 Not Found if mbom_items not found
 /// * Returns 500 Internal Server Error if database query fails
-async fn delete_mbom_items(
+async fn delete_mbom_item(
     pool: web::Data<PgPool>,
     id: web::Path<i32>
 ) -> Result<HttpResponse> {
-    match crate::services::mbom_items_service::delete_mbom_items(&pool, *id).await {
+    match crate::services::mbom_items_service::delete_mbom_item(&pool, *id).await {
         Ok(true) => Ok(HttpResponse::Ok().json(json!({
             "status": "success",
             "message": "mbom_items deleted successfully"

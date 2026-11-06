@@ -17,5 +17,4 @@ services:
     volumes:
       - ../:/workspace
       - ~/.ssh:/home/developer/.ssh:ro
-      - /var/run/docker.sock:/var/run/docker.sock
     command: sleep infinity
