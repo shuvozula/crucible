@@ -15,14 +15,32 @@
             "version": "latest",
             "enableNonRootDocker": true,
             "moby": "true"
+        },
+        "ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {
+            "version": "latest"
         }
     },
     "containerEnv": {
-        "DOCKER_HOST": "unix:///var/run/docker.sock"
+        "DOCKER_HOST": "unix:///var/run/docker.sock",
+        "ANTHROPIC_API_KEY": "sk-ant-local1234567890abcdefghijklmnopqrstuvwxyz",
+        "ANTHROPIC_BASE_URL": "http://host.docker.internal:11434",
+        "ANTHROPIC_AUTH_TOKEN": "ollama",
+        "ANTHROPIC_CUSTOM_HEADERS": "Authorization: Bearer ollama",
+        "CLAUDE_CODE_DEFAULT_MODEL": "qwen3.8:27b",
+        "ANTHROPIC_MODEL": "qwen3.8:27b",
+        "ANTHROPIC_DEFAULT_SONNET_MODEL": "qwen3.8:27b",
+        "ANTHROPIC_DEFAULT_OPUS_MODEL": "qwen3.8:27b",
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL": "qwen3.8:27b",
+        "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+        "CLAUDE_CONFIG_DIR": "/home/developer/.claude"
     },
+    "mounts": [
+        "source=claude-code-config,target=/home/developer/.claude,type=volume"
+    ],
     "customizations": {
         "vscode": {
             "extensions": [
+                "anthropic.claude-code",
                 "CodeLLDB.vscode-lldb",
                 "ms-vscode.vscode-typescript-next",
                 "ms-vscode.vscode-go",
