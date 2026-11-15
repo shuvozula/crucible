@@ -28,7 +28,8 @@ RUN curl -fsSL https://download.docker.com/linux/debian/gpg | gpg --dearmor -o /
     rm -rf /var/lib/apt/lists/*
 
 # Install rustfmt, clippy, and rust-src components
-RUN rustup component add rustfmt clippy rust-src
+RUN rustup component add rustfmt clippy rust-src rust-analyzer llvm-tools-preview && \
+    cargo install cargo-llvm-cov
 
 # Set up developer user and proper home directory permissions
 RUN useradd -m -s /bin/bash developer && \

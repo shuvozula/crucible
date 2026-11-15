@@ -5,7 +5,7 @@ use sea_orm::{entity::prelude::*, sea_query::value::prelude::rust_decimal};
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "work_orders")]
 pub struct Model {
-    #[sea_orm(primary_key, auto_increment = false)]
+    #[sea_orm(primary_key)]
     pub id: i32,
     pub work_order_number: String,
     pub work_instruction_id: Option<i32>,

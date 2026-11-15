@@ -1,19 +1,6 @@
-use crate::models::product::{ActiveModel, Entity as Product, Model as ProductModel, Column};
+use crate::models::products::{ActiveModel, Column, Entity as Product, Model as ProductModel};
 use sea_orm::*;
-use sea_orm::entity::prelude::*;
 
-/**
-Retrieves all products from the database
-
-# Args
-* `db` - Database connection
-
-# Returns
-* `Result<Vec<ProductModel>>` - Vector of all products or database error
-
-# Errors
-* Returns DbErr if database query fails
-*/
 pub async fn get_all_products(db: &DatabaseConnection) -> Result<Vec<ProductModel>, DbErr> {
     Product::find()
         .order_by(Column::Id, Order::Asc)
@@ -50,7 +37,7 @@ pub async fn get_product_by_id(db: &DatabaseConnection, id: i32) -> Result<Optio
 /// # Errors
 /// * Returns DbErr if database query fails
 pub async fn create_product(db: &DatabaseConnection, product_data: &ActiveModel) -> Result<ProductModel, DbErr> {
-    product_data.save(db).await
+    product_data.clone().insert(db).await
 }
 
 /// Updates an existing product in the database
@@ -69,33 +56,35 @@ pub async fn update_product(db: &DatabaseConnection, id: i32, product_data: &Act
     let product = Product::find_by_id(id).one(db).await?;
 
     if let Some(product) = product {
-        // Update the existing product
         let mut product_model: ActiveModel = product.into();
 
-        // Copy values from product_data to product_model
-        if let Some(name) = &product_data.name {
-            product_model.name = name.clone().into();
+        if let ActiveValue::Set(name) = &product_data.name {
+            product_model.name = ActiveValue::Set(name.clone());
         }
-        if let Some(description) = &product_data.description {
-            product_model.description = description.clone().into();
+        if let ActiveValue::Set(description) = &product_data.description {
+            product_model.description = ActiveValue::Set(description.clone());
         }
-        if let Some(product_code) = &product_data.product_code {
-            product_model.product_code = product_code.clone().into();
+        if let ActiveValue::Set(product_code) = &product_data.product_code {
+            product_model.product_code = ActiveValue::Set(product_code.clone());
         }
-        if let Some(category) = &product_data.category {
-            product_model.category = category.clone().into();
+        if let ActiveValue::Set(category) = &product_data.category {
+            product_model.category = ActiveValue::Set(category.clone());
         }
-        if let Some(status) = &product_data.status {
-            product_model.status = status.clone().into();
+        if let ActiveValue::Set(status) = &product_data.status {
+            product_model.status = ActiveValue::Set(status.clone());
         }
-        if let Some(created_by) = &product_data.created_by {
-            product_model.created_by = created_by.clone().into();
+        if let ActiveValue::Set(created_by) = &product_data.created_by {
+            product_model.created_by = ActiveValue::Set(*created_by);
         }
-        if let Some(modified_by) = &product_data.modified_by {
-            product_model.modified_by = modified_by.clone().into();
+        if let ActiveValue::Set(modified_by) = &product_data.modified_by {
+            product_model.modified_by = ActiveValue::Set(*modified_by);
         }
 
-        product_model.update(db).await
+        let now = chrono::Utc::now().naive_utc();
+        product_model.updated_at = ActiveValue::Set(now);
+
+        let updated = product_model.update(db).await?;
+        Ok(Some(updated))
     } else {
         Ok(None)
     }

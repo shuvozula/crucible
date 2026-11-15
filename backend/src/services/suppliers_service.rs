@@ -1,6 +1,5 @@
-use crate::models::supplier::{ActiveModel, Entity as Supplier, Model as SupplierModel, Column};
+use crate::models::suppliers::{ActiveModel, Column, Entity as Supplier, Model as SupplierModel};
 use sea_orm::*;
-use sea_orm::entity::prelude::*;
 
 /**
 Retrieves all suppliers from the database
@@ -54,7 +53,7 @@ Creates a new supplier in the database
 * Returns DbErr if database query fails
 */
 pub async fn create_supplier(db: &DatabaseConnection, supplier_data: &ActiveModel) -> Result<SupplierModel, DbErr> {
-    supplier_data.save(db).await
+    supplier_data.clone().insert(db).await
 }
 
 /**
@@ -75,42 +74,44 @@ pub async fn update_supplier(db: &DatabaseConnection, id: i32, supplier_data: &A
     let supplier = Supplier::find_by_id(id).one(db).await?;
 
     if let Some(supplier) = supplier {
-        // Update the existing supplier
         let mut supplier_model: ActiveModel = supplier.into();
 
-        // Copy values from supplier_data to supplier_model
-        if let Some(name) = &supplier_data.name {
-            supplier_model.name = name.clone().into();
+        if let ActiveValue::Set(name) = &supplier_data.name {
+            supplier_model.name = ActiveValue::Set(name.clone());
         }
-        if let Some(contact_person) = &supplier_data.contact_person {
-            supplier_model.contact_person = contact_person.clone().into();
+        if let ActiveValue::Set(contact_person) = &supplier_data.contact_person {
+            supplier_model.contact_person = ActiveValue::Set(contact_person.clone());
         }
-        if let Some(email) = &supplier_data.email {
-            supplier_model.email = email.clone().into();
+        if let ActiveValue::Set(email) = &supplier_data.email {
+            supplier_model.email = ActiveValue::Set(email.clone());
         }
-        if let Some(phone) = &supplier_data.phone {
-            supplier_model.phone = phone.clone().into();
+        if let ActiveValue::Set(phone) = &supplier_data.phone {
+            supplier_model.phone = ActiveValue::Set(phone.clone());
         }
-        if let Some(address) = &supplier_data.address {
-            supplier_model.address = address.clone().into();
+        if let ActiveValue::Set(address) = &supplier_data.address {
+            supplier_model.address = ActiveValue::Set(address.clone());
         }
-        if let Some(city) = &supplier_data.city {
-            supplier_model.city = city.clone().into();
+        if let ActiveValue::Set(city) = &supplier_data.city {
+            supplier_model.city = ActiveValue::Set(city.clone());
         }
-        if let Some(state) = &supplier_data.state {
-            supplier_model.state = state.clone().into();
+        if let ActiveValue::Set(state) = &supplier_data.state {
+            supplier_model.state = ActiveValue::Set(state.clone());
         }
-        if let Some(zip_code) = &supplier_data.zip_code {
-            supplier_model.zip_code = zip_code.clone().into();
+        if let ActiveValue::Set(zip_code) = &supplier_data.zip_code {
+            supplier_model.zip_code = ActiveValue::Set(zip_code.clone());
         }
-        if let Some(country) = &supplier_data.country {
-            supplier_model.country = country.clone().into();
+        if let ActiveValue::Set(country) = &supplier_data.country {
+            supplier_model.country = ActiveValue::Set(country.clone());
         }
-        if let Some(status) = &supplier_data.status {
-            supplier_model.status = status.clone().into();
+        if let ActiveValue::Set(status) = &supplier_data.status {
+            supplier_model.status = ActiveValue::Set(status.clone());
         }
 
-        supplier_model.update(db).await
+        let now = chrono::Utc::now().naive_utc();
+        supplier_model.updated_at = ActiveValue::Set(now);
+
+        let updated = supplier_model.update(db).await?;
+        Ok(Some(updated))
     } else {
         Ok(None)
     }

@@ -1,16 +1,41 @@
 #!/bin/bash
+set -e
 
 # Setup script for crucible devcontainer
 echo "Setting up Crucible development environment..."
 
-# Install rustup and set up the toolchain
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-export PATH="$HOME/.cargo/bin:$PATH"
+export CARGO_HOME="$HOME/.cargo"
+export RUSTUP_HOME="$HOME/.rustup"
+export PATH="$CARGO_HOME/bin:$PATH"
 
-# Install rust-src component
-rustup component add rust-src
+# Install rustup and set up the toolchain in developer's home directory
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path
 
-echo "Setup complete! You can now run 'cargo build' in the backend directory."
+# Install components (including llvm-tools-preview for code coverage)
+rustup component add rust-src rustfmt clippy rust-analyzer llvm-tools-preview
+
+# Install cargo-llvm-cov for test coverage
+cargo install cargo-llvm-cov
+
+# Configure global Cargo aliases for coverage
+mkdir -p "$CARGO_HOME"
+cat << 'EOF' > "$CARGO_HOME/config.toml"
+[alias]
+cov = "llvm-cov --ignore-filename-regex '(tests/|migration/)'"
+cov-html = "llvm-cov --ignore-filename-regex '(tests/|migration/)' --html"
+cov-lcov = "llvm-cov --ignore-filename-regex '(tests/|migration/)' --lcov --output-path lcov.info"
+EOF
+
+# Ensure CARGO_HOME, RUSTUP_HOME, and PATH persist in interactive shells
+if ! grep -q "CARGO_HOME" "$HOME/.bashrc"; then
+    cat << 'EOF' >> "$HOME/.bashrc"
+export CARGO_HOME="$HOME/.cargo"
+export RUSTUP_HOME="$HOME/.rustup"
+export PATH="$CARGO_HOME/bin:$PATH"
+EOF
+fi
+
+echo "Setup complete! You can now run 'cargo build' and 'cargo cov' in the backend directory."
 
 # Install bash-it if not already installed
 if [ ! -d "$HOME/.bash-it" ]; then

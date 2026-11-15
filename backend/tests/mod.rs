@@ -19,6 +19,8 @@ mod services {
     mod mbom_items_service_test;
     mod production_runs_service_test;
     mod users_service_test;
+    mod products_service_test;
+    mod suppliers_service_test;
 }
 
 // Import API tests

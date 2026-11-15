@@ -4,7 +4,7 @@ use sea_orm::{entity::prelude::*, sea_query::value::prelude::rust_decimal};
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "purchase_order_items")]
 pub struct Model {
-    #[sea_orm(primary_key, auto_increment = false)]
+    #[sea_orm(primary_key)]
     pub id: i32,
     pub purchase_order_id: i32,
     pub asset_id: Option<i32>,
@@ -18,7 +18,11 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
-    #[sea_orm(has_one = "super::purchase_orders::Entity")]
+    #[sea_orm(
+        belongs_to = "super::purchase_orders::Entity",
+        from = "Column::PurchaseOrderId",
+        to = "super::purchase_orders::Column::Id"
+    )]
     PurchaseOrder,
     #[sea_orm(
         belongs_to = "super::assets::Entity",

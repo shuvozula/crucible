@@ -1,16 +1,17 @@
 //! Integration tests for work_centers_service module
 //!
-//! Tests all CRUD operations with the database using transaction isolation.
+//! Tests all CRUD operations and model relationships against an isolated Postgres container.
 
-use rstest::*;
 use crate::common::{test_db, TestDb};
+use chrono::Utc;
+use rstest::*;
 
 #[cfg(test)]
 mod work_centers_service_tests {
     use super::*;
-    use crucible_backend::models::work_centers::ActiveModel;
+    use crucible_backend::models::{work_centers, work_orders};
     use crucible_backend::services::work_centers_service;
-    use sea_orm::ActiveValue;
+    use sea_orm::{ActiveValue, IntoActiveModel, ModelTrait};
 
     #[rstest]
     #[tokio::test]
@@ -21,6 +22,7 @@ mod work_centers_service_tests {
     ) {
         let test_db = test_db.await;
         let db = &test_db.db;
+
         let result = work_centers_service::get_all_work_centers(db).await;
         assert!(result.is_ok());
     }
@@ -34,6 +36,7 @@ mod work_centers_service_tests {
     ) {
         let test_db = test_db.await;
         let db = &test_db.db;
+
         let result = work_centers_service::get_work_center_by_id(db, 999999).await;
         assert!(result.is_ok());
         assert!(result.unwrap().is_none());
@@ -48,37 +51,63 @@ mod work_centers_service_tests {
     ) {
         let test_db = test_db.await;
         let db = &test_db.db;
-        let mut wc_data = ActiveModel {
-            id: ActiveValue::Set(1),
-            code: ActiveValue::Set("WC-001".to_string()),
-            name: ActiveValue::Set("Test Work Center".to_string()),
-            description: ActiveValue::Set(Some("This is a test work center".to_string())),
-            location: ActiveValue::Set(Some("Floor 1".to_string())),
-            capacity: ActiveValue::Set(Some(100)),
-            is_active: ActiveValue::Set(true),
-            created_at: ActiveValue::NotSet,
-            updated_at: ActiveValue::NotSet,
+
+        // 1. Construct a standard SeaORM `work_centers::Model`
+        let now = Utc::now().naive_utc();
+        let mut model = work_centers::Model {
+            id: 1,
+            code: "WC-001".to_string(),
+            name: "Test Work Center".to_string(),
+            description: Some("This is a test work center".to_string()),
+            location: Some("Floor 1".to_string()),
+            capacity: Some(100),
+            is_active: true,
+            created_at: now,
+            updated_at: now,
         };
 
-        let created = work_centers_service::create_work_center(db, &wc_data).await;
-        assert!(created.is_ok());
-        let wc = created.unwrap();
+        // 2. Convert `Model` -> `ActiveModel` and let Postgres assign `id` and timestamps
+        let mut active_model = model.clone().into_active_model();
+        active_model.id = ActiveValue::NotSet;
+        active_model.created_at = ActiveValue::NotSet;
+        active_model.updated_at = ActiveValue::NotSet;
+
+        let wc = work_centers_service::create_work_center(db, &active_model)
+            .await
+            .expect("Failed to create work center");
         assert_eq!(wc.name, "Test Work Center");
         assert!(wc.is_active);
 
-        let retrieved = work_centers_service::get_work_center_by_id(db, wc.id).await;
-        assert!(retrieved.is_ok());
-        assert!(retrieved.unwrap().is_some());
+        // 3. Exercise the `Related` implementation in `models/work_centers.rs`
+        assert!(wc.find_related(work_orders::Entity).all(db).await.unwrap().is_empty());
 
-        wc_data.name = ActiveValue::Set("Updated Work Center".to_string());
-        wc_data.is_active = ActiveValue::Set(false);
+        // 4. Retrieve by ID
+        let retrieved = work_centers_service::get_work_center_by_id(db, wc.id)
+            .await
+            .expect("Failed to retrieve work center");
+        assert!(retrieved.is_some());
 
-        let updated = work_centers_service::update_work_center(db, wc.id, &wc_data).await;
-        assert!(updated.is_ok());
-        assert!(updated.unwrap().is_some());
+        // 5. Mutate `model`, convert to `ActiveModel`, and mark updated fields as `ActiveValue::Set`
+        model.id = wc.id;
+        model.name = "Updated Work Center".to_string();
+        model.is_active = false;
 
-        let deleted = work_centers_service::delete_work_center(db, wc.id).await;
-        assert!(deleted.is_ok());
-        assert!(deleted.unwrap());
+        let mut update_active = model.clone().into_active_model();
+        update_active.name = ActiveValue::Set(model.name);
+        update_active.is_active = ActiveValue::Set(model.is_active);
+
+        let updated = work_centers_service::update_work_center(db, wc.id, &update_active)
+            .await
+            .expect("Failed to update work center");
+        assert!(updated.is_some());
+        let updated_wc = updated.unwrap();
+        assert_eq!(updated_wc.name, "Updated Work Center");
+        assert!(!updated_wc.is_active);
+
+        // 6. Delete the work center
+        let deleted = work_centers_service::delete_work_center(db, wc.id)
+            .await
+            .expect("Failed to delete work center");
+        assert!(deleted);
     }
 }
