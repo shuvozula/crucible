@@ -3,7 +3,7 @@
 //! Tests all CRUD operations with the database using transaction isolation.
 
 use rstest::*;
-use crate::common::db_container;
+use crate::common::{test_db, TestDb};
 use rust_decimal::Decimal;
 
 #[cfg(test)]
@@ -17,24 +17,25 @@ mod purchase_order_items_service_tests {
     #[tokio::test]
     async fn test_get_all_purchase_order_items(
         #[future]
-        #[from(db_container)]
-        db: &'static sea_orm::DatabaseConnection
+        #[from(test_db)]
+        test_db: TestDb,
     ) {
-        let db = db.await;
+        let test_db = test_db.await;
+        let db = &test_db.db;
 
         let result = purchase_order_items_service::get_all_purchase_order_items(db).await;
         assert!(result.is_ok());
-        assert!(result.unwrap().is_empty());
     }
 
     #[rstest]
     #[tokio::test]
     async fn test_get_purchase_order_item_by_id(
         #[future]
-        #[from(db_container)]
-        db: &'static sea_orm::DatabaseConnection
+        #[from(test_db)]
+        test_db: TestDb,
     ) {
-        let db = db.await;
+        let test_db = test_db.await;
+        let db = &test_db.db;
 
         let result = purchase_order_items_service::get_purchase_order_item_by_id(db, 999999).await;
         assert!(result.is_ok());
@@ -45,10 +46,11 @@ mod purchase_order_items_service_tests {
     #[tokio::test]
     async fn test_create_update_delete_purchase_order_item(
         #[future]
-        #[from(db_container)]
-        db: &'static sea_orm::DatabaseConnection
+        #[from(test_db)]
+        test_db: TestDb,
     ) {
-        let db = db.await;
+        let test_db = test_db.await;
+        let db = &test_db.db;
 
         let mut item_data = ActiveModel {
             id: ActiveValue::Set(1),

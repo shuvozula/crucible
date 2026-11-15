@@ -392,6 +392,7 @@ impl Migration {
 /// ── Table: users ───────────────────────────────────────────────────────
 #[derive(Iden)]
 enum User {
+    #[iden = "users"]
     Table,
     Id,
     Username,
@@ -409,6 +410,7 @@ enum User {
 /// ── Table: products ────────────────────────────────────────────────────
 #[derive(Iden)]
 enum Product {
+    #[iden = "products"]
     Table,
     Id,
     Name,
@@ -425,6 +427,7 @@ enum Product {
 /// ── Table: suppliers ───────────────────────────────────────────────────
 #[derive(Iden)]
 enum Supplier {
+    #[iden = "suppliers"]
     Table,
     Id,
     Name,
@@ -444,6 +447,7 @@ enum Supplier {
 /// ── Table: assets ──────────────────────────────────────────────────────
 #[derive(Iden)]
 enum Asset {
+    #[iden = "assets"]
     Table,
     Id,
     AssetCode,
@@ -462,6 +466,7 @@ enum Asset {
 /// ── Table: work_centers ────────────────────────────────────────────────
 #[derive(Iden)]
 enum WorkCenter {
+    #[iden = "work_centers"]
     Table,
     Id,
     Code,
@@ -477,6 +482,7 @@ enum WorkCenter {
 /// ── Table: work_instructions ──────────────────────────────────────────
 #[derive(Iden)]
 enum WorkInstruction {
+    #[iden = "work_instructions"]
     Table,
     Id,
     AssetId,
@@ -497,6 +503,7 @@ enum WorkInstruction {
 /// ── Table: work_instruction_steps ─────────────────────────────────────
 #[derive(Iden)]
 enum WorkInstructionStep {
+    #[iden = "work_instruction_steps"]
     Table,
     Id,
     WorkInstructionId,
@@ -514,6 +521,7 @@ enum WorkInstructionStep {
 /// ── Table: work_orders ────────────────────────────────────────────────
 #[derive(Iden)]
 enum WorkOrder {
+    #[iden = "work_orders"]
     Table,
     Id,
     WorkOrderNumber,
@@ -537,6 +545,7 @@ enum WorkOrder {
 /// ── Table: manufacturing_orders ───────────────────────────────────────
 #[derive(Iden)]
 enum ManufacturingOrder {
+    #[iden = "manufacturing_orders"]
     Table,
     Id,
     MoNumber,
@@ -559,6 +568,7 @@ enum ManufacturingOrder {
 /// ── Table: production_runs ────────────────────────────────────────────
 #[derive(Iden)]
 enum ProductionRun {
+    #[iden = "production_runs"]
     Table,
     Id,
     ManufacturingOrderId,
@@ -576,6 +586,7 @@ enum ProductionRun {
 /// ── Table: purchase_orders ────────────────────────────────────────────
 #[derive(Iden)]
 enum PurchaseOrder {
+    #[iden = "purchase_orders"]
     Table,
     Id,
     PoNumber,
@@ -594,6 +605,7 @@ enum PurchaseOrder {
 /// ── Table: purchase_order_items ────────────────────────────────────────
 #[derive(Iden)]
 enum PurchaseOrderItem {
+    #[iden = "purchase_order_items"]
     Table,
     Id,
     PurchaseOrderId,
@@ -609,6 +621,7 @@ enum PurchaseOrderItem {
 /// ── Table: mboms ───────────────────────────────────────────────────────
 #[derive(Iden)]
 enum Mbom {
+    #[iden = "mboms"]
     Table,
     Id,
     AssetId,
@@ -625,6 +638,7 @@ enum Mbom {
 /// ── Table: mbom_items ──────────────────────────────────────────────────
 #[derive(Iden)]
 enum MbomItem {
+    #[iden = "mbom_items"]
     Table,
     Id,
     MbomId,
@@ -639,6 +653,7 @@ enum MbomItem {
 /// ── Table: quality_control_records ─────────────────────────────────────
 #[derive(Iden)]
 enum QualityControlRecord {
+    #[iden = "quality_control_records"]
     Table,
     Id,
     ProductionRunId,

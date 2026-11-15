@@ -7,7 +7,9 @@ services:
     working_dir: /workspace
     network_mode: host
     user: "developer"
-    privileged: true
+    # privileged: true
+    group_add:
+      - "0"
     ports:
       - "8080:8080"
       - "3000:3000"
@@ -17,4 +19,5 @@ services:
     volumes:
       - ../:/workspace
       - ~/.ssh:/home/developer/.ssh:ro
+      - /var/run/docker.sock:/var/run/docker.sock
     command: sleep infinity

@@ -35,7 +35,7 @@ RUN useradd -m -s /bin/bash developer && \
     mkdir -p /home/developer/.cargo && \
     chown -R developer:developer /home/developer/.cargo && \
     chmod -R 755 /home/developer/.cargo
-# Add the developer user to the daemon group (GID 1) so it can read/write the socket
+# Add the developer user to the docker group and daemon group so it can read/write the socket
 RUN usermod -aG daemon developer
 
 # Set up working directory
@@ -45,6 +45,8 @@ WORKDIR /workspace
 COPY setup-container.sh /tmp/setup-container.sh
 RUN chmod +x /tmp/setup-container.sh && \
     su - developer -c "/tmp/setup-container.sh"
+
+RUN rustup component add rust-analyzer
 
 # Set the default shell to bash
 SHELL ["/bin/bash", "-c"]

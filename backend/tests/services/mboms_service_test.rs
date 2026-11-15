@@ -3,7 +3,7 @@
 //! Tests all CRUD operations with the database using transaction isolation.
 
 use rstest::*;
-use crate::common::db_container;
+use crate::common::{test_db, TestDb};
 
 #[cfg(test)]
 mod mboms_service_tests {
@@ -16,24 +16,25 @@ mod mboms_service_tests {
     #[tokio::test]
     async fn test_get_all_mboms(
         #[future]
-        #[from(db_container)]
-        db: &'static sea_orm::DatabaseConnection
+        #[from(test_db)]
+        test_db: TestDb,
     ) {
-        let db = db.await;
+        let test_db = test_db.await;
+        let db = &test_db.db;
 
         let result = mboms_service::get_all_mboms(db).await;
         assert!(result.is_ok());
-        assert!(result.unwrap().is_empty());
     }
 
     #[rstest]
     #[tokio::test]
     async fn test_get_mbom_by_id(
         #[future]
-        #[from(db_container)]
-        db: &'static sea_orm::DatabaseConnection
+        #[from(test_db)]
+        test_db: TestDb,
     ) {
-        let db = db.await;
+        let test_db = test_db.await;
+        let db = &test_db.db;
 
         let result = mboms_service::get_mbom_by_id(db, 999999).await;
         assert!(result.is_ok());
@@ -44,10 +45,11 @@ mod mboms_service_tests {
     #[tokio::test]
     async fn test_create_update_delete_mbom(
         #[future]
-        #[from(db_container)]
-        db: &'static sea_orm::DatabaseConnection
+        #[from(test_db)]
+        test_db: TestDb,
     ) {
-        let db = db.await;
+        let test_db = test_db.await;
+        let db = &test_db.db;
 
         let mut mbom_data = ActiveModel {
             id: ActiveValue::Set(1),

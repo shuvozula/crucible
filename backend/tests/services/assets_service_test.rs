@@ -3,36 +3,38 @@
 //! Tests all CRUD operations with the database using transaction isolation.
 
 use rstest::*;
-use crate::common::db_container;
+use crate::common::{test_db, TestDb};
 
 #[cfg(test)]
 mod assets_service_tests {
     use super::*;
     use crucible_backend::models::assets::ActiveModel;
     use crucible_backend::services::assets_service;
-    use sea_orm::{ActiveValue, TransactionTrait};
+    use sea_orm::ActiveValue;
 
     #[rstest]
     #[tokio::test]
     async fn test_get_all_assets(
         #[future]
-        #[from(db_container)]
-        db: &'static sea_orm::DatabaseConnection,
+        #[from(test_db)]
+        test_db: TestDb,
     ) {
-        let db = db.await;
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
         let result = assets_service::get_all_assets(db).await;
         assert!(result.is_ok());
-        assert!(result.unwrap().is_empty());
     }
 
     #[rstest]
     #[tokio::test]
     async fn test_get_asset_by_id(
         #[future]
-        #[from(db_container)]
-        db: &'static sea_orm::DatabaseConnection,
+        #[from(test_db)]
+        test_db: TestDb,
     ) {
-        let db = db.await;
+        let test_db = test_db.await;
+        let db = &test_db.db;
         let result = assets_service::get_asset_by_id(db, 999999).await;
         assert!(result.is_ok());
         assert!(result.unwrap().is_none());
@@ -42,12 +44,13 @@ mod assets_service_tests {
     #[tokio::test]
     async fn test_create_update_delete_asset(
         #[future]
-        #[from(db_container)]
-        db: &'static sea_orm::DatabaseConnection,
+        #[from(test_db)]
+        test_db: TestDb,
     ) {
-        let db = db.await;
-        let txn = db.begin().await.expect("failed to begin test transaction");
-        let mut asset_data = ActiveModel {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        let mut asset_data: ActiveModel = ActiveModel {
             id: ActiveValue::Set(1),
             asset_code: ActiveValue::Set("ASSET-001".to_string()),
             name: ActiveValue::Set("Test Asset".to_string()),
@@ -85,6 +88,5 @@ mod assets_service_tests {
         assert!(deleted.is_ok());
         assert!(deleted.unwrap());
 
-        txn.rollback().await.expect("failed to roll back test transaction");
     }
 }

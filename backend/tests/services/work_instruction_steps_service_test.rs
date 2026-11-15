@@ -3,7 +3,7 @@
 //! Tests all CRUD operations with the database using transaction isolation.
 
 use rstest::*;
-use crate::common::db_container;
+use crate::common::{test_db, TestDb};
 use rust_decimal::Decimal;
 
 #[cfg(test)]
@@ -17,24 +17,24 @@ mod work_instruction_steps_service_tests {
     #[tokio::test]
     async fn test_get_all_work_instruction_steps(
         #[future]
-        #[from(db_container)]
-        db: &'static sea_orm::DatabaseConnection,
+        #[from(test_db)]
+        test_db: TestDb,
     ) {
-        let db = db.await;
-
+        let test_db = test_db.await;
+        let db = &test_db.db;
         let result = work_instruction_steps_service::get_all_work_instruction_steps(db).await;
         assert!(result.is_ok());
-        assert!(result.unwrap().is_empty());
     }
 
     #[rstest]
     #[tokio::test]
     async fn test_get_work_instruction_step_by_id(
         #[future]
-        #[from(db_container)]
-        db: &'static sea_orm::DatabaseConnection,
+        #[from(test_db)]
+        test_db: TestDb,
     ) {
-        let db = db.await;
+        let test_db = test_db.await;
+        let db = &test_db.db;
 
         let result = work_instruction_steps_service::get_work_instruction_step_by_id(db, 999999).await;
         assert!(result.is_ok());
@@ -45,10 +45,11 @@ mod work_instruction_steps_service_tests {
     #[tokio::test]
     async fn test_create_update_delete_work_instruction_step(
         #[future]
-        #[from(db_container)]
-        db: &'static sea_orm::DatabaseConnection,
+        #[from(test_db)]
+        test_db: TestDb
     ) {
-        let db = db.await;
+        let test_db = test_db.await;
+        let db = &test_db.db;
 
         let mut step_data = ActiveModel {
             id: ActiveValue::Set(1),

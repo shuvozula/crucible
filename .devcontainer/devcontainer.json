@@ -13,7 +13,7 @@
     "features": {
         "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
             "version": "latest",
-            "enableNonRootDocker": true,
+            "enableNonRootDocker": false,
             "moby": "true"
         },
         "ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {
@@ -22,15 +22,14 @@
     },
     "containerEnv": {
         "DOCKER_HOST": "unix:///var/run/docker.sock",
-        "ANTHROPIC_API_KEY": "sk-ant-local1234567890abcdefghijklmnopqrstuvwxyz",
+        "ANTHROPIC_API_KEY": "sk-01d058bd6fba5e257a799ecf4f18adbad4e9eda9bc4dda3c1194ce18ffba3329",
         "ANTHROPIC_BASE_URL": "http://host.docker.internal:11434",
-        "ANTHROPIC_AUTH_TOKEN": "ollama",
-        "ANTHROPIC_CUSTOM_HEADERS": "Authorization: Bearer ollama",
-        "CLAUDE_CODE_DEFAULT_MODEL": "qwen3.8:27b",
-        "ANTHROPIC_MODEL": "qwen3.8:27b",
-        "ANTHROPIC_DEFAULT_SONNET_MODEL": "qwen3.8:27b",
-        "ANTHROPIC_DEFAULT_OPUS_MODEL": "qwen3.8:27b",
-        "ANTHROPIC_DEFAULT_HAIKU_MODEL": "qwen3.8:27b",
+        "ANTHROPIC_AUTH_TOKEN": "local-gateway",
+        "CLAUDE_CODE_DEFAULT_MODEL": "qwen3-coder:30b",
+        "ANTHROPIC_MODEL": "qwen3-coder:30b",
+        "ANTHROPIC_DEFAULT_SONNET_MODEL": "qwen3-coder:30b",
+        "ANTHROPIC_DEFAULT_OPUS_MODEL": "qwen3-coder:30b",
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL": "qwen3-coder:30b",
         "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
         "CLAUDE_CONFIG_DIR": "/home/developer/.claude"
     },
@@ -40,8 +39,9 @@
     "customizations": {
         "vscode": {
             "extensions": [
+                "rust-lang.rust-analyzer",
                 "anthropic.claude-code",
-                "CodeLLDB.vscode-lldb",
+                "vadimcn.vscode-lldb",
                 "ms-vscode.vscode-typescript-next",
                 "ms-vscode.vscode-go",
                 "serayuzgur.crates-io",
@@ -51,5 +51,6 @@
                 "dev.containers.dockerCredentialHelper": false
             }
         }
-    }
+    },
+    "postCreateCommand": "rustup component add rust-analyzer"
 }

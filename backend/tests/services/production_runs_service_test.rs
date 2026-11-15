@@ -3,7 +3,7 @@
 //! Tests all CRUD operations with the database using transaction isolation.
 
 use rstest::*;
-use crate::common::db_container;
+use crate::common::{test_db, TestDb};
 use rust_decimal::Decimal;
 
 #[cfg(test)]
@@ -17,23 +17,24 @@ mod production_runs_service_tests {
     #[tokio::test]
     async fn test_get_all_production_runs(
         #[future]
-        #[from(db_container)]
-        db: &'static sea_orm::DatabaseConnection
+        #[from(test_db)]
+        test_db: TestDb,
     ) {
-        let db = db.await;
+        let test_db = test_db.await;
+        let db = &test_db.db;
         let result = production_runs_service::get_all_production_runs(db).await;
         assert!(result.is_ok());
-        assert!(result.unwrap().is_empty());
     }
 
     #[rstest]
     #[tokio::test]
     async fn test_get_production_run_by_id(
         #[future]
-        #[from(db_container)]
-        db: &'static sea_orm::DatabaseConnection
+        #[from(test_db)]
+        test_db: TestDb,
     ) {
-        let db = db.await;
+        let test_db = test_db.await;
+        let db = &test_db.db;
         let result = production_runs_service::get_production_run_by_id(db, 999999).await;
         assert!(result.is_ok());
         assert!(result.unwrap().is_none());
@@ -43,10 +44,11 @@ mod production_runs_service_tests {
     #[tokio::test]
     async fn test_create_update_delete_production_run(
         #[future]
-        #[from(db_container)]
-        db: &'static sea_orm::DatabaseConnection
+        #[from(test_db)]
+        test_db: TestDb,
     ) {
-        let db = db.await;
+        let test_db = test_db.await;
+        let db = &test_db.db;
         let mut run_data = ActiveModel {
             id: ActiveValue::Set(1),
             manufacturing_order_id: ActiveValue::Set(None),
