@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "skills": {
+    "Code Coverage with gcov": {
+      "source": "gadievron/raptor",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/crash-analysis/gcov-coverage/SKILL.md",
+      "computedHash": "9d809291c809ed6717308edb7869eaf7cab8f464dcc8a42c0ae85fa4f77123a7"
+    }
+  }
+}

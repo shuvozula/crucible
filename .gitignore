@@ -31,3 +31,6 @@ Thumbs.db
 
 # Frontend node_modules
 frontend/node_modules/
+
+# Code coverage
+lcov.info
