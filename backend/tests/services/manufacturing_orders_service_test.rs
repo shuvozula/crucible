@@ -3,7 +3,7 @@
 //! Tests all CRUD operations with the database using transaction isolation.
 
 use rstest::*;
-use chrono::Utc;
+use chrono::{Utc, SubsecRound};
 use crate::common::{test_db, TestDb};
 use rust_decimal::Decimal;
 
@@ -118,7 +118,333 @@ mod manufacturing_orders_service_tests {
         assert_eq!(updated_mo.status, "completed");
         assert_eq!(updated_mo.quantity, Decimal::from(150));
 
-        // 6. Delete the manufacturing order
+        // 6. Test edge case: update with empty strings
+        model.mo_number = "".to_string();
+        model.notes = Some("".to_string());
+        model.status = "".to_string();
+
+        let mut update_active_empty = model.clone().into_active_model();
+        update_active_empty.mo_number = ActiveValue::Set(model.mo_number);
+        update_active_empty.notes = ActiveValue::Set(model.notes);
+
+        let updated_empty = manufacturing_orders_service::update_manufacturing_order(db, mo.id, &update_active_empty)
+            .await
+            .expect("Failed to update with empty strings");
+        assert!(updated_empty.is_some());
+        let updated_empty_mo = updated_empty.unwrap();
+        assert_eq!(updated_empty_mo.mo_number, "");
+        assert_eq!(updated_empty_mo.notes, Some("".to_string()));
+
+        // 7. Test update on non-existent ID returns Ok(None)
+        let missing_update = manufacturing_orders_service::update_manufacturing_order(db, 999999, &update_active)
+            .await
+            .expect("Failed on non-existent update");
+        assert!(missing_update.is_none());
+
+        // 8. Delete the manufacturing order
+        let deleted = manufacturing_orders_service::delete_manufacturing_order(db, mo.id)
+            .await
+            .expect("Failed to delete manufacturing order");
+        assert!(deleted);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_partial_field_updates_manufacturing_order(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        let now = Utc::now().naive_local();
+        let model = manufacturing_orders::Model {
+            id: 1,
+            mo_number: "MO-003".to_string(),
+            work_order_id: None,
+            product_id: None,
+            asset_id: None,
+            quantity: Decimal::from(200),
+            status: "pending".to_string(),
+            planned_start_date: None,
+            planned_end_date: None,
+            actual_start_date: None,
+            actual_end_date: None,
+            work_center_id: None,
+            assigned_to: None,
+            notes: Some("Test partial updates".to_string()),
+            created_at: now,
+            updated_at: now,
+        };
+
+        // Create manufacturing order
+        let mut active_model = model.clone().into_active_model();
+        active_model.id = ActiveValue::NotSet;
+        active_model.created_at = ActiveValue::NotSet;
+        active_model.updated_at = ActiveValue::NotSet;
+
+        let mo = manufacturing_orders_service::create_manufacturing_order(db, &active_model)
+            .await
+            .expect("Failed to create manufacturing order");
+
+        // Test 1: Update only some fields (partial update)
+        let mut partial_update_model = model.clone().into_active_model();
+        partial_update_model.mo_number = ActiveValue::Set("MO-003-PARTIAL".to_string());
+        partial_update_model.status = ActiveValue::NotSet; // This field should remain unchanged
+        partial_update_model.quantity = ActiveValue::Set(Decimal::from(250)); // Update quantity
+
+        let updated = manufacturing_orders_service::update_manufacturing_order(db, mo.id, &partial_update_model)
+            .await
+            .expect("Failed to update with partial fields");
+        assert!(updated.is_some());
+        let updated_mo = updated.unwrap();
+        assert_eq!(updated_mo.mo_number, "MO-003-PARTIAL");
+        assert_eq!(updated_mo.quantity, Decimal::from(250));
+        // Status should remain the same as originally set
+        assert_eq!(updated_mo.status, "pending");
+
+        // Test 2: Update with all fields set to None/NotSet (should preserve existing values)
+        let mut no_update_model = model.clone().into_active_model();
+        no_update_model.mo_number = ActiveValue::NotSet;
+        no_update_model.quantity = ActiveValue::NotSet;
+        no_update_model.status = ActiveValue::NotSet;
+
+        let updated_no = manufacturing_orders_service::update_manufacturing_order(db, mo.id, &no_update_model)
+            .await
+            .expect("Failed to update with no changes");
+        assert!(updated_no.is_some());
+        let updated_no_mo = updated_no.unwrap();
+        // All fields should remain unchanged
+        assert_eq!(updated_no_mo.mo_number, "MO-003-PARTIAL");
+        assert_eq!(updated_no_mo.quantity, Decimal::from(250));
+        assert_eq!(updated_no_mo.status, "pending");
+
+        // Clean up
+        let deleted = manufacturing_orders_service::delete_manufacturing_order(db, mo.id)
+            .await
+            .expect("Failed to delete manufacturing order");
+        assert!(deleted);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_boundary_conditions_manufacturing_order(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        let now = Utc::now().naive_local();
+        let model = manufacturing_orders::Model {
+            id: 1,
+            mo_number: "MO-004".to_string(),
+            work_order_id: None,
+            product_id: None,
+            asset_id: None,
+            quantity: Decimal::from(300),
+            status: "pending".to_string(),
+            planned_start_date: None,
+            planned_end_date: None,
+            actual_start_date: None,
+            actual_end_date: None,
+            work_center_id: None,
+            assigned_to: None,
+            notes: Some("Test boundary conditions".to_string()),
+            created_at: now,
+            updated_at: now,
+        };
+
+        // Create manufacturing order
+        let mut active_model = model.clone().into_active_model();
+        active_model.id = ActiveValue::NotSet;
+        active_model.created_at = ActiveValue::NotSet;
+        active_model.updated_at = ActiveValue::NotSet;
+
+        let mo = manufacturing_orders_service::create_manufacturing_order(db, &active_model)
+            .await
+            .expect("Failed to create manufacturing order");
+
+        // Test boundary condition: zero quantity
+        let mut boundary_update_model = model.clone().into_active_model();
+        boundary_update_model.quantity = ActiveValue::Set(Decimal::from(0)); // Zero value
+
+        let updated = manufacturing_orders_service::update_manufacturing_order(db, mo.id, &boundary_update_model)
+            .await
+            .expect("Failed to update with zero quantity");
+        assert!(updated.is_some());
+        let updated_mo = updated.unwrap();
+        assert_eq!(updated_mo.quantity, Decimal::from(0));
+
+        // Test boundary condition: large quantity
+        let mut large_quantity_update_model = model.clone().into_active_model();
+        large_quantity_update_model.quantity = ActiveValue::Set(Decimal::from(999999)); // Large value
+
+        let updated_large = manufacturing_orders_service::update_manufacturing_order(db, mo.id, &large_quantity_update_model)
+            .await
+            .expect("Failed to update with large quantity");
+        assert!(updated_large.is_some());
+        let updated_large_mo = updated_large.unwrap();
+        assert_eq!(updated_large_mo.quantity, Decimal::from(999999));
+
+        // Clean up
+        let deleted = manufacturing_orders_service::delete_manufacturing_order(db, mo.id)
+            .await
+            .expect("Failed to delete manufacturing order");
+        assert!(deleted);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_comprehensive_boundary_conditions_manufacturing_order(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        let now = Utc::now().naive_local().trunc_subsecs(6);
+        let model = manufacturing_orders::Model {
+            id: 1,
+            mo_number: "MO-005".to_string(),
+            work_order_id: None,
+            product_id: None,
+            asset_id: None,
+            quantity: Decimal::from(400),
+            status: "pending".to_string(),
+            planned_start_date: None,
+            planned_end_date: None,
+            actual_start_date: None,
+            actual_end_date: None,
+            work_center_id: None,
+            assigned_to: None,
+            notes: Some("Test comprehensive boundary conditions".to_string()),
+            created_at: now,
+            updated_at: now,
+        };
+
+        // Create manufacturing order
+        let mut active_model = model.clone().into_active_model();
+        active_model.id = ActiveValue::NotSet;
+        active_model.created_at = ActiveValue::NotSet;
+        active_model.updated_at = ActiveValue::NotSet;
+
+        let mo = manufacturing_orders_service::create_manufacturing_order(db, &active_model)
+            .await
+            .expect("Failed to create manufacturing order");
+
+        // Test 1: Update with all fields set to None/NotSet (should preserve existing values)
+        let mut no_update_model = model.clone().into_active_model();
+        no_update_model.mo_number = ActiveValue::NotSet;
+        no_update_model.work_order_id = ActiveValue::NotSet;
+        no_update_model.asset_id = ActiveValue::NotSet;
+        no_update_model.quantity = ActiveValue::NotSet;
+        no_update_model.status = ActiveValue::NotSet;
+        no_update_model.planned_start_date = ActiveValue::NotSet;
+        no_update_model.planned_end_date = ActiveValue::NotSet;
+        no_update_model.actual_start_date = ActiveValue::NotSet;
+        no_update_model.actual_end_date = ActiveValue::NotSet;
+        no_update_model.work_center_id = ActiveValue::NotSet;
+        no_update_model.assigned_to = ActiveValue::NotSet;
+        no_update_model.notes = ActiveValue::NotSet;
+
+        let updated_no = manufacturing_orders_service::update_manufacturing_order(db, mo.id, &no_update_model)
+            .await
+            .expect("Failed to update with no changes");
+        assert!(updated_no.is_some());
+        let updated_no_mo = updated_no.unwrap();
+        // All fields should remain unchanged
+        assert_eq!(updated_no_mo.mo_number, "MO-005");
+        assert_eq!(updated_no_mo.quantity, Decimal::from(400));
+        assert_eq!(updated_no_mo.status, "pending");
+
+        // Test 2: Update with only some fields set to None/NotSet
+        let mut partial_update_model = model.clone().into_active_model();
+        partial_update_model.mo_number = ActiveValue::Set("MO-005-UPDATED".to_string());
+        partial_update_model.work_order_id = ActiveValue::NotSet; // Should remain None
+        partial_update_model.asset_id = ActiveValue::Set(Some(123)); // Should update to 123
+        partial_update_model.quantity = ActiveValue::NotSet; // Should remain unchanged (400)
+        partial_update_model.status = ActiveValue::Set("in_progress".to_string()); // Should update
+        partial_update_model.planned_start_date = ActiveValue::NotSet; // Should remain None
+        partial_update_model.planned_end_date = ActiveValue::Set(Some(now.date())); // Should update to current date
+        partial_update_model.actual_start_date = ActiveValue::NotSet; // Should remain None
+        partial_update_model.actual_end_date = ActiveValue::Set(Some(now)); // Should update to current time
+        partial_update_model.work_center_id = ActiveValue::NotSet; // Should remain None
+        partial_update_model.assigned_to = ActiveValue::Set(Some(123)); // Should update
+        partial_update_model.notes = ActiveValue::NotSet; // Should remain unchanged
+
+        let updated_partial = manufacturing_orders_service::update_manufacturing_order(db, mo.id, &partial_update_model)
+            .await
+            .expect("Failed to update with partial changes");
+        assert!(updated_partial.is_some());
+        let updated_partial_mo = updated_partial.unwrap();
+        assert_eq!(updated_partial_mo.mo_number, "MO-005-UPDATED");
+        assert_eq!(updated_partial_mo.work_order_id, None);
+        assert_eq!(updated_partial_mo.asset_id, Some(123));
+        assert_eq!(updated_partial_mo.quantity, Decimal::from(400)); // Should remain unchanged
+        assert_eq!(updated_partial_mo.status, "in_progress");
+        assert_eq!(updated_partial_mo.planned_start_date, None);
+        assert_eq!(updated_partial_mo.planned_end_date, Some(now.date()));
+        assert_eq!(updated_partial_mo.actual_start_date, None);
+        assert_eq!(updated_partial_mo.actual_end_date, Some(now));
+        assert_eq!(updated_partial_mo.work_center_id, None);
+        assert_eq!(updated_partial_mo.assigned_to, Some(123));
+        assert_eq!(updated_partial_mo.notes, Some("Test comprehensive boundary conditions".to_string()));
+
+        // Test 3: Update with all fields set to valid values
+        let mut full_update_model = model.clone().into_active_model();
+        full_update_model.mo_number = ActiveValue::Set("MO-005-FULL".to_string());
+        full_update_model.work_order_id = ActiveValue::Set(Some(456));
+        full_update_model.asset_id = ActiveValue::Set(Some(789));
+        full_update_model.quantity = ActiveValue::Set(Decimal::from(500));
+        full_update_model.status = ActiveValue::Set("completed".to_string());
+        full_update_model.planned_start_date = ActiveValue::Set(Some(now.date()));
+        full_update_model.planned_end_date = ActiveValue::Set(Some(now.date()));
+        full_update_model.actual_start_date = ActiveValue::Set(Some(now));
+        full_update_model.actual_end_date = ActiveValue::Set(Some(now));
+        full_update_model.work_center_id = ActiveValue::Set(Some(321));
+        full_update_model.assigned_to = ActiveValue::Set(Some(456));
+        full_update_model.notes = ActiveValue::Set(Some("Full update test".to_string()));
+
+        let updated_full = manufacturing_orders_service::update_manufacturing_order(db, mo.id, &full_update_model)
+            .await
+            .expect("Failed to update with full changes");
+        assert!(updated_full.is_some());
+        let updated_full_mo = updated_full.unwrap();
+        assert_eq!(updated_full_mo.mo_number, "MO-005-FULL");
+        assert_eq!(updated_full_mo.work_order_id, Some(456));
+        assert_eq!(updated_full_mo.asset_id, Some(789));
+        assert_eq!(updated_full_mo.quantity, Decimal::from(500));
+        assert_eq!(updated_full_mo.status, "completed");
+        assert_eq!(updated_full_mo.planned_start_date, Some(now.date()));
+        assert_eq!(updated_full_mo.planned_end_date, Some(now.date()));
+        assert_eq!(updated_full_mo.actual_start_date, Some(now));
+        assert_eq!(updated_full_mo.actual_end_date, Some(now));
+        assert_eq!(updated_full_mo.work_center_id, Some(321));
+        assert_eq!(updated_full_mo.assigned_to, Some(456));
+        assert_eq!(updated_full_mo.notes, Some("Full update test".to_string()));
+
+        // Test 4: Update with date fields set to None
+        let mut date_none_update_model = model.clone().into_active_model();
+        date_none_update_model.planned_start_date = ActiveValue::Set(None);
+        date_none_update_model.planned_end_date = ActiveValue::Set(None);
+        date_none_update_model.actual_start_date = ActiveValue::Set(None);
+        date_none_update_model.actual_end_date = ActiveValue::Set(None);
+
+        let updated_dates = manufacturing_orders_service::update_manufacturing_order(db, mo.id, &date_none_update_model)
+            .await
+            .expect("Failed to update with None dates");
+        assert!(updated_dates.is_some());
+        let updated_dates_mo = updated_dates.unwrap();
+        assert_eq!(updated_dates_mo.planned_start_date, None);
+        assert_eq!(updated_dates_mo.planned_end_date, None);
+        assert_eq!(updated_dates_mo.actual_start_date, None);
+        assert_eq!(updated_dates_mo.actual_end_date, None);
+
+        // Clean up
         let deleted = manufacturing_orders_service::delete_manufacturing_order(db, mo.id)
             .await
             .expect("Failed to delete manufacturing order");

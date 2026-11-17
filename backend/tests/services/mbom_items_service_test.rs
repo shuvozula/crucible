@@ -1,6 +1,6 @@
 //! Integration tests for mbom_items_service module
 //!
-//! Tests all CRUD operations and model relationships against an isolated Postgres container.
+//! Tests all CRUD operations with the database using transaction isolation.
 
 use rstest::*;
 use crate::common::{test_db, TestDb};
@@ -22,7 +22,6 @@ mod mbom_items_service_tests {
     ) {
         let test_db = test_db.await;
         let db = &test_db.db;
-
         let result = mbom_items_service::get_all_mbom_items(db).await;
         assert!(result.is_ok());
     }
@@ -36,7 +35,6 @@ mod mbom_items_service_tests {
     ) {
         let test_db = test_db.await;
         let db = &test_db.db;
-
         let result = mbom_items_service::get_mbom_item_by_id(db, 999999).await;
         assert!(result.is_ok());
         assert!(result.unwrap().is_none());
@@ -52,59 +50,196 @@ mod mbom_items_service_tests {
         let test_db = test_db.await;
         let db = &test_db.db;
 
-        // 1. Construct a standard SeaORM `mbom_items::Model`
         let mut model = mbom_items::Model {
             id: 1,
             mbom_id: 1,
-            component_asset_id: None,
-            quantity: Decimal::from(10),
-            unit_of_measure: Some("units".to_string()),
-            bom_level: 0,
+            component_asset_id: Some(1),
+            quantity: Decimal::from(100),
+            unit_of_measure: Some("each".to_string()),
+            bom_level: 1,
             sequence_number: Some(1),
             notes: Some("Test MBOM item".to_string()),
         };
 
-        // 2. Convert `Model` -> `ActiveModel` and let Postgres assign `id`
+        // Create mbom item
         let mut active_model = model.clone().into_active_model();
         active_model.id = ActiveValue::NotSet;
 
         let item = mbom_items_service::create_mbom_item(db, &active_model)
             .await
-            .expect("Failed to create MBOM item");
+            .expect("Failed to create mbom item");
         assert_eq!(item.mbom_id, 1);
-        assert_eq!(item.quantity, Decimal::from(10));
+        assert_eq!(item.quantity, Decimal::from(100));
+        assert_eq!(item.unit_of_measure, Some("each".to_string()));
 
-        // 3. Exercise both `Related` implementations in `models/mbom_items.rs`
+        // Exercise both `Related` implementations in `models/mbom_items.rs`
         assert!(item.find_related(mboms::Entity).all(db).await.unwrap().is_empty());
         assert!(item.find_related(assets::Entity).all(db).await.unwrap().is_empty());
 
-        // 4. Retrieve by ID
+        // Retrieve by ID
         let retrieved = mbom_items_service::get_mbom_item_by_id(db, item.id)
             .await
-            .expect("Failed to retrieve MBOM item");
+            .expect("Failed to retrieve mbom item");
         assert!(retrieved.is_some());
 
-        // 5. Mutate `model`, convert to `ActiveModel`, and mark updated fields as `ActiveValue::Set`
+        // Update the mbom item with all fields set to valid values
         model.id = item.id;
-        model.quantity = Decimal::from(15);
-        model.unit_of_measure = Some("pieces".to_string());
+        model.mbom_id = 2;
+        model.component_asset_id = Some(2);
+        model.quantity = Decimal::from(150);
+        model.unit_of_measure = Some("units".to_string());
+        model.bom_level = 2;
+        model.sequence_number = Some(2);
+        model.notes = Some("Updated MBOM item".to_string());
 
         let mut update_active = model.clone().into_active_model();
+        update_active.mbom_id = ActiveValue::Set(model.mbom_id);
+        update_active.component_asset_id = ActiveValue::Set(model.component_asset_id);
         update_active.quantity = ActiveValue::Set(model.quantity);
         update_active.unit_of_measure = ActiveValue::Set(model.unit_of_measure);
+        update_active.bom_level = ActiveValue::Set(model.bom_level);
+        update_active.sequence_number = ActiveValue::Set(model.sequence_number);
+        update_active.notes = ActiveValue::Set(model.notes);
 
         let updated = mbom_items_service::update_mbom_item(db, item.id, &update_active)
             .await
-            .expect("Failed to update MBOM item");
+            .expect("Failed to update mbom item");
         assert!(updated.is_some());
         let updated_item = updated.unwrap();
-        assert_eq!(updated_item.quantity, Decimal::from(15));
-        assert_eq!(updated_item.unit_of_measure, Some("pieces".to_string()));
+        assert_eq!(updated_item.mbom_id, 2);
+        assert_eq!(updated_item.component_asset_id, Some(2));
+        assert_eq!(updated_item.quantity, Decimal::from(150));
+        assert_eq!(updated_item.unit_of_measure, Some("units".to_string()));
+        assert_eq!(updated_item.bom_level, 2);
+        assert_eq!(updated_item.sequence_number, Some(2));
+        assert_eq!(updated_item.notes, Some("Updated MBOM item".to_string()));
 
-        // 6. Delete the MBOM item
+        // Test update on non-existent ID returns Ok(None)
+        let missing_update = mbom_items_service::update_mbom_item(db, 999999, &update_active)
+            .await
+            .expect("Failed on non-existent update");
+        assert!(missing_update.is_none());
+
+        // Delete the mbom item
         let deleted = mbom_items_service::delete_mbom_item(db, item.id)
             .await
-            .expect("Failed to delete MBOM item");
+            .expect("Failed to delete mbom item");
+        assert!(deleted);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_comprehensive_boundary_conditions_mbom_item(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        let model = mbom_items::Model {
+            id: 1,
+            mbom_id: 1,
+            component_asset_id: Some(1),
+            quantity: Decimal::from(100),
+            unit_of_measure: Some("each".to_string()),
+            bom_level: 1,
+            sequence_number: Some(1),
+            notes: Some("Test comprehensive boundary conditions".to_string()),
+        };
+
+        // Create mbom item
+        let mut active_model = model.clone().into_active_model();
+        active_model.id = ActiveValue::NotSet;
+
+        let item = mbom_items_service::create_mbom_item(db, &active_model)
+            .await
+            .expect("Failed to create mbom item");
+
+        // Test 1: Update with all fields set to None/NotSet (should preserve existing values)
+        let mut no_update_model = model.clone().into_active_model();
+        no_update_model.mbom_id = ActiveValue::NotSet;
+        no_update_model.component_asset_id = ActiveValue::NotSet;
+        no_update_model.quantity = ActiveValue::NotSet;
+        no_update_model.unit_of_measure = ActiveValue::NotSet;
+        no_update_model.bom_level = ActiveValue::NotSet;
+        no_update_model.sequence_number = ActiveValue::NotSet;
+        no_update_model.notes = ActiveValue::NotSet;
+
+        let updated_no = mbom_items_service::update_mbom_item(db, item.id, &no_update_model)
+            .await
+            .expect("Failed to update with no changes");
+        assert!(updated_no.is_some());
+        let updated_no_item = updated_no.unwrap();
+        // All fields should remain unchanged
+        assert_eq!(updated_no_item.mbom_id, 1);
+        assert_eq!(updated_no_item.component_asset_id, Some(1));
+        assert_eq!(updated_no_item.quantity, Decimal::from(100));
+        assert_eq!(updated_no_item.unit_of_measure, Some("each".to_string()));
+        assert_eq!(updated_no_item.bom_level, 1);
+        assert_eq!(updated_no_item.sequence_number, Some(1));
+
+        // Test 2: Update with only some fields set to None/NotSet
+        let mut partial_update_model = model.clone().into_active_model();
+        partial_update_model.mbom_id = ActiveValue::Set(2); // Should update to 2
+        partial_update_model.component_asset_id = ActiveValue::NotSet; // Should remain unchanged (1)
+        partial_update_model.quantity = ActiveValue::Set(Decimal::from(200)); // Should update to 200
+        partial_update_model.unit_of_measure = ActiveValue::NotSet; // Should remain unchanged ("each")
+        partial_update_model.bom_level = ActiveValue::Set(3); // Should update to 3
+        partial_update_model.sequence_number = ActiveValue::NotSet; // Should remain unchanged (1)
+        partial_update_model.notes = ActiveValue::Set(Some("Partial update test".to_string())); // Should update
+
+        let updated_partial = mbom_items_service::update_mbom_item(db, item.id, &partial_update_model)
+            .await
+            .expect("Failed to update with partial changes");
+        assert!(updated_partial.is_some());
+        let updated_partial_item = updated_partial.unwrap();
+        assert_eq!(updated_partial_item.mbom_id, 2);
+        assert_eq!(updated_partial_item.component_asset_id, Some(1)); // Should remain unchanged
+        assert_eq!(updated_partial_item.quantity, Decimal::from(200));
+        assert_eq!(updated_partial_item.unit_of_measure, Some("each".to_string())); // Should remain unchanged
+        assert_eq!(updated_partial_item.bom_level, 3);
+        assert_eq!(updated_partial_item.sequence_number, Some(1)); // Should remain unchanged
+        assert_eq!(updated_partial_item.notes, Some("Partial update test".to_string()));
+
+        // Test 3: Update with all fields set to valid values
+        let mut full_update_model = model.clone().into_active_model();
+        full_update_model.mbom_id = ActiveValue::Set(3);
+        full_update_model.component_asset_id = ActiveValue::Set(Some(3));
+        full_update_model.quantity = ActiveValue::Set(Decimal::from(300));
+        full_update_model.unit_of_measure = ActiveValue::Set(Some("pieces".to_string()));
+        full_update_model.bom_level = ActiveValue::Set(4);
+        full_update_model.sequence_number = ActiveValue::Set(Some(4));
+        full_update_model.notes = ActiveValue::Set(Some("Full update test".to_string()));
+
+        let updated_full = mbom_items_service::update_mbom_item(db, item.id, &full_update_model)
+            .await
+            .expect("Failed to update with full changes");
+        assert!(updated_full.is_some());
+        let updated_full_item = updated_full.unwrap();
+        assert_eq!(updated_full_item.mbom_id, 3);
+        assert_eq!(updated_full_item.component_asset_id, Some(3));
+        assert_eq!(updated_full_item.quantity, Decimal::from(300));
+        assert_eq!(updated_full_item.unit_of_measure, Some("pieces".to_string()));
+        assert_eq!(updated_full_item.bom_level, 4);
+        assert_eq!(updated_full_item.sequence_number, Some(4));
+        assert_eq!(updated_full_item.notes, Some("Full update test".to_string()));
+
+        // Test 4: Update with component_asset_id set to None
+        let mut none_update_model = model.clone().into_active_model();
+        none_update_model.component_asset_id = ActiveValue::Set(None); // Should update to None
+
+        let updated_none = mbom_items_service::update_mbom_item(db, item.id, &none_update_model)
+            .await
+            .expect("Failed to update with None component_asset_id");
+        assert!(updated_none.is_some());
+        let updated_none_item = updated_none.unwrap();
+        assert_eq!(updated_none_item.component_asset_id, None);
+
+        // Clean up
+        let deleted = mbom_items_service::delete_mbom_item(db, item.id)
+            .await
+            .expect("Failed to delete mbom item");
         assert!(deleted);
     }
 }

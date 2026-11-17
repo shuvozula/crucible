@@ -127,13 +127,34 @@ mod products_service_tests {
         assert_eq!(updated_product.product_code, "PROD-002");
         assert_eq!(updated_product.status, "inactive");
 
-        // 6. Test update on non-existent ID returns Ok(None)
+        // 6. Test edge case: update with empty strings
+        model.name = "".to_string();
+        model.description = Some("".to_string());
+        model.product_code = "".to_string();
+        model.category = Some("Hardware".to_string());
+        model.status = "".to_string();
+
+        let mut update_active_empty = model.clone().into_active_model();
+        update_active_empty.name = ActiveValue::Set(model.name);
+        update_active_empty.description = ActiveValue::Set(model.description);
+        update_active_empty.product_code = ActiveValue::Set(model.product_code);
+
+        let updated_empty = products_service::update_product(db, product.id, &update_active_empty)
+            .await
+            .expect("Failed to update with empty strings");
+        assert!(updated_empty.is_some());
+        let updated_empty_product = updated_empty.unwrap();
+        assert_eq!(updated_empty_product.name, "");
+        assert_eq!(updated_empty_product.description, Some("".to_string()));
+        assert_eq!(updated_empty_product.product_code, "");
+
+        // 7. Test update on non-existent ID returns Ok(None)
         let missing_update = products_service::update_product(db, 999999, &update_active)
             .await
             .expect("Failed on non-existent update");
         assert!(missing_update.is_none());
 
-        // 7. Delete the product
+        // 8. Delete the product
         let deleted = products_service::delete_product(db, product.id)
             .await
             .expect("Failed to delete product");

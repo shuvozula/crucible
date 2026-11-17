@@ -1,10 +1,10 @@
 //! Integration tests for mboms_service module
 //!
-//! Tests all CRUD operations and model relationships against an isolated Postgres container.
+//! Tests all CRUD operations with the database using transaction isolation.
 
-use crate::common::{test_db, TestDb};
-use chrono::Utc;
 use rstest::*;
+use chrono::Utc;
+use crate::common::{test_db, TestDb};
 
 #[cfg(test)]
 mod mboms_service_tests {
@@ -22,7 +22,6 @@ mod mboms_service_tests {
     ) {
         let test_db = test_db.await;
         let db = &test_db.db;
-
         let result = mboms_service::get_all_mboms(db).await;
         assert!(result.is_ok());
     }
@@ -36,7 +35,6 @@ mod mboms_service_tests {
     ) {
         let test_db = test_db.await;
         let db = &test_db.db;
-
         let result = mboms_service::get_mbom_by_id(db, 999999).await;
         assert!(result.is_ok());
         assert!(result.unwrap().is_none());
@@ -107,7 +105,30 @@ mod mboms_service_tests {
         assert_eq!(updated_mbom.version, "2.0");
         assert_eq!(updated_mbom.status, "inactive");
 
-        // 6. Delete the MBOM
+        // 6. Test edge case: update with empty strings
+        model.version = "".to_string();
+        model.description = Some("".to_string());
+        model.status = "".to_string();
+
+        let mut update_active_empty = model.clone().into_active_model();
+        update_active_empty.version = ActiveValue::Set(model.version);
+        update_active_empty.description = ActiveValue::Set(model.description);
+
+        let updated_empty = mboms_service::update_mbom(db, mbom.id, &update_active_empty)
+            .await
+            .expect("Failed to update with empty strings");
+        assert!(updated_empty.is_some());
+        let updated_empty_mbom = updated_empty.unwrap();
+        assert_eq!(updated_empty_mbom.version, "");
+        assert_eq!(updated_empty_mbom.description, Some("".to_string()));
+
+        // 7. Test update on non-existent ID returns Ok(None)
+        let missing_update = mboms_service::update_mbom(db, 999999, &update_active)
+            .await
+            .expect("Failed on non-existent update");
+        assert!(missing_update.is_none());
+
+        // 8. Delete the MBOM
         let deleted = mboms_service::delete_mbom(db, mbom.id)
             .await
             .expect("Failed to delete MBOM");

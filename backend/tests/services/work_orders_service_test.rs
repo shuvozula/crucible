@@ -1,10 +1,10 @@
 //! Integration tests for work_orders_service module
 //!
-//! Tests all CRUD operations and model relationships against an isolated Postgres container.
+//! Tests all CRUD operations with the database using transaction isolation.
 
-use crate::common::{test_db, TestDb};
-use chrono::Utc;
 use rstest::*;
+use chrono::Utc;
+use crate::common::{test_db, TestDb};
 use rust_decimal::Decimal;
 
 #[cfg(test)]
@@ -25,7 +25,6 @@ mod work_orders_service_tests {
     ) {
         let test_db = test_db.await;
         let db = &test_db.db;
-
         let result = work_orders_service::get_all_work_orders(db).await;
         assert!(result.is_ok());
     }
@@ -39,7 +38,6 @@ mod work_orders_service_tests {
     ) {
         let test_db = test_db.await;
         let db = &test_db.db;
-
         let result = work_orders_service::get_work_order_by_id(db, 999999).await;
         assert!(result.is_ok());
         assert!(result.unwrap().is_none());
@@ -55,15 +53,14 @@ mod work_orders_service_tests {
         let test_db = test_db.await;
         let db = &test_db.db;
 
-        // 1. Construct a standard SeaORM `work_orders::Model`
-        let now = Utc::now().naive_utc();
+        let now = Utc::now().naive_local();
         let mut model = work_orders::Model {
             id: 1,
             work_order_number: "WO-001".to_string(),
             work_instruction_id: None,
-            work_center_id: None,
-            product_id: None,
-            asset_id: None,
+            work_center_id: Some(1),
+            product_id: Some(1),
+            asset_id: Some(1),
             quantity: Decimal::from(100),
             priority: "medium".to_string(),
             status: "pending".to_string(),
@@ -71,7 +68,7 @@ mod work_orders_service_tests {
             planned_end_date: None,
             actual_start_date: None,
             actual_end_date: None,
-            assigned_to: None,
+            assigned_to: Some(1),
             notes: Some("Test work order".to_string()),
             created_at: now,
             updated_at: now,
@@ -90,12 +87,12 @@ mod work_orders_service_tests {
         assert_eq!(wo.status, "pending");
         assert_eq!(wo.quantity, Decimal::from(100));
 
-        // 3. Exercise all 5 `Related` implementations in `models/work_orders.rs`
+        // 3. Exercise all `Related` implementations in `models/work_orders.rs`
+        assert!(wo.find_related(products::Entity).all(db).await.unwrap().is_empty());
         assert!(wo.find_related(assets::Entity).all(db).await.unwrap().is_empty());
+        assert!(wo.find_related(work_centers::Entity).all(db).await.unwrap().is_empty());
         assert!(wo.find_related(users::Entity).all(db).await.unwrap().is_empty());
         assert!(wo.find_related(work_instructions::Entity).all(db).await.unwrap().is_empty());
-        assert!(wo.find_related(work_centers::Entity).all(db).await.unwrap().is_empty());
-        assert!(wo.find_related(products::Entity).all(db).await.unwrap().is_empty());
 
         // 4. Retrieve by ID
         let retrieved = work_orders_service::get_work_order_by_id(db, wo.id)
@@ -123,7 +120,180 @@ mod work_orders_service_tests {
         assert_eq!(updated_wo.status, "completed");
         assert_eq!(updated_wo.quantity, Decimal::from(150));
 
-        // 6. Delete the work order
+        // 6. Test edge case: update with empty strings
+        model.work_order_number = "".to_string();
+        model.notes = Some("".to_string());
+        model.status = "".to_string();
+
+        let mut update_active_empty = model.clone().into_active_model();
+        update_active_empty.work_order_number = ActiveValue::Set(model.work_order_number);
+        update_active_empty.notes = ActiveValue::Set(model.notes);
+
+        let updated_empty = work_orders_service::update_work_order(db, wo.id, &update_active_empty)
+            .await
+            .expect("Failed to update with empty strings");
+        assert!(updated_empty.is_some());
+        let updated_empty_wo = updated_empty.unwrap();
+        assert_eq!(updated_empty_wo.work_order_number, "");
+        assert_eq!(updated_empty_wo.notes, Some("".to_string()));
+
+        // 7. Test update on non-existent ID returns Ok(None)
+        let missing_update = work_orders_service::update_work_order(db, 999999, &update_active)
+            .await
+            .expect("Failed on non-existent update");
+        assert!(missing_update.is_none());
+
+        // 8. Delete the work order
+        let deleted = work_orders_service::delete_work_order(db, wo.id)
+            .await
+            .expect("Failed to delete work order");
+        assert!(deleted);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_partial_field_updates_work_order(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        let now = Utc::now().naive_local();
+        let model = work_orders::Model {
+            id: 1,
+            work_order_number: "WO-003".to_string(),
+            work_instruction_id: None,
+            priority: "medium".to_string(),
+            product_id: Some(2),
+            asset_id: Some(2),
+            quantity: Decimal::from(200),
+            status: "pending".to_string(),
+            planned_start_date: None,
+            planned_end_date: None,
+            actual_start_date: None,
+            actual_end_date: None,
+            work_center_id: Some(2),
+            assigned_to: Some(2),
+            notes: Some("Test partial updates".to_string()),
+            created_at: now,
+            updated_at: now,
+        };
+
+        // Create work order
+        let mut active_model = model.clone().into_active_model();
+        active_model.id = ActiveValue::NotSet;
+        active_model.created_at = ActiveValue::NotSet;
+        active_model.updated_at = ActiveValue::NotSet;
+
+        let wo = work_orders_service::create_work_order(db, &active_model)
+            .await
+            .expect("Failed to create work order");
+
+        // Test 1: Update only some fields (partial update)
+        let mut partial_update_model = model.clone().into_active_model();
+        partial_update_model.work_order_number = ActiveValue::Set("WO-003-PARTIAL".to_string());
+        partial_update_model.status = ActiveValue::NotSet; // This field should remain unchanged
+        partial_update_model.quantity = ActiveValue::Set(Decimal::from(250)); // Update quantity
+
+        let updated = work_orders_service::update_work_order(db, wo.id, &partial_update_model)
+            .await
+            .expect("Failed to update with partial fields");
+        assert!(updated.is_some());
+        let updated_wo = updated.unwrap();
+        assert_eq!(updated_wo.work_order_number, "WO-003-PARTIAL");
+        assert_eq!(updated_wo.quantity, Decimal::from(250));
+        // Status should remain the same as originally set
+        assert_eq!(updated_wo.status, "pending");
+
+        // Test 2: Update with all fields set to None/NotSet (should preserve existing values)
+        let mut no_update_model = model.clone().into_active_model();
+        no_update_model.work_order_number = ActiveValue::NotSet;
+        no_update_model.quantity = ActiveValue::NotSet;
+        no_update_model.status = ActiveValue::NotSet;
+
+        let updated_no = work_orders_service::update_work_order(db, wo.id, &no_update_model)
+            .await
+            .expect("Failed to update with no changes");
+        assert!(updated_no.is_some());
+        let updated_no_wo = updated_no.unwrap();
+        // All fields should remain unchanged
+        assert_eq!(updated_no_wo.work_order_number, "WO-003-PARTIAL");
+        assert_eq!(updated_no_wo.quantity, Decimal::from(250));
+        assert_eq!(updated_no_wo.status, "pending");
+
+        // Clean up
+        let deleted = work_orders_service::delete_work_order(db, wo.id)
+            .await
+            .expect("Failed to delete work order");
+        assert!(deleted);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_boundary_conditions_work_order(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        let now = Utc::now().naive_local();
+        let model = work_orders::Model {
+            id: 1,
+            work_order_number: "WO-004".to_string(),
+            work_instruction_id: None,
+            priority: "medium".to_string(),
+            product_id: Some(3),
+            asset_id: Some(3),
+            quantity: Decimal::from(300),
+            status: "pending".to_string(),
+            planned_start_date: None,
+            planned_end_date: None,
+            actual_start_date: None,
+            actual_end_date: None,
+            work_center_id: Some(3),
+            assigned_to: Some(3),
+            notes: Some("Test boundary conditions".to_string()),
+            created_at: now,
+            updated_at: now,
+        };
+
+        // Create work order
+        let mut active_model = model.clone().into_active_model();
+        active_model.id = ActiveValue::NotSet;
+        active_model.created_at = ActiveValue::NotSet;
+        active_model.updated_at = ActiveValue::NotSet;
+
+        let wo = work_orders_service::create_work_order(db, &active_model)
+            .await
+            .expect("Failed to create work order");
+
+        // Test boundary condition: zero quantity
+        let mut boundary_update_model = model.clone().into_active_model();
+        boundary_update_model.quantity = ActiveValue::Set(Decimal::from(0)); // Zero value
+
+        let updated = work_orders_service::update_work_order(db, wo.id, &boundary_update_model)
+            .await
+            .expect("Failed to update with zero quantity");
+        assert!(updated.is_some());
+        let updated_wo = updated.unwrap();
+        assert_eq!(updated_wo.quantity, Decimal::from(0));
+
+        // Test boundary condition: large quantity
+        let mut large_quantity_update_model = model.clone().into_active_model();
+        large_quantity_update_model.quantity = ActiveValue::Set(Decimal::from(999999)); // Large value
+
+        let updated_large = work_orders_service::update_work_order(db, wo.id, &large_quantity_update_model)
+            .await
+            .expect("Failed to update with large quantity");
+        assert!(updated_large.is_some());
+        let updated_large_wo = updated_large.unwrap();
+        assert_eq!(updated_large_wo.quantity, Decimal::from(999999));
+
+        // Clean up
         let deleted = work_orders_service::delete_work_order(db, wo.id)
             .await
             .expect("Failed to delete work order");

@@ -108,10 +108,29 @@ mod assets_service_tests {
         assert_eq!(updated_asset.name, "Updated Asset");
         assert_eq!(updated_asset.status, "inactive");
 
-        // 6. Delete the asset
+        // 6. Test edge case: update with empty strings
+        model.name = "".to_string();
+        model.description = Some("".to_string());
+        model.status = "".to_string();
+
+        let mut update_active_empty = model.clone().into_active_model();
+        update_active_empty.name = ActiveValue::Set(model.name);
+        update_active_empty.description = ActiveValue::Set(model.description);
+
+        let updated_empty = assets_service::update_asset(db, asset.id, &update_active_empty).await;
+        assert!(updated_empty.is_ok());
+        let updated_empty_asset = updated_empty.unwrap().unwrap();
+        assert_eq!(updated_empty_asset.name, "");
+        assert_eq!(updated_empty_asset.description, Some("".to_string()));
+
+        // 7. Test update on non-existent ID returns Ok(None)
+        let missing_update = assets_service::update_asset(db, 999999, &update_active).await;
+        assert!(missing_update.is_ok());
+        assert!(missing_update.unwrap().is_none());
+
+        // 8. Delete the asset
         let deleted = assets_service::delete_asset(db, asset.id).await;
         assert!(deleted.is_ok());
         assert!(deleted.unwrap());
-
     }
 }
