@@ -1,0 +1,82 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(docker compose -f /FULL/PATH/TO/docker-compose.yml up -d --force-recreate qdrant-indexer*)",
+      "mcp__qdrant__qdrant-find",
+      "mcp__qdrant__qdrant-store"
+    ]
+  },
+  "skillOverrides": {
+    "code-coverage-with-gcov": "user-invocable-only"
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/reset-qdrant.sh"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__qdrant__qdrant-find",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/track-qdrant.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/mark-dirty.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/clear-dirty.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "^(?!mcp__qdrant__qdrant-find$|Write$|Edit$|Bash$).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/reset-qdrant.sh"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Read|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/gate-file-tools.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/gate-bash-reads.sh"
+          }
+        ]
+      }
+    ]
+  }
+}
