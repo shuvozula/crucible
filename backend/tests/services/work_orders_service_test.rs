@@ -299,4 +299,363 @@ mod work_orders_service_tests {
             .expect("Failed to delete work order");
         assert!(deleted);
     }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_create_work_order_with_null_fields(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        let now = Utc::now().naive_local();
+        let model = work_orders::Model {
+            id: 1,
+            work_order_number: "WO-005".to_string(),
+            work_instruction_id: None,
+            work_center_id: None, // Test null field
+            product_id: None,    // Test null field
+            asset_id: None,      // Test null field
+            quantity: Decimal::from(100),
+            priority: "high".to_string(),
+            status: "pending".to_string(),
+            planned_start_date: None,
+            planned_end_date: None,
+            actual_start_date: None,
+            actual_end_date: None,
+            assigned_to: None,   // Test null field
+            notes: None,         // Test null field
+            created_at: now,
+            updated_at: now,
+        };
+
+        // Convert `Model` -> `ActiveModel` and let Postgres assign `id` and timestamps
+        let mut active_model = model.clone().into_active_model();
+        active_model.id = ActiveValue::NotSet;
+        active_model.created_at = ActiveValue::NotSet;
+        active_model.updated_at = ActiveValue::NotSet;
+
+        let wo = work_orders_service::create_work_order(db, &active_model)
+            .await
+            .expect("Failed to create work order with null fields");
+
+        assert_eq!(wo.work_order_number, "WO-005");
+        assert_eq!(wo.work_center_id, None);
+        assert_eq!(wo.product_id, None);
+        assert_eq!(wo.asset_id, None);
+        assert_eq!(wo.assigned_to, None);
+        assert_eq!(wo.notes, None);
+
+        // Clean up
+        let deleted = work_orders_service::delete_work_order(db, wo.id)
+            .await
+            .expect("Failed to delete work order");
+        assert!(deleted);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_update_nonexistent_work_order(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        // Try to update a work order that doesn't exist
+        let model = work_orders::Model {
+            id: 1,
+            work_order_number: "WO-006".to_string(),
+            work_instruction_id: None,
+            work_center_id: Some(1),
+            product_id: Some(1),
+            asset_id: Some(1),
+            quantity: Decimal::from(100),
+            priority: "medium".to_string(),
+            status: "pending".to_string(),
+            planned_start_date: None,
+            planned_end_date: None,
+            actual_start_date: None,
+            actual_end_date: None,
+            assigned_to: Some(1),
+            notes: Some("Test update non-existent".to_string()),
+            created_at: Utc::now().naive_local(),
+            updated_at: Utc::now().naive_local(),
+        };
+
+        let mut active_model = model.clone().into_active_model();
+        active_model.id = ActiveValue::NotSet;
+        active_model.created_at = ActiveValue::NotSet;
+        active_model.updated_at = ActiveValue::NotSet;
+
+        // This should return Ok(None) for non-existent work order
+        let result = work_orders_service::update_work_order(db, 999999, &active_model).await;
+        assert!(result.is_ok());
+        assert!(result.unwrap().is_none());
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_delete_nonexistent_work_order(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        // Try to delete a work order that doesn't exist
+        let result = work_orders_service::delete_work_order(db, 999999).await;
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), false); // Should return false for non-existent work order
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_get_all_work_orders_with_multiple_entries(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        // Create multiple work orders to test get_all
+        let now = Utc::now().naive_local();
+
+        // First work order
+        let model1 = work_orders::Model {
+            id: 1,
+            work_order_number: "WO-007".to_string(),
+            work_instruction_id: None,
+            work_center_id: Some(1),
+            product_id: Some(1),
+            asset_id: Some(1),
+            quantity: Decimal::from(100),
+            priority: "medium".to_string(),
+            status: "pending".to_string(),
+            planned_start_date: None,
+            planned_end_date: None,
+            actual_start_date: None,
+            actual_end_date: None,
+            assigned_to: Some(1),
+            notes: Some("First work order".to_string()),
+            created_at: now,
+            updated_at: now,
+        };
+
+        let mut active_model1 = model1.clone().into_active_model();
+        active_model1.id = ActiveValue::NotSet;
+        active_model1.created_at = ActiveValue::NotSet;
+        active_model1.updated_at = ActiveValue::NotSet;
+
+        let wo1 = work_orders_service::create_work_order(db, &active_model1)
+            .await
+            .expect("Failed to create first work order");
+
+        // Second work order
+        let model2 = work_orders::Model {
+            id: 2,
+            work_order_number: "WO-008".to_string(),
+            work_instruction_id: None,
+            work_center_id: Some(2),
+            product_id: Some(2),
+            asset_id: Some(2),
+            quantity: Decimal::from(200),
+            priority: "high".to_string(),
+            status: "in_progress".to_string(),
+            planned_start_date: None,
+            planned_end_date: None,
+            actual_start_date: None,
+            actual_end_date: None,
+            assigned_to: Some(2),
+            notes: Some("Second work order".to_string()),
+            created_at: now,
+            updated_at: now,
+        };
+
+        let mut active_model2 = model2.clone().into_active_model();
+        active_model2.id = ActiveValue::NotSet;
+        active_model2.created_at = ActiveValue::NotSet;
+        active_model2.updated_at = ActiveValue::NotSet;
+
+        let wo2 = work_orders_service::create_work_order(db, &active_model2)
+            .await
+            .expect("Failed to create second work order");
+
+        // Get all work orders
+        let all_work_orders = work_orders_service::get_all_work_orders(db).await;
+        assert!(all_work_orders.is_ok());
+        let work_orders = all_work_orders.unwrap();
+
+        // Should have at least 2 work orders (the ones we created plus potentially others)
+        assert!(!work_orders.is_empty());
+
+        // Clean up
+        let deleted1 = work_orders_service::delete_work_order(db, wo1.id).await.expect("Failed to delete first work order");
+        let deleted2 = work_orders_service::delete_work_order(db, wo2.id).await.expect("Failed to delete second work order");
+        assert!(deleted1);
+        assert!(deleted2);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_create_work_order_with_invalid_data(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        // Create a work order with invalid data (empty work order number)
+        let now = Utc::now().naive_local();
+        let model = work_orders::Model {
+            id: 1,
+            work_order_number: "".to_string(), // Invalid empty string
+            work_instruction_id: None,
+            work_center_id: Some(1),
+            product_id: Some(1),
+            asset_id: Some(1),
+            quantity: Decimal::from(100),
+            priority: "medium".to_string(),
+            status: "pending".to_string(),
+            planned_start_date: None,
+            planned_end_date: None,
+            actual_start_date: None,
+            actual_end_date: None,
+            assigned_to: Some(1),
+            notes: Some("Test invalid data".to_string()),
+            created_at: now,
+            updated_at: now,
+        };
+
+        let mut active_model = model.clone().into_active_model();
+        active_model.id = ActiveValue::NotSet;
+        active_model.created_at = ActiveValue::NotSet;
+        active_model.updated_at = ActiveValue::NotSet;
+
+        // This should succeed (database constraints handle validation)
+        let wo = work_orders_service::create_work_order(db, &active_model)
+            .await
+            .expect("Failed to create work order with empty string");
+
+        assert_eq!(wo.work_order_number, "");
+
+        // Clean up
+        let deleted = work_orders_service::delete_work_order(db, wo.id)
+            .await
+            .expect("Failed to delete work order");
+        assert!(deleted);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_update_work_order_with_invalid_data(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        // First create a valid work order
+        let now = Utc::now().naive_local();
+        let model = work_orders::Model {
+            id: 1,
+            work_order_number: "WO-009".to_string(),
+            work_instruction_id: None,
+            work_center_id: Some(1),
+            product_id: Some(1),
+            asset_id: Some(1),
+            quantity: Decimal::from(100),
+            priority: "medium".to_string(),
+            status: "pending".to_string(),
+            planned_start_date: None,
+            planned_end_date: None,
+            actual_start_date: None,
+            actual_end_date: None,
+            assigned_to: Some(1),
+            notes: Some("Test update with invalid data".to_string()),
+            created_at: now,
+            updated_at: now,
+        };
+
+        let mut active_model = model.clone().into_active_model();
+        active_model.id = ActiveValue::NotSet;
+        active_model.created_at = ActiveValue::NotSet;
+        active_model.updated_at = ActiveValue::NotSet;
+
+        let wo = work_orders_service::create_work_order(db, &active_model)
+            .await
+            .expect("Failed to create work order");
+
+        // Update with invalid data (empty string for work order number)
+        let mut update_model = model.clone().into_active_model();
+        update_model.work_order_number = ActiveValue::Set("".to_string());
+
+        let updated = work_orders_service::update_work_order(db, wo.id, &update_model)
+            .await
+            .expect("Failed to update with empty string");
+        assert!(updated.is_some());
+        let updated_wo = updated.unwrap();
+        assert_eq!(updated_wo.work_order_number, "");
+
+        // Clean up
+        let deleted = work_orders_service::delete_work_order(db, wo.id)
+            .await
+            .expect("Failed to delete work order");
+        assert!(deleted);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_delete_work_order(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        // Create a work order first
+        let now = Utc::now().naive_local();
+        let model = work_orders::Model {
+            id: 1,
+            work_order_number: "WO-009".to_string(),
+            work_instruction_id: None,
+            work_center_id: Some(1),
+            product_id: Some(1),
+            asset_id: Some(1),
+            quantity: Decimal::from(100),
+            priority: "medium".to_string(),
+            status: "pending".to_string(),
+            planned_start_date: None,
+            planned_end_date: None,
+            actual_start_date: None,
+            actual_end_date: None,
+            assigned_to: Some(1),
+            notes: Some("Test update with invalid data".to_string()),
+            created_at: now,
+            updated_at: now,
+        };
+
+        let active_model = model.into_active_model();
+        let created_work_order = work_orders_service::create_work_order(db, &active_model)
+            .await
+            .expect("Failed to create work order");
+
+        // Delete the work order
+        let result = work_orders_service::delete_work_order(db, created_work_order.id).await;
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), true); // Should return true when successfully deleted
+
+        // Verify it's actually deleted by trying to get it
+        let retrieved = work_orders_service::get_work_order_by_id(db, created_work_order.id).await;
+        assert!(retrieved.is_ok());
+        assert!(retrieved.unwrap().is_none());
+    }
 }

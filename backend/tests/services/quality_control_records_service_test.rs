@@ -128,4 +128,177 @@ mod quality_control_records_service_tests {
                 .expect("Failed to delete quality control record");
         assert!(deleted);
     }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_comprehensive_boundary_conditions_quality_control_record(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        let today = chrono::NaiveDate::from_ymd_opt(2025, 1, 15).unwrap();
+        let now = Utc::now().naive_utc();
+
+        // Create a base quality control record
+        let model = quality_control_records::Model {
+            id: 1,
+            production_run_id: None,
+            asset_id: None,
+            product_id: None,
+            supplier_id: None,
+            inspection_date: today,
+            inspector_id: None,
+            status: "pending".to_string(),
+            findings: Some("Initial findings".to_string()),
+            corrective_actions: None,
+            created_at: now,
+            updated_at: now,
+        };
+
+        let mut active_model = model.clone().into_active_model();
+        active_model.id = ActiveValue::NotSet;
+        active_model.created_at = ActiveValue::NotSet;
+        active_model.updated_at = ActiveValue::NotSet;
+
+        let record = quality_control_records_service::create_quality_control_record(db, &active_model)
+            .await
+            .expect("Failed to create quality control record");
+
+        // Test 1: Update with all fields set to NotSet (should preserve existing values)
+        let mut no_update_model = model.clone().into_active_model();
+        no_update_model.production_run_id = ActiveValue::NotSet;
+        no_update_model.asset_id = ActiveValue::NotSet;
+        no_update_model.product_id = ActiveValue::NotSet;
+        no_update_model.supplier_id = ActiveValue::NotSet;
+        no_update_model.inspection_date = ActiveValue::NotSet;
+        no_update_model.inspector_id = ActiveValue::NotSet;
+        no_update_model.status = ActiveValue::NotSet;
+        no_update_model.findings = ActiveValue::NotSet;
+        no_update_model.corrective_actions = ActiveValue::NotSet;
+
+        let updated_no = quality_control_records_service::update_quality_control_record(
+            db,
+            record.id,
+            &no_update_model,
+        )
+        .await
+        .expect("Failed to update with no changes");
+        assert!(updated_no.is_some());
+        let updated_no_record = updated_no.unwrap();
+        // All fields should remain unchanged
+        assert_eq!(updated_no_record.status, "pending".to_string());
+        assert_eq!(updated_no_record.findings, Some("Initial findings".to_string()));
+
+        // Test 2: Update with empty string status (valid boundary condition)
+        let mut empty_status_model = model.clone().into_active_model();
+        empty_status_model.status = ActiveValue::Set("".to_string());
+
+        let updated_empty = quality_control_records_service::update_quality_control_record(
+            db,
+            record.id,
+            &empty_status_model,
+        )
+        .await
+        .expect("Failed to update with empty status");
+        assert!(updated_empty.is_some());
+        let updated_empty_record = updated_empty.unwrap();
+        assert_eq!(updated_empty_record.status, "".to_string());
+
+        // Test 3: Update with null values for optional fields
+        let mut null_fields_model = model.clone().into_active_model();
+        null_fields_model.production_run_id = ActiveValue::Set(None);
+        null_fields_model.asset_id = ActiveValue::Set(None);
+        null_fields_model.product_id = ActiveValue::Set(None);
+        null_fields_model.supplier_id = ActiveValue::Set(None);
+        null_fields_model.inspector_id = ActiveValue::Set(None);
+
+        let updated_nulls = quality_control_records_service::update_quality_control_record(
+            db,
+            record.id,
+            &null_fields_model,
+        )
+        .await
+        .expect("Failed to update with null fields");
+        assert!(updated_nulls.is_some());
+        let updated_nulls_record = updated_nulls.unwrap();
+        assert_eq!(updated_nulls_record.production_run_id, None);
+        assert_eq!(updated_nulls_record.asset_id, None);
+        assert_eq!(updated_nulls_record.product_id, None);
+        assert_eq!(updated_nulls_record.supplier_id, None);
+        assert_eq!(updated_nulls_record.inspector_id, None);
+
+        // Test 4: Update with valid status values
+        let valid_statuses = vec!["passed", "failed", "pending", "in_progress"];
+        for status in valid_statuses {
+            let mut status_model = model.clone().into_active_model();
+            status_model.status = ActiveValue::Set(status.to_string());
+
+            let updated_status = quality_control_records_service::update_quality_control_record(
+                db,
+                record.id,
+                &status_model,
+            )
+            .await
+            .expect("Failed to update with valid status");
+            assert!(updated_status.is_some());
+            let updated_status_record = updated_status.unwrap();
+            assert_eq!(updated_status_record.status, status.to_string());
+        }
+
+        // Test 5: Update with long findings text (boundary condition)
+        let long_findings = "A".repeat(1000); // 1000 character string
+        let mut long_findings_model = model.clone().into_active_model();
+        long_findings_model.findings = ActiveValue::Set(Some(long_findings));
+
+        let updated_long = quality_control_records_service::update_quality_control_record(
+            db,
+            record.id,
+            &long_findings_model,
+        )
+        .await
+        .expect("Failed to update with long findings");
+        assert!(updated_long.is_some());
+        let updated_long_record = updated_long.unwrap();
+        assert_eq!(updated_long_record.findings, Some("A".repeat(1000)));
+
+        // Test 6: Update with null findings (should be valid)
+        let mut null_findings_model = model.clone().into_active_model();
+        null_findings_model.findings = ActiveValue::Set(None);
+
+        let updated_null_findings = quality_control_records_service::update_quality_control_record(
+            db,
+            record.id,
+            &null_findings_model,
+        )
+        .await
+        .expect("Failed to update with null findings");
+        assert!(updated_null_findings.is_some());
+        let updated_null_findings_record = updated_null_findings.unwrap();
+        assert_eq!(updated_null_findings_record.findings, None);
+
+        // Test 7: Update with valid inspection date
+        let future_date = chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap();
+        let mut date_model = model.clone().into_active_model();
+        date_model.inspection_date = ActiveValue::Set(future_date);
+
+        let updated_date = quality_control_records_service::update_quality_control_record(
+            db,
+            record.id,
+            &date_model,
+        )
+        .await
+        .expect("Failed to update with future date");
+        assert!(updated_date.is_some());
+        let updated_date_record = updated_date.unwrap();
+        assert_eq!(updated_date_record.inspection_date, future_date);
+
+        // Clean up
+        let deleted = quality_control_records_service::delete_quality_control_record(db, record.id)
+            .await
+            .expect("Failed to delete quality control record");
+        assert!(deleted);
+    }
 }

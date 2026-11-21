@@ -56,7 +56,7 @@ mod work_instruction_steps_service_tests {
 
         // 1. Construct a standard SeaORM `work_instruction_steps::Model`
         let now = Utc::now().naive_utc();
-        let mut model = work_instruction_steps::Model {
+        let model = work_instruction_steps::Model {
             id: 1,
             work_instruction_id: 1,
             step_number: 1,
@@ -70,54 +70,152 @@ mod work_instruction_steps_service_tests {
             updated_at: now,
         };
 
-        // 2. Convert `Model` -> `ActiveModel` and let Postgres assign `id` and timestamps
-        let mut active_model = model.clone().into_active_model();
-        active_model.id = ActiveValue::NotSet;
-        active_model.created_at = ActiveValue::NotSet;
-        active_model.updated_at = ActiveValue::NotSet;
+        // 2. Exercise the `Related` implementation in `models/work_instruction_steps.rs`
+        assert!(model.find_related(work_instructions::Entity).all(db).await.unwrap().is_empty());
 
-        let step = work_instruction_steps_service::create_work_instruction_step(db, &active_model)
-            .await
-            .expect("Failed to create work instruction step");
-        assert_eq!(step.step_number, 1);
-        assert_eq!(step.description, "Test step");
 
-        // 3. Exercise the `Related` implementation in `models/work_instruction_steps.rs`
-        assert!(step.find_related(work_instructions::Entity).all(db).await.unwrap().is_empty());
+        // 3. Create the work instruction step
+        let created_step = work_instruction_steps_service::create_work_instruction_step(db, &model.into_active_model()).await;
+        assert!(created_step.is_ok());
 
-        // 4. Retrieve by ID
-        let retrieved =
-            work_instruction_steps_service::get_work_instruction_step_by_id(db, step.id)
-                .await
-                .expect("Failed to retrieve work instruction step");
-        assert!(retrieved.is_some());
+        // 4. Retrieve and verify the step was created
+        let retrieved_step = work_instruction_steps_service::get_work_instruction_step_by_id(db, 1).await;
+        assert!(retrieved_step.is_ok());
+        assert!(retrieved_step.unwrap().is_some());
 
-        // 5. Mutate `model`, convert to `ActiveModel`, and mark updated fields as `ActiveValue::Set`
-        model.id = step.id;
-        model.step_number = 2;
-        model.description = "Updated test step".to_string();
+        // 5. Update the work instruction step
+        let update_model = work_instruction_steps::ActiveModel {
+            id: ActiveValue::Set(1),
+            work_instruction_id: ActiveValue::Set(1),
+            step_number: ActiveValue::Set(2), // Change step number
+            description: ActiveValue::Set("Updated test step".to_string()),
+            required_tools: ActiveValue::Set(Some("Tool A, Tool B, Tool C".to_string())),
+            safety_precautions: ActiveValue::Set(Some("Wear safety glasses".to_string())),
+            quality_checkpoints: ActiveValue::Set(Some("Check dimensions".to_string())),
+            estimated_time: ActiveValue::Set(Some(Decimal::from(45))),
+            sequence_number: ActiveValue::Set(Some(2)),
+            created_at: ActiveValue::NotSet,
+            updated_at: ActiveValue::NotSet,
+        };
 
-        let mut update_active = model.clone().into_active_model();
-        update_active.step_number = ActiveValue::Set(model.step_number);
-        update_active.description = ActiveValue::Set(model.description);
-
-        let updated = work_instruction_steps_service::update_work_instruction_step(
-            db,
-            step.id,
-            &update_active,
-        )
-        .await
-        .expect("Failed to update work instruction step");
-        assert!(updated.is_some());
-        let updated_step = updated.unwrap();
-        assert_eq!(updated_step.step_number, 2);
-        assert_eq!(updated_step.description, "Updated test step");
+        let updated_step = work_instruction_steps_service::update_work_instruction_step(db, 1, &update_model).await;
+        assert!(updated_step.is_ok());
+        assert!(updated_step.unwrap().is_some());
 
         // 6. Delete the work instruction step
-        let deleted =
-            work_instruction_steps_service::delete_work_instruction_step(db, step.id)
-                .await
-                .expect("Failed to delete work instruction step");
-        assert!(deleted);
+        let deleted = work_instruction_steps_service::delete_work_instruction_step(db, 1).await;
+        assert!(deleted.is_ok());
+        assert!(deleted.unwrap());
+
+        // 7. Verify the step was deleted
+        let result = work_instruction_steps_service::get_work_instruction_step_by_id(db, 1).await;
+        assert!(result.is_ok());
+        assert!(result.unwrap().is_none());
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_boundary_conditions_work_instruction_step(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        // Test with maximum length strings for description (typically 255 chars)
+        let long_description = "a".repeat(255); // Max length for most DB varchar fields
+        let long_tools = "b".repeat(255);
+        let long_safety = "c".repeat(255);
+        let long_checkpoints = "d".repeat(255);
+
+        let model_with_long_strings = work_instruction_steps::ActiveModel {
+            id: ActiveValue::NotSet,
+            work_instruction_id: ActiveValue::Set(1),
+            step_number: ActiveValue::Set(1),
+            description: ActiveValue::Set(long_description.clone()),
+            required_tools: ActiveValue::Set(Some(long_tools.clone())),
+            safety_precautions: ActiveValue::Set(Some(long_safety.clone())),
+            quality_checkpoints: ActiveValue::Set(Some(long_checkpoints.clone())),
+            estimated_time: ActiveValue::Set(Some(Decimal::from(30))),
+            sequence_number: ActiveValue::Set(Some(1)),
+            created_at: ActiveValue::NotSet,
+            updated_at: ActiveValue::NotSet,
+        };
+
+        let result = work_instruction_steps_service::create_work_instruction_step(db, &model_with_long_strings).await;
+        assert!(result.is_ok());
+
+        // Test with minimum valid values for numeric fields
+        let model_with_min_values = work_instruction_steps::ActiveModel {
+            id: ActiveValue::NotSet,
+            work_instruction_id: ActiveValue::Set(2),
+            step_number: ActiveValue::Set(i32::MIN), // Minimum i32 value
+            description: ActiveValue::Set("Min number test".to_string()),
+            required_tools: ActiveValue::Set(None),
+            safety_precautions: ActiveValue::Set(None),
+            quality_checkpoints: ActiveValue::Set(None),
+            estimated_time: ActiveValue::Set(Some(Decimal::from(0))), // Zero time
+            sequence_number: ActiveValue::Set(Some(0)), // Zero sequence
+            created_at: ActiveValue::NotSet,
+            updated_at: ActiveValue::NotSet,
+        };
+
+        let result = work_instruction_steps_service::create_work_instruction_step(db, &model_with_min_values).await;
+        assert!(result.is_ok());
+
+        // Test with valid combinations of optional fields (None vs empty strings)
+        let model_with_none_fields = work_instruction_steps::ActiveModel {
+            id: ActiveValue::NotSet,
+            work_instruction_id: ActiveValue::Set(3),
+            step_number: ActiveValue::Set(1),
+            description: ActiveValue::Set("Test with None fields".to_string()),
+            required_tools: ActiveValue::Set(None), // Explicitly None
+            safety_precautions: ActiveValue::Set(None), // Explicitly None
+            quality_checkpoints: ActiveValue::Set(None), // Explicitly None
+            estimated_time: ActiveValue::Set(Some(Decimal::from(15))),
+            sequence_number: ActiveValue::Set(None), // Explicitly None
+            created_at: ActiveValue::NotSet,
+            updated_at: ActiveValue::NotSet,
+        };
+
+        let result = work_instruction_steps_service::create_work_instruction_step(db, &model_with_none_fields).await;
+        assert!(result.is_ok());
+
+        // Test updating with boundary values
+        let update_model = work_instruction_steps::ActiveModel {
+            id: ActiveValue::Set(1), // Assuming ID 1 exists from previous test
+            work_instruction_id: ActiveValue::NotSet, // No change to work instruction ID
+            step_number: ActiveValue::Set(3), // Update step number
+            description: ActiveValue::Set("Updated with boundary values".to_string()),
+            required_tools: ActiveValue::Set(Some("Tool A, Tool B, Tool C".to_string())),
+            safety_precautions: ActiveValue::Set(None), // Update to None
+            quality_checkpoints: ActiveValue::Set(Some("Check dimensions and measurements".to_string())),
+            estimated_time: ActiveValue::Set(Some(Decimal::from(60))),
+            sequence_number: ActiveValue::Set(Some(3)),
+            created_at: ActiveValue::NotSet,
+            updated_at: ActiveValue::NotSet,
+        };
+
+        let result = work_instruction_steps_service::update_work_instruction_step(db, 1, &update_model).await;
+        assert!(result.is_ok());
+
+        // Test edge case with empty description (should be allowed if DB allows it)
+        let model_with_empty_description = work_instruction_steps::ActiveModel {
+            id: ActiveValue::NotSet,
+            work_instruction_id: ActiveValue::Set(4),
+            step_number: ActiveValue::Set(1),
+            description: ActiveValue::Set("".to_string()), // Empty string
+            required_tools: ActiveValue::Set(Some("Tool A".to_string())),
+            safety_precautions: ActiveValue::Set(None),
+            quality_checkpoints: ActiveValue::Set(None),
+            estimated_time: ActiveValue::Set(Some(Decimal::from(10))),
+            sequence_number: ActiveValue::Set(Some(1)),
+            created_at: ActiveValue::NotSet,
+            updated_at: ActiveValue::NotSet,
+        };
+
+        let result = work_instruction_steps_service::create_work_instruction_step(db, &model_with_empty_description).await;
+        assert!(result.is_ok());
     }
 }

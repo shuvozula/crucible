@@ -22,8 +22,9 @@
 - Only read specific files when qdrant returns no results or when you need detailed line-by-line inspection
 
 ## File & Context Retrieval Policy
-1. **Primary (Default):** Always use `mcp__qdrant__qdrant-find` with specific, targeted queries to retrieve code, coverage data, or documentation without bloating context. Never call `Read`, `Grep`, `Glob`, or shell file-reading commands (`cat`, `head`, `tail`, `less`, `sed`, `awk`, `grep`, `rg`, `find`) before querying `mcp__qdrant__qdrant-find`.
-2. **After Creating Files, Editing Code, or Running Tests:** Whenever you generate or modify files (`Write` or `Edit`) or run a test/coverage suite (`pytest`, `jest`, `vitest`, `npm test`, etc.), immediately reindex Qdrant before querying or inspecting any files or coverage reports (`lcov.info`) by running:
+1. **Primary (Default):** Always use `mcp__qdrant__qdrant-find` with specific, targeted queries to retrieve code, coverage data, or documentation without bloating context. Never call `Read`, `Grep`, `Glob`, or shell file-reading commands (`cat`, `head`, `tail`, `less`, `sed`, `awk`, `grep`, `rg`, `find`) for exploration or before querying `mcp__qdrant__qdrant-find`.
+2. **Pre-Edit `Read` Requirement (Mandatory Exception):** Claude Code's `Edit` and `Write` tools require a prior `Read` call on the target file in the current session. Once you have located the target file via `mcp__qdrant__qdrant-find`, call `Read` once on that specific file path immediately before calling `Edit` or `Write`.
+3. **After Creating Files, Editing Code, or Running Tests:** Whenever you generate or modify files (`Write` or `Edit`) or run a test/coverage suite (`pytest`, `jest`, `vitest`, `npm test`, etc.), immediately reindex Qdrant before querying or inspecting any files or coverage reports (`lcov.info`) by running:
    `docker compose -f /Users/shuvo/projects/claude-code-indexer/docker-compose.yml up -d --force-recreate qdrant-indexer && docker wait qdrant-code-indexer`
    Do not use `Read` or shell commands to verify newly written files or test coverage outputs.
-3. **Fallback (Last Resort):** Only use `Read`, `Grep`, `Glob`, or targeted shell reads (`head`/`tail`) if `mcp__qdrant__qdrant-find` returns empty results after reindexing.
+4. **Fallback (Last Resort):** Only use `Read`, `Grep`, `Glob`, or targeted shell reads (`head`/`tail`) for non-edit inspection if `mcp__qdrant__qdrant-find` returns empty results after reindexing.
