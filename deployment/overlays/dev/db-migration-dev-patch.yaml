@@ -1,0 +1,12 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: crucible-db-migration
+spec:
+  template:
+    spec:
+      containers:
+      - name: migration
+        env:
+        - name: DATABASE_URL
+          value: "postgresql://crucible_user:crucible-password@crucible-postgresql-svc:5432/crucible"

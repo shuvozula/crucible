@@ -1,16 +1,28 @@
-# Crucible Kubernetes Deployment
+# Crucible Deployment
 
-Kubernetes deployment configuration for Crucible Manufacturing Execution System using Kustomize.
+This directory contains deployment scripts and configurations for deploying Crucible to a Kubernetes cluster.
+
+## Deployment Script
+
+The `deploy.sh` script handles the complete deployment process:
+1. Creates a k3d cluster if it doesn't exist
+2. Builds all required Docker images (backend, frontend, database migration)
+3. Pushes images to the local registry
+4. Deploys all components to Kubernetes using kustomize
 
 ## Directory Structure
 
 ```
 deployment/
-├── base/
+├── deploy.sh                 # Main deployment script
+├── Dockerfile.db.migration   # Dockerfile for database migration job
+├── k3d-config.yaml           # k3d cluster configuration
+└── base/                     # Base Kubernetes manifests
 │   ├── backend-deployment.yaml
 │   ├── frontend-deployment.yaml
-│   └── kustomization.yaml
-└── overlays/
+│   ├── postgresql-deployment.yaml
+│   └── postgres-migration-job.yaml
+└── overlays/                 # Environment-specific configurations
     └── dev/
         ├── kustomization.yaml
         ├── backend-dev-patch.yaml
@@ -18,55 +30,46 @@ deployment/
         └── ingress.yaml
 ```
 
-## Base Manifests
-
-The base directory contains the core Kubernetes manifests:
-
-- **backend-deployment.yaml**: Deployment and Service for the Rust backend
-- **frontend-deployment.yaml**: Deployment and Service for the React frontend
-- **kustomization.yaml**: Kustomize configuration for base resources
-
-## Dev Overlay
-
-The dev overlay provides development-specific configurations:
-
-- **backend-dev-patch.yaml**: Development-specific backend settings (higher resource limits, debug logging)
-- **frontend-dev-patch.yaml**: Development-specific frontend settings
-- **ingress.yaml**: Ingress configuration for local development access
-
 ## Usage
 
-### Deploy to Kubernetes
+### Deploy to Local Kubernetes Cluster
 
-To deploy using the dev overlay:
 ```bash
-kubectl apply -k deployment/overlays/dev
+./deploy.sh
 ```
+
+This will:
+- Create a k3d cluster named `crucible-k8s` if it doesn't exist
+- Build and push all Docker images to the local registry
+- Deploy all components using the dev overlay
 
 ### Generate Manifests Without Applying
 
-To generate manifests without applying them:
+To generate Kubernetes manifests without applying them:
+
 ```bash
 kubectl kustomize deployment/overlays/dev > generated-manifests.yaml
 ```
 
-## Configuration
+## Components
 
-### Environment Variables
+### Backend Service
+- Runs the Rust web service using Actix-web
+- Exposes port 8080
 
-The manifests include default environment variables:
-- Backend: PORT=8080, RUST_LOG=info
-- Frontend: Standard React environment variables
+### Frontend Service  
+- Runs the React application
+- Exposes port 3000
 
-### Resource Limits
+### Database Migration Job
+- Runs database migrations using a dedicated job
+- Waits for PostgreSQL to be ready before running migrations
+- Uses the `crucible-db-migration` image built from `Dockerfile.db.migration`
 
-- **Backend**: 
-  - Requests: 128Mi memory, 100m CPU
-  - Limits: 256Mi memory, 200m CPU
-- **Frontend**:
-  - Requests: 64Mi memory, 50m CPU
-  - Limits: 128Mi memory, 100m CPU
+## Development Environment
 
-## Customization
-
-To create additional overlays (e.g., for staging or production), create new directories under `overlays/` with their own kustomization.yaml files that reference the base and add appropriate patches.
+The dev overlay includes:
+- Higher resource limits for development
+- Debug logging enabled
+- Ingress configuration for local access
+- Database migration job integration

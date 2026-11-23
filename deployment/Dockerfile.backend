@@ -1,7 +1,7 @@
 # Multi-stage Dockerfile for Crucible Backend - Production Build
 
 # Stage 1: Build the Rust binary
-FROM rust:1.89-alpine AS builder
+FROM rust:1.99.1-alpine AS builder
 
 # Install ca-certificates for HTTPS connections
 RUN apk --no-cache add ca-certificates
@@ -19,6 +19,7 @@ COPY backend/Cargo.toml ./
 
 # Copy source code
 COPY backend/src ./src
+COPY backend/migration ./migration
 
 # Build the release binary
 RUN cargo clean && \

@@ -8,6 +8,7 @@ spec:
     spec:
       containers:
       - name: frontend
+        image: crucible-registry:5001/crucible-frontend
         resources:
           requests:
             memory: "128Mi"

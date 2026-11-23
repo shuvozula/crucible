@@ -4,6 +4,10 @@ kind: Kustomization
 resources:
 - backend-deployment.yaml
 - frontend-deployment.yaml
+- postgresql-deployment.yaml
+- postgres-migration-job.yaml
+- backend-service.yaml
+- frontend-service.yaml
 
 commonLabels:
   app.kubernetes.io/name: crucible

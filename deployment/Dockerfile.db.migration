@@ -1,0 +1,52 @@
+# Multi-stage Dockerfile for Crucible Database Migration
+# This creates a lightweight image specifically for running database migrations
+
+# Stage 1: Build environment with Rust and dependencies
+FROM rust:1.99.1-alpine AS builder
+
+# Install ca-certificates for HTTPS connections
+RUN apk --no-cache add ca-certificates
+
+# Install system dependencies needed for building
+RUN apk add --no-cache musl-dev gcc g++ make libc-dev
+
+# Create non-root user
+RUN adduser -D -u 1002 crucible
+
+WORKDIR /home/crucible
+
+# Copy the Cargo files first for better caching
+COPY backend/Cargo.toml ./
+COPY backend/migration/Cargo.toml ./migration/
+
+# Copy source code
+COPY backend/src ./src
+COPY backend/migration ./migration
+
+# Build the migration binary
+RUN cd migration && \
+    cargo build --release
+
+# Stage 2: Runtime image (minimal)
+FROM rust:1.99.1-alpine AS runtime
+
+# Install ca-certificates for HTTPS connections
+RUN apk --no-cache add ca-certificates
+RUN apk add --no-cache postgresql-client
+
+# Create non-root user
+RUN adduser -D -u 1002 crucible
+
+WORKDIR /home/crucible
+
+# Copy the built migration binary from the builder stage
+COPY --from=builder /home/crucible/migration/target/release/migrate ./migrate
+
+# Set environment variables
+ENV RUST_LOG=info
+
+# Use non-root user
+USER crucible
+
+# Default command - run the migration tool
+CMD ["./migrate", "up"]

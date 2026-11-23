@@ -31,15 +31,3 @@ spec:
           limits:
             memory: "256Mi"
             cpu: "200m"
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: crucible-backend-svc
-spec:
-  selector:
-    app: crucible-backend
-  ports:
-  - port: 8080
-    targetPort: 8080
-  type: ClusterIP

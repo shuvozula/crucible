@@ -2368,7 +2368,9 @@ name = "migration"
 version = "0.1.0"
 dependencies = [
  "futures",
+ "sea-orm",
  "sea-orm-migration",
+ "tokio",
 ]
 
 [[package]]

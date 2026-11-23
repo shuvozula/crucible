@@ -3,14 +3,16 @@ kind: Deployment
 metadata:
   name: crucible-backend
 spec:
-  replicas: 1
   template:
     spec:
       containers:
       - name: backend
+        image: crucible-registry:5001/crucible-backend
         env:
         - name: RUST_LOG
           value: "debug"
+        - name: DATABASE_URL
+          value: "postgresql://crucible_user:crucible-password@crucible-postgresql-svc:5432/crucible"
         resources:
           requests:
             memory: "256Mi"

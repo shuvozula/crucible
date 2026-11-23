@@ -1,0 +1,26 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: crucible-db-migration
+  labels:
+    app: crucible-db-migration
+spec:
+  template:
+    metadata:
+      name: crucible-db-migration
+    spec:
+      containers:
+      - name: migration
+        image: crucible-registry:5001/crucible-db-migration
+        command: ["/bin/sh", "-c"]
+        args:
+        - |
+          until pg_isready -h crucible-postgresql-svc -p 5432 -U crucible_user; do
+            echo "Waiting for PostgreSQL to be ready..."
+            sleep 5
+          done
+          echo "PostgreSQL is ready. Running migrations..."
+          cd /home/crucible
+          ./migrate up
+      restartPolicy: Never
+  backoffLimit: 3

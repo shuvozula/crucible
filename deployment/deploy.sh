@@ -51,6 +51,17 @@ echo "Tagging and pushing backend image to registry..."
 docker tag crucible-backend:latest ${REGISTRY}/crucible-backend:latest
 docker push ${REGISTRY}/crucible-backend:latest
 
+# Build database migration image
+echo ""
+echo "Building database migration image..."
+docker build -t crucible-db-migration:latest -f deployment/Dockerfile.db.migration .
+
+# Tag and push database migration image to k3d registry
+echo ""
+echo "Tagging and pushing database migration image to registry..."
+docker tag crucible-db-migration:latest ${REGISTRY}/crucible-db-migration:latest
+docker push ${REGISTRY}/crucible-db-migration:latest
+
 # Build frontend image (we'll use the existing build from devcontainer)
 echo ""
 echo "Building frontend image..."
@@ -65,6 +76,7 @@ docker push ${REGISTRY}/crucible-frontend:latest
 echo ""
 echo "Images built and pushed successfully!"
 echo "  - crucible-backend:latest"
+echo "  - crucible-db-migration:latest"
 echo "  - crucible-frontend:latest"
 
 # Deploy to kubernetes
@@ -84,6 +96,13 @@ echo "✅ Deployment completed successfully!"
 echo ""
 echo "Checking deployment status..."
 kubectl get pods
+
+# Wait for database migration job to complete (if it exists)
+echo ""
+echo "Waiting for database migration job to complete..."
+kubectl wait --for=condition=complete job/crucible-db-migration --timeout=300s || {
+    echo "⚠️ Database migration job may not have completed successfully"
+}
 
 echo ""
 echo "=== Deployment Summary ==="
