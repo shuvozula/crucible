@@ -1,87 +1,80 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import { ThemeProvider, createTheme } from '@mui/material/styles';
-import CssBaseline from '@mui/material/CssBaseline';
-import Dashboard from './pages/Dashboard.tsx';
-import ProductionMonitor from './pages/ProductionMonitor.tsx';
-import QualityControl from './pages/QualityControl.tsx';
-import Maintenance from './pages/Maintenance.tsx';
+import MainLayout from './components/layout/MainLayout';
+import Home from './pages/Home';
+import Assets from './pages/Assets';
+import BOMManagement from './pages/BOMManagement';
+import NonConformances from './pages/NonConformances';
+import WorkOrders from './pages/WorkOrders';
+import PurchaseOrders from './pages/PurchaseOrders';
+import ProductionRuns from './pages/ProductionRuns';
+import TestData from './pages/TestData';
+import WorkInstructions from './pages/WorkInstructions';
+import UserManagement from './pages/UserManagement';
+import { moduleNavigator } from './services/api';
 
-// Create themes for both light and dark modes
-const lightTheme = createTheme({
-  palette: {
-    mode: 'light',
-    primary: {
-      main: '#1976d2',
-    },
-    secondary: {
-      main: '#dc004e',
-    },
-    background: {
-      default: '#f5f5f5',
-      paper: '#ffffff',
-    },
-  },
-});
+const MODULES: Array<{ id: string; label: string; icon: string }> = [
+  { id: 'assets', label: 'Assets', icon: '🏭' },
+  { id: 'bom', label: 'BOM Management', icon: '📋' },
+  { id: 'non-conformances', label: 'Non Conformances', icon: '⚠️' },
+  { id: 'work-orders', label: 'Work Orders', icon: '📝' },
+  { id: 'purchase-orders', label: 'Purchase Orders', icon: '🛒' },
+  { id: 'production-runs', label: 'Production Runs', icon: '⚙️' },
+  { id: 'test-data', label: 'Test Data', icon: '🧪' },
+  { id: 'work-instructions', label: 'Work Instructions', icon: '📖' },
+  { id: 'user-management', label: 'User Management', icon: '👥' },
+];
 
-const darkTheme = createTheme({
-  palette: {
-    mode: 'dark',
-    primary: {
-      main: '#90caf9',
-    },
-    secondary: {
-      main: '#f48fb1',
-    },
-    background: {
-      default: '#121212',
-      paper: '#1e1e1e',
-    },
-  },
-});
+const App: React.FC = () => {
+  const [activePage, setActivePage] = useState<string>(moduleNavigator.getCurrentModule());
 
-function App() {
-  const [darkMode, setDarkMode] = useState<boolean>(() => {
-    // Check system preference and saved user preference
-    const savedPreference = localStorage.getItem('darkMode');
-    if (savedPreference !== null) {
-      return savedPreference === 'true';
-    }
-    // Default to system preference if no saved preference
-    return window.matchMedia('(prefers-color-scheme: dark)').matches;
-  });
-
+  // Cross-component navigation via moduleNavigator
   useEffect(() => {
-    // Save user preference to localStorage
-    localStorage.setItem('darkMode', darkMode.toString());
+    const unsubscribe = moduleNavigator.subscribe(setActivePage);
 
-    // Update class on body for any additional styling
-    if (darkMode) {
-      document.body.classList.add('dark-mode');
-    } else {
-      document.body.classList.remove('dark-mode');
-    }
-  }, [darkMode]);
+    const handlePopState = () => {
+      setActivePage(moduleNavigator.getCurrentModule());
+    };
+    window.addEventListener('popstate', handlePopState);
 
-  const toggleDarkMode = () => {
-    setDarkMode(!darkMode);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, []);
+
+  const handleNavigate = (mod: string) => {
+    setActivePage(mod);
   };
 
+  const renderPage = () => {
+    switch (activePage) {
+      case 'home': return <Home />;
+      case 'assets': return <Assets />;
+      case 'bom': return <BOMManagement />;
+      case 'non-conformances': return <NonConformances />;
+      case 'work-orders': return <WorkOrders />;
+      case 'purchase-orders': return <PurchaseOrders />;
+      case 'production-runs': return <ProductionRuns />;
+      case 'test-data': return <TestData />;
+      case 'work-instructions': return <WorkInstructions />;
+      case 'user-management': return <UserManagement />;
+      default: return <Home />;
+    }
+  };
+
+  // Home renders as full landing page (no sidebar)
+  if (activePage === 'home') return <>{renderPage()}</>;
+
+  // All other pages get sidebar layout
   return (
-    <ThemeProvider theme={darkMode ? darkTheme : lightTheme}>
-      <CssBaseline />
-      <Router>
-        <div className="App">
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/production" element={<ProductionMonitor />} />
-            <Route path="/quality" element={<QualityControl />} />
-            <Route path="/maintenance" element={<Maintenance />} />
-          </Routes>
-        </div>
-      </Router>
-    </ThemeProvider>
+    <MainLayout
+      activeModule={activePage}
+      onNavigate={handleNavigate}
+      moduleCount={MODULES.length}
+    >
+      {renderPage()}
+    </MainLayout>
   );
-}
+};
 
 export default App;

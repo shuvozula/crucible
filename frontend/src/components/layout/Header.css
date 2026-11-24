@@ -1,0 +1,69 @@
+.header {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  height: 56px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 var(--spacing-lg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+/* --- Header left: logo --- */
+.header__left {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+/* --- Logo (clickable) --- */
+.header__logo {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+}
+.header__logo svg { transition: transform var(--transition-base); }
+.header__logo:hover svg { transform: rotate(-5deg) scale(1.05); }
+.header__title { font-size: 1.25rem; font-weight: 700; color: var(--text-inverse); letter-spacing: -0.02em; }
+
+/* --- AI Search (center) --- */
+.header__search { position: relative; width: 100%; max-width: 520px; }
+.header__search-icon {
+  position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+  color: var(--text-secondary-light); pointer-events: none;
+}
+.header__input {
+  width: 100%; padding: 8px 80px 8px 42px;
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-lg); color: var(--text-inverse);
+  font-family: inherit; font-size: 0.875rem; transition: all var(--transition-base);
+}
+.header__input::placeholder { color: rgba(255, 255, 255, 0.45); }
+.header__input:hover { background-color: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.18); }
+.header__input:focus,
+.header__input--focused {
+  outline: none;
+  background-color: rgba(255, 255, 255, 0.16);
+  border-color: var(--color-accent-light);
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.2), 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+.header__shortcut {
+  position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  padding: 2px 8px; background-color: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 4px;
+  font-size: 0.7rem; color: rgba(255, 255, 255, 0.6); pointer-events: none;
+}
+
+/* --- Avatar (right) --- */
+.header__avatar {
+  width: 36px; height: 36px; border-radius: var(--radius-full);
+  background-color: rgba(255, 255, 255, 0.1);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-inverse); transition: all var(--transition-base);
+}
+.header__avatar:hover { background-color: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.35); transform: scale(1.05); }
+

@@ -1,4 +1,5 @@
 use actix_web::{web, HttpResponse, Result};
+use crate::api;
 use serde::Serialize;
 use sea_orm::sqlx::PgPool;
 use std::env;
@@ -37,10 +38,10 @@ pub async fn index() -> Result<HttpResponse> {
 
 pub fn config(cfg: &mut web::ServiceConfig) {
     cfg.route("/health", web::get().to(health_check))
-        .route("/", web::get().to(index));
+        .route("/", web::get().to(index))
+        .configure(api::config);
 }
 
-// This function is for initializing the database pool
 pub async fn init_pool() -> Result<PgPool, sea_orm::sqlx::Error> {
     let database_url = env::var("DATABASE_URL")
         .expect("DATABASE_URL must be set");

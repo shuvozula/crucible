@@ -179,17 +179,17 @@ mod work_instruction_steps_service_tests {
             updated_at: ActiveValue::NotSet,
         };
 
-        let result = work_instruction_steps_service::create_work_instruction_step(db, &model_with_none_fields).await;
-        assert!(result.is_ok());
+        let created_step = work_instruction_steps_service::create_work_instruction_step(db, &model_with_none_fields).await.expect("Failed to create step");
+        let created_id = created_step.id;
 
-        // Test updating with boundary values
+        // Test updating with boundary values (partial update with NotSet fields)
         let update_model = work_instruction_steps::ActiveModel {
-            id: ActiveValue::Set(1), // Assuming ID 1 exists from previous test
-            work_instruction_id: ActiveValue::NotSet, // No change to work instruction ID
-            step_number: ActiveValue::Set(3), // Update step number
+            id: ActiveValue::Set(created_id),
+            work_instruction_id: ActiveValue::NotSet, // Should remain unchanged
+            step_number: ActiveValue::Set(3), // Should update to 3
             description: ActiveValue::Set("Updated with boundary values".to_string()),
             required_tools: ActiveValue::Set(Some("Tool A, Tool B, Tool C".to_string())),
-            safety_precautions: ActiveValue::Set(None), // Update to None
+            safety_precautions: ActiveValue::Set(None), // Should update to None
             quality_checkpoints: ActiveValue::Set(Some("Check dimensions and measurements".to_string())),
             estimated_time: ActiveValue::Set(Some(Decimal::from(60))),
             sequence_number: ActiveValue::Set(Some(3)),
@@ -197,8 +197,12 @@ mod work_instruction_steps_service_tests {
             updated_at: ActiveValue::NotSet,
         };
 
-        let result = work_instruction_steps_service::update_work_instruction_step(db, 1, &update_model).await;
-        assert!(result.is_ok());
+        let update_result = work_instruction_steps_service::update_work_instruction_step(db, created_id, &update_model).await;
+        assert!(update_result.is_ok());
+        let updated = update_result.unwrap().unwrap();
+        assert_eq!(updated.step_number, 3);
+        assert_eq!(updated.safety_precautions, None);
+        assert_eq!(updated.sequence_number, Some(3));
 
         // Test edge case with empty description (should be allowed if DB allows it)
         let model_with_empty_description = work_instruction_steps::ActiveModel {

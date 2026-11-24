@@ -1,4 +1,5 @@
-# Multi-stage Dockerfile for Crucible Frontend - Production Build
+# Multi-stage Dockerfile for Crucible Frontend - Production Build (Vite)
+# =====================================================================
 
 # Stage 1: Builder
 FROM node:20-alpine AS builder
@@ -6,30 +7,36 @@ FROM node:20-alpine AS builder
 # Set working directory
 WORKDIR /app
 
-# Copy package files first for better caching
-COPY ./frontend/package*.json ./
+# Copy package files first for layer caching
+COPY frontend/package.json frontend/package-lock.json ./
 
-# Install dependencies (including dev dependencies needed for build)
-# Use npm install with --no-package-lock to avoid lock file issues entirely
-RUN npm install --no-package-lock
+# Install all dependencies (includes dev deps needed for Vite build)
+RUN npm ci --omit=dev 2>/dev/null || npm install
 
-# Copy all frontend source files
-COPY ./frontend .
+# Copy full source code
+COPY frontend .
 
-# Build the React application
+# Build the Vite application (outputs to dist/)
 RUN npm run build
 
-# Stage 2: Runtime
-FROM nginx:alpine
+# Stage 2: Nginx runtime
+FROM nginx:alpine AS production
 
-# Copy the built static files from builder stage
-COPY --from=builder /app/build /usr/share/nginx/html
+# Install wget for health checks (optional)
+RUN apk add --no-cache wget curl
 
-# Copy nginx configuration
-COPY ./deployment/nginx.conf /etc/nginx/nginx.conf
+# Copy built static files from Vite (dist/ directory)
+COPY --from=builder /app/dist /usr/share/nginx/html
+
+# Copy custom nginx config with proper SPA routing and API proxy
+COPY deployment/nginx.conf /etc/nginx/nginx.conf
+
+# Health check endpoint
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
+  CMD wget --quiet --tries=1 --spider http://localhost:80/ || exit 1
 
 # Expose port for serving static files
 EXPOSE 80
 
-# Start nginx
+# Start nginx (foreground)
 CMD ["nginx", "-g", "daemon off;"]

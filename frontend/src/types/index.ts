@@ -1,23 +1,91 @@
-export interface ProductionData {
+export interface MESModule {
   id: string;
-  timestamp: Date;
-  product_type: string;
+  label: string;
+  icon: string;
+  path: string;
+}
+
+export interface Asset {
+  id: number;
+  assetCode: string;
+  name: string;
+  category?: string;
+  status: string;
+  description?: string;
+}
+
+export interface BOMItem {
+  id: number;
+  parentId?: number;
+  name: string;
+  quantity: number;
+  unitOfMeasure?: string;
+  notes?: string;
+}
+
+export interface NonConformance {
+  id: number;
+  code: string;
+  title: string;
+  severity: string;
+  status: string;
+  reportedBy?: string;
+  createdAt: string;
+}
+
+export interface WorkOrder {
+  id: number;
+  workOrderNumber: string;
+  productName: string;
   quantity: number;
   status: string;
+  priority: string;
 }
 
-export interface QualityData {
-  id: string;
-  timestamp: Date;
-  product_type: string;
-  defect_rate: number;
-  pass_rate: number;
-}
-
-export interface MaintenanceData {
-  id: string;
-  equipment_id: string;
-  last_maintenance: Date;
-  next_maintenance: Date | null;
+export interface PurchaseOrder {
+  id: number;
+  poNumber: string;
+  supplier?: string;
+  totalAmount?: number;
   status: string;
+  orderDate?: string;
+}
+
+export interface ProductionRun {
+  id: number;
+  runNumber: string;
+  workOrderId?: number;
+  quantity: number;
+  completedQuantity: number;
+  status: string;
+  startDate?: string;
+}
+
+export interface WorkInstruction {
+  id: number;
+  title: string;
+  description?: string;
+  version?: string;
+  status: string;
+  createdAt?: string;
+}
+
+export interface User {
+  id: number;
+  username: string;
+  email: string;
+  firstName?: string;
+  lastName?: string;
+  role: string;
+  department?: string;
+  isActive: boolean;
+}
+
+export interface InventoryItem {
+  id: number;
+  name: string;
+  sku: string;
+  quantity: number;
+  unitOfMeasure?: string;
+  location?: string;
 }
