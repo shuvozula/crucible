@@ -1,5 +1,5 @@
 import React from 'react';
-import './Sidebar.css';
+import { Factory, ListTree, AlertTriangle, ClipboardList, ShoppingCart, Settings as SettingsIcon, TestTube, BookOpen, Users } from 'lucide-react';
 import { moduleNavigator } from '../../services/api';
 
 export interface MESModule {
@@ -8,26 +8,25 @@ export interface MESModule {
   icon: string;
 }
 
-const MODULES: MESModule[] = [
-  { id: 'assets', label: 'Assets', icon: '🏭' },
-  { id: 'bom', label: 'BOM Management', icon: '📋' },
-  { id: 'non-conformances', label: 'Non Conformances', icon: '⚠️' },
-  { id: 'work-orders', label: 'Work Orders', icon: '📝' },
-  { id: 'purchase-orders', label: 'Purchase Orders', icon: '🛒' },
-  { id: 'production-runs', label: 'Production Runs', icon: '⚙️' },
-  { id: 'test-data', label: 'Test Data', icon: '🧪' },
-  { id: 'work-instructions', label: 'Work Instructions', icon: '📖' },
-  { id: 'user-management', label: 'User Management', icon: '👥' },
+const MODULES: Array<{ id: string; label: string; icon: JSX.Element }> = [
+  { id: 'assets', label: 'Assets', icon: <Factory className="w-5 h-5" /> },
+  { id: 'bom', label: 'BOM', icon: <ListTree className="w-5 h-5" /> },
+  { id: 'non-conformances', label: 'Quality', icon: <AlertTriangle className="w-5 h-5" /> },
+  { id: 'work-orders', label: 'Work Orders', icon: <ClipboardList className="w-5 h-5" /> },
+  { id: 'purchase-orders', label: 'Purchase', icon: <ShoppingCart className="w-5 h-5" /> },
+  { id: 'production-runs', label: 'Production', icon: <SettingsIcon className="w-5 h-5" /> },
+  { id: 'test-data', label: 'Test Data', icon: <TestTube className="w-5 h-5" /> },
+  { id: 'work-instructions', label: 'Instructions', icon: <BookOpen className="w-5 h-5" /> },
+  { id: 'user-management', label: 'Users', icon: <Users className="w-5 h-5" /> },
 ];
 
 interface SidebarProps {
   activeModule: string;
   onNavigate: (moduleId: string) => void;
-  moduleCount?: number;
   isLanding?: boolean;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ activeModule, onNavigate, moduleCount = 9, isLanding = false }) => {
+const Sidebar: React.FC<SidebarProps> = ({ activeModule, onNavigate, isLanding = false }) => {
   const goTo = (moduleId: string) => {
     onNavigate(moduleId);
     moduleNavigator.navigate(moduleId);
@@ -36,33 +35,21 @@ const Sidebar: React.FC<SidebarProps> = ({ activeModule, onNavigate, moduleCount
   if (isLanding) return null;
 
   return (
-    <aside className="sidebar">
-      <nav className="sidebar__nav">
+    <aside className="group w-16 hover:w-60 glass flex flex-col items-center py-4 transition-all duration-300 shrink-0">
+      <nav className="flex flex-col items-center w-full">
         {MODULES.map((mod) => (
           <button
             key={mod.id}
-            className={`sidebar__item${activeModule === mod.id ? ' sidebar__item--active' : ''}`}
+            className={`w-[calc(100%-8px)] mx-auto flex items-center gap-3 min-h-[64px] py-3 px-4 text-[#71717a] hover:bg-violet-600/10 hover:text-violet-400 cursor-pointer transition-all duration-200 rounded-lg text-left ${
+              activeModule === mod.id ? 'bg-violet-600/20 text-violet-400 shadow-[0_0_12px_rgba(139,92,246,0.15)]' : ''
+            }`}
             onClick={() => goTo(mod.id)}
-            title={mod.label}
           >
-            <span className="sidebar__icon">{mod.icon}</span>
-            <span className="sidebar__label">{mod.label}</span>
+            <span className="w-5 h-5 shrink-0 flex items-center justify-center">{mod.icon}</span>
+            <span className="hidden text-base font-semibold text-[#a1a1aa] whitespace-nowrap group-hover:inline">{mod.label}</span>
           </button>
         ))}
       </nav>
-
-      {/* Module count indicator */}
-      <div className="sidebar__module-count">
-        <span className="sidebar__count-num">{moduleCount}</span>
-        <span className="sidebar__count-label">modules active</span>
-      </div>
-
-      <div className="sidebar__footer">
-        <div className="sidebar__status">
-          <span className="sidebar__dot sidebar__dot--green" />
-          <span className="text-xs text-secondary">System Online</span>
-        </div>
-      </div>
     </aside>
   );
 };

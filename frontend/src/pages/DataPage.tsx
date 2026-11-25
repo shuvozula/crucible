@@ -1,0 +1,140 @@
+import React from 'react';
+
+interface DataPageProps {
+  title: string;
+  addButtonLabel: string;
+  onAddClick: () => void;
+  loading: boolean;
+  error: string | null;
+  emptyMessage: string;
+  columns: string[];
+  items: Record<string, unknown>[];
+  renderCell?: (col: string, item: Record<string, unknown>) => React.ReactNode;
+  headerAction?: React.ReactNode;
+  infoMessage?: string;
+  infoMessageType?: 'default' | 'blue' | 'green';
+}
+
+const DataPage: React.FC<DataPageProps> = ({
+  title,
+  addButtonLabel,
+  onAddClick,
+  loading,
+  error,
+  emptyMessage,
+  columns,
+  items,
+  renderCell,
+  headerAction,
+  infoMessage,
+  infoMessageType = 'default',
+}) => {
+  const renderBadge = (status: string) => {
+    const isSuccess = status === 'active' || status === 'completed' || status === 'approved';
+    const isWarning = status === 'pending' || status === 'in-progress';
+    const isError = status === 'error' || status === 'failed' || status === 'reject';
+
+    if (isSuccess) {
+      return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-[#34d399] bg-[rgba(16,185,129,0.15)]">{status}</span>;
+    }
+    if (isWarning) {
+      return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-[#fbbf24] bg-[rgba(245,158,11,0.15)]">{status}</span>;
+    }
+    if (isError) {
+      return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-[#f87171] bg-[rgba(239,68,68,0.15)]">{status}</span>;
+    }
+    return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-[#60a5fa] bg-[rgba(59,130,246,0.15)]">{status}</span>;
+  };
+
+  const defaultRenderCell = (col: string, item: Record<string, unknown>) => {
+    const value = item[col];
+    if (col === 'id') return null;
+    const strVal = String(value ?? '—');
+    if (col === 'status' || col === 'Status') {
+      return renderBadge(strVal);
+    }
+    return <span>{strVal}</span>;
+  };
+
+  const cellRenderer = renderCell || defaultRenderCell;
+
+  return (
+    <div className="p-6">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-xl font-semibold text-[#fafafa]">{title}</h2>
+        <div className="flex items-center gap-2">
+          {headerAction}
+          <button
+            className="inline-flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-md text-sm font-medium hover:bg-violet-700 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
+            onClick={onAddClick}
+          >
+            + {addButtonLabel}
+          </button>
+        </div>
+      </div>
+
+      {/* Info box */}
+      {infoMessage && (
+        <div className={`p-4 border-l-2 ${
+          infoMessageType === 'blue'
+            ? 'border-violet-500 bg-violet-500/5 text-[#a1a1aa]'
+            : infoMessageType === 'green'
+            ? 'border-[#10b981] bg-[rgba(16,185,129,0.06)] text-[#a1a1aa]'
+            : 'border-[#f59e0b] bg-[rgba(245,158,11,0.06)] text-[#a1a1aa]'
+        } rounded-lg text-sm mt-4 mb-4`}>
+          {infoMessage}
+        </div>
+      )}
+
+      {/* Loading */}
+      {loading && (
+        <div className="flex justify-center py-12">
+          <div className="w-8 h-8 border-2 border-[#334155] border-t-violet-500 rounded-full animate-spin" />
+        </div>
+      )}
+
+      {/* Error */}
+      {error && (
+        <p className="p-4 border border-[#ef4444]/30 bg-[rgba(239,68,68,0.05)] text-[#f87171] rounded-lg text-sm">
+          Error: {error}
+        </p>
+      )}
+
+      {/* Empty */}
+      {!loading && !error && items.length === 0 && (
+        <p className="text-[#a1a1aa] py-12 text-center">{emptyMessage}</p>
+      )}
+
+      {/* Table */}
+      {!loading && items.length > 0 && (
+        <div className="overflow-auto">
+          <table className="w-full border-collapse">
+            <thead>
+              <tr>
+                {columns.map((col) => (
+                  <th key={col} className="text-left text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider border-b border-[#27272a] py-3 px-4">
+                    {col.replace(/_/g, ' ')}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item, idx) => (
+                <tr key={(item.id as number) ?? idx} className="hover:bg-[#27272a]/30 transition-colors duration-150">
+                  {columns.map((col) => (
+                    <td key={col} className="py-3 px-4 text-sm text-[#fafafa]">
+                      {cellRenderer(col, item)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default DataPage;

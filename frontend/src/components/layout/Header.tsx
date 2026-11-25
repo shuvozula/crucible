@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import './Header.css';
+import { Search, Command } from 'lucide-react';
 import { moduleNavigator } from '../../services/api';
 
 const Header: React.FC = () => {
@@ -20,47 +20,46 @@ const Header: React.FC = () => {
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
       e.preventDefault();
-      (document.querySelector('.header__input') as HTMLInputElement)?.focus();
+      (document.querySelector('.search-input') as HTMLInputElement)?.focus();
     }
   };
 
   return (
-    <header className="header" onKeyDown={handleKeyDown}>
+    <header
+      className="h-14 bg-gradient-to-r from-[#0c0c0f] to-[#0f1525] border-b border-[#27272a] flex items-center justify-between px-6 shadow-sm z-50"
+      onKeyDown={handleKeyDown}
+    >
       {/* Left: Logo */}
-      <div className="header__left">
-        <div className="header__logo" onClick={handleLogoClick}>
-          <svg width="32" height="32" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect width="40" height="40" rx="8" fill="#3B82F6"/>
-            <path d="M10 12H16V28H10V12ZM13 15V25H13.5V15H13ZM18 12H24C26.2 12 28 13.8 28 16V17C28 19.2 26.2 21 24 21H18V12ZM21 15V18H23.5C24.3 18 25 17.3 25 16.5V16.5C25 15.7 24.3 15 23.5 15H21V15ZM18 24V21H21V24H18Z" fill="white"/>
-          </svg>
-          <span className="header__title">Crucible</span>
-        </div>
+      <div className="flex items-center gap-2 cursor-pointer" onClick={handleLogoClick}>
+        <span className="text-xl font-extralight tracking-tight"><span className="bg-gradient-to-r from-violet-400 to-fuchsia-400 bg-clip-text text-transparent">Crucible</span><span className="text-[#a1a1aa]">MES</span></span>
       </div>
 
       {/* Center: AI Search */}
-      <div className="header__center">
-        <div className="header__search">
-          <svg className="header__search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
-          </svg>
-          <input
-            type="text"
-            placeholder='Ask AI — e.g., "Show me all work orders for this week"'
-            value={aiQuery}
-            onChange={(e) => setAiQuery(e.target.value)}
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') handleAISubmit();
-            }}
-            className={`header__input${isFocused ? ' header__input--focused' : ''}`}
-          />
-          <span className="header__shortcut">⌘K</span>
-        </div>
+      <div className="w-full max-w-[520px] relative">
+        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717a] w-[18px] h-[18px] pointer-events-none" />
+        <input
+          type="text"
+          placeholder='Ask AI — e.g., "Show me all work orders for this week"'
+          value={aiQuery}
+          onChange={(e) => setAiQuery(e.target.value)}
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') handleAISubmit();
+          }}
+          className={`search-input w-full pl-10 pr-20 py-2 bg-white/[0.08] border rounded-lg text-sm text-[#fafafa] placeholder-[#71717a] transition-all duration-200 ${
+            isFocused
+              ? 'border-violet-600/50 shadow-[0_0_20px_rgba(139,92,246,0.2)] ring-1 ring-violet-600/50'
+              : 'border-white/[0.12] hover:border-white/[0.2]'
+          } focus:outline-none`}
+        />
+        <span className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1 text-[10px] px-1.5 py-0.5 bg-zinc-700/50 text-[#a1a1aa] rounded font-mono">
+          <Command className="inline w-3 h-3 -translate-y-[1px]" />K
+        </span>
       </div>
 
-      {/* Right: User Avatar (hidden) */}
-      <div className="header__right" />
+      {/* Right: spacer (reserved for future user avatar) */}
+      <div className="w-10" />
     </header>
   );
 };

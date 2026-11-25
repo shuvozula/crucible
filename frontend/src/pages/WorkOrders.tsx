@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
-import './SharedPages.css';
+import DataPage from './DataPage';
 
 const WorkOrders: React.FC = () => {
   const [items, setItems] = useState<Record<string, unknown>[]>([]);
@@ -16,35 +16,16 @@ const WorkOrders: React.FC = () => {
   const columns = items.length > 0 ? Object.keys(items[0]) : [];
 
   return (
-    <div className="page">
-      <div className="page__header">
-        <h2>Work Orders</h2>
-        <button className="btn-primary" onClick={() => alert('Create work order')}>+ New Work Order</button>
-      </div>
-
-      {loading && <div className="page__empty"><div className="spinner" /></div>}
-      {error && <p className="page__error">Error: {error}</p>}
-      {!loading && items.length === 0 && <p className="page__empty">No work orders found.</p>}
-
-      {!loading && items.length > 0 && (
-        <div className="page__table-wrapper">
-          <table className="page__table">
-            <thead>
-              <tr>{columns.map((col) => <th key={col}>{col.replace(/_/g, ' ')}</th>)}</tr>
-            </thead>
-            <tbody>
-              {items.map((item, idx) => (
-                <tr key={(item.id as number) ?? idx}>
-                  {columns.map((col) => (
-                    <td key={col}><span>{String(item[col] ?? '—')}</span></td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+    <DataPage
+      title="Work Orders"
+      addButtonLabel="New Order"
+      onAddClick={() => alert('Create work order')}
+      loading={loading}
+      error={error}
+      emptyMessage="No work orders found. Click 'New Order' to create one."
+      columns={columns}
+      items={items}
+    />
   );
 };
 

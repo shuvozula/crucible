@@ -9,6 +9,7 @@
 # Build artifacts
 /target
 /backend/target
+frontend/dist/
 
 # Environment variables
 .env

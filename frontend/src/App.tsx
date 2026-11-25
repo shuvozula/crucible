@@ -70,7 +70,6 @@ const App: React.FC = () => {
     <MainLayout
       activeModule={activePage}
       onNavigate={handleNavigate}
-      moduleCount={MODULES.length}
     >
       {renderPage()}
     </MainLayout>

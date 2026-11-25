@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <defs>
+    <!-- Spotlight cone from above -->
+    <linearGradient id="spotlight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.35"/>
+      <stop offset="60%" stop-color="#a78bfa" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#a78bfa" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Bowl body gradient (metallic grayscale: left shadow → right highlight) -->
+    <linearGradient id="bowlBody" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#52525b"/>
+      <stop offset="35%" stop-color="#71717a"/>
+      <stop offset="65%" stop-color="#a1a1aa"/>
+      <stop offset="100%" stop-color="#d4d4d8"/>
+    </linearGradient>
+
+    <!-- Bowl interior (deep molten well) -->
+    <linearGradient id="bowlInside" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#09090b"/>
+      <stop offset="100%" stop-color="#27272a"/>
+    </linearGradient>
+
+    <!-- Molten glow (violet → fuchsia) -->
+    <linearGradient id="moltenGlow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8b5cf6"/>
+      <stop offset="50%" stop-color="#a78bfa"/>
+      <stop offset="100%" stop-color="#d946ef"/>
+    </linearGradient>
+
+    <!-- Handle gradient -->
+    <linearGradient id="handleGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#3f3f46"/>
+      <stop offset="50%" stop-color="#71717a"/>
+      <stop offset="100%" stop-color="#52525b"/>
+    </linearGradient>
+
+    <!-- Outer glow halo -->
+    <radialGradient id="outerGlow" cx="0.5" cy="0.7" r="0.5">
+      <stop offset="0%" stop-color="#7c3aed" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#7c3aed" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Ambient outer glow (violet halo) -->
+  <ellipse cx="100" cy="130" rx="70" ry="55" fill="url(#outerGlow)"/>
+
+  <!-- Spotlight cone (subtle, from above) -->
+  <path d="M 60 10 L 140 10 L 155 120 L 45 120 Z" fill="url(#spotlight)"/>
+
+  <!-- Left handle -->
+  <path d="M 65 100 C 45 95, 30 85, 25 75 C 22 70, 25 65, 30 65
+           C 42 65, 55 75, 62 95 L 65 100 Z"
+        fill="url(#handleGrad)" stroke="#3f3f46" stroke-width="0.5"/>
+  <!-- Left handle highlight -->
+  <path d="M 63 98 C 45 92, 32 83, 27 74"
+        stroke="#a1a1aa" stroke-width="1" fill="none" opacity="0.3"/>
+
+  <!-- Right handle -->
+  <path d="M 135 100 C 155 95, 170 85, 175 75 C 178 70, 175 65, 170 65
+           C 158 65, 145 75, 138 95 L 135 100 Z"
+        fill="url(#handleGrad)" stroke="#3f3f46" stroke-width="0.5"/>
+  <!-- Right handle highlight -->
+  <path d="M 137 98 C 155 92, 168 83, 173 74"
+        stroke="#a1a1aa" stroke-width="1" fill="none" opacity="0.3"/>
+
+  <!-- Bowl exterior (bowl shape) -->
+  <path d="M 65 100
+           C 65 75, 78 65, 100 62
+           C 122 65, 135 75, 135 100
+           L 135 175
+           C 135 185, 125 190, 100 190
+           C 75 190, 65 185, 65 175 Z"
+        fill="url(#bowlBody)"/>
+
+  <!-- Bowl left shadow (deeper) -->
+  <path d="M 65 100 C 65 75, 78 65, 100 62 L 100 188 C 78 185, 65 180, 65 175 L 65 100 Z"
+        fill="rgba(0,0,0,0.15)"/>
+
+  <!-- Bowl interior (moltens well) -->
+  <ellipse cx="100" cy="100" rx="35" ry="12" fill="url(#bowlInside)"/>
+
+  <!-- Molten glow (violet fire inside bowl) -->
+  <ellipse cx="100" cy="108" rx="30" ry="10" fill="url(#moltenGlow)" opacity="0.7"/>
+
+  <!-- Molten glow core (bright center) -->
+  <ellipse cx="100" cy="110" rx="18" ry="6" fill="#a78bfa" opacity="0.5"/>
+  <ellipse cx="100" cy="112" rx="10" ry="3" fill="#d946ef" opacity="0.3"/>
+
+  <!-- Rim specular highlight -->
+  <path d="M 68 100 C 68 78, 80 68, 100 64 C 80 67, 70 78, 70 98 C 70 100, 68 100, 68 100 Z"
+        fill="rgba(212,212,216,0.15)"/>
+
+  <!-- Bowl rim (top edge highlight) -->
+  <ellipse cx="100" cy="100" rx="35" ry="12"
+           fill="none" stroke="#d4d4d8" stroke-width="1.5" opacity="0.4"/>
+
+  <!-- Handle attachment points (small detail) -->
+  <circle cx="65" cy="100" r="4" fill="#3f3f46" stroke="#52525b" stroke-width="0.5"/>
+  <circle cx="135" cy="100" r="4" fill="#3f3f46" stroke="#52525b" stroke-width="0.5"/>
+
+  <!-- Handle attachment highlights -->
+  <circle cx="64" cy="99" r="1.5" fill="#a1a1aa" opacity="0.3"/>
+  <circle cx="134" cy="99" r="1.5" fill="#a1a1aa" opacity="0.3"/>
+</svg>
