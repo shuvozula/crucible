@@ -13,7 +13,7 @@ import UserManagement from './pages/UserManagement';
 import { moduleNavigator } from './services/api';
 
 const MODULES: Array<{ id: string; label: string; icon: string }> = [
-  { id: 'assets', label: 'Assets', icon: '🏭' },
+  { id: 'asset', label: 'Assets', icon: '🏭' },
   { id: 'bom', label: 'BOM Management', icon: '📋' },
   { id: 'non-conformances', label: 'Non Conformances', icon: '⚠️' },
   { id: 'work-orders', label: 'Work Orders', icon: '📝' },
@@ -49,7 +49,7 @@ const App: React.FC = () => {
   const renderPage = () => {
     switch (activePage) {
       case 'home': return <Home />;
-      case 'assets': return <Assets />;
+      case 'asset': return <Assets />;
       case 'bom': return <BOMManagement />;
       case 'non-conformances': return <NonConformances />;
       case 'work-orders': return <WorkOrders />;

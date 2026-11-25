@@ -10,6 +10,7 @@
 
 # Docker Development Environment
 - When attempting to run cargo commands (cargo build, cargo run, cargo test, etc.), use `docker exec crucible-dev-container -c "<your shell command>"` because you are operating outside the devcontainer.
+- run all npm/cargo commands in the devcontainer, this is a MUST!!!!
 - The cargo installation is only available within the devcontainer, hence this constraint.
 - Regular system commands like ls, find, grep can be executed from the host system without docker exec.
 

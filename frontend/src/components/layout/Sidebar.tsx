@@ -9,7 +9,7 @@ export interface MESModule {
 }
 
 const MODULES: Array<{ id: string; label: string; icon: JSX.Element }> = [
-  { id: 'assets', label: 'Assets', icon: <Factory className="w-5 h-5" /> },
+  { id: 'asset', label: 'Assets', icon: <Factory className="w-5 h-5" /> },
   { id: 'bom', label: 'BOM', icon: <ListTree className="w-5 h-5" /> },
   { id: 'non-conformances', label: 'Quality', icon: <AlertTriangle className="w-5 h-5" /> },
   { id: 'work-orders', label: 'Work Orders', icon: <ClipboardList className="w-5 h-5" /> },
@@ -46,7 +46,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeModule, onNavigate, isLanding =
             onClick={() => goTo(mod.id)}
           >
             <span className="w-5 h-5 shrink-0 flex items-center justify-center">{mod.icon}</span>
-            <span className="hidden text-base font-semibold text-[#a1a1aa] whitespace-nowrap group-hover:inline">{mod.label}</span>
+            <span className="w-0 overflow-hidden text-base font-semibold text-[#a1a1aa] whitespace-nowrap transition-all duration-300 delay-300 group-hover:w-auto group-hover:overflow-visible">{mod.label}</span>
           </button>
         ))}
       </nav>

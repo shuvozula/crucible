@@ -2,7 +2,7 @@ import React from 'react';
 import { moduleNavigator } from '../services/api';
 
 const MODULES = [
-  { id: 'assets', label: 'Assets', icon: '/circuit-board.png', desc: 'Equipment & assets' },
+  { id: 'asset', label: 'Assets', icon: '/circuit-board.png', desc: 'Equipment & assets' },
   { id: 'bom', label: 'BOM Mgmt', icon: '\u{1F4CB}', desc: 'Bill of materials' },
   { id: 'non-conformances', label: 'Non Conformances', icon: '⚠️', desc: 'Quality deviations' },
   { id: 'work-orders', label: 'Work Orders', icon: '\u{1F4DD}', desc: 'Production orders' },
@@ -15,7 +15,7 @@ const MODULES = [
 
 const MODULE_STAT_DATA: Record<string, { statLabel: string; statValue: string }> = {
   'work-orders': { statLabel: 'Active Work Orders', statValue: '12' },
-  'assets': { statLabel: 'Total Assets', statValue: '47' },
+  'asset': { statLabel: 'Total Assets', statValue: '47' },
   'non-conformances': { statLabel: 'Open Non-Conformances', statValue: '3' },
   'test-data': { statLabel: 'Quality Pass Rate', statValue: '98.5%' },
 };
@@ -52,7 +52,7 @@ const Home: React.FC = () => {
 
         {/* Title — hero size */}
         <h1 className="text-7xl sm:text-8xl font-extralight tracking-tight mb-6 select-none">
-          <span className="bg-gradient-to-r from-violet-400 to-fuchsia-400 bg-clip-text text-transparent">Crucible</span><span className="text-[#a1a1aa]">MES</span>
+          <span className="bg-gradient-to-r from-violet-400 to-fuchsia-400 bg-clip-text text-transparent">Crucible</span><span className="text-[#a1a1aa]">OS</span>
         </h1>
 
         {/* AI Prompt input */}
@@ -88,7 +88,7 @@ const Home: React.FC = () => {
         </div>
       </div>
 
-      <p className="text-center text-[10px] text-[#71717a] pb-6 pt-0"><span className="bg-gradient-to-r from-violet-400 to-fuchsia-400 bg-clip-text text-transparent">Crucible</span>MES &copy; 2026</p>
+      <p className="text-center text-[10px] text-[#71717a] pb-6 pt-0"><span className="bg-gradient-to-r from-violet-400 to-fuchsia-400 bg-clip-text text-transparent">Crucible</span>OS &copy; 2026</p>
     </div>
   );
 };

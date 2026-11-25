@@ -31,7 +31,7 @@ const Header: React.FC = () => {
     >
       {/* Left: Logo */}
       <div className="flex items-center gap-2 cursor-pointer" onClick={handleLogoClick}>
-        <span className="text-xl font-extralight tracking-tight"><span className="bg-gradient-to-r from-violet-400 to-fuchsia-400 bg-clip-text text-transparent">Crucible</span><span className="text-[#a1a1aa]">MES</span></span>
+        <span className="text-2xl font-extralight tracking-tight"><span className="bg-gradient-to-r from-violet-400 to-fuchsia-400 bg-clip-text text-transparent">Crucible</span><span className="text-[#a1a1aa]">OS</span></span>
       </div>
 
       {/* Center: AI Search */}
