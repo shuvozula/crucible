@@ -31,7 +31,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({
       </div>
 
       <footer className="text-center text-[10px] text-[#71717a] pb-3">
-        <span className="bg-gradient-to-r from-violet-400 to-fuchsia-400 bg-clip-text text-transparent">Crucible</span>OS &copy; 2026
+        CrucibleOS &copy; 2026
       </footer>
     </div>
   );

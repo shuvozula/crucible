@@ -13,10 +13,10 @@ body {
 /* Custom component layer */
 @layer components {
   .glass {
-    @apply bg-[#18181b]/80 backdrop-blur-xl border border-[#27272a];
+    @apply bg-[#18181b] backdrop-blur-xl border border-[#27272a];
   }
   .glass-card {
-    @apply bg-[#27272a]/60 backdrop-blur-lg border border-[#27272a] rounded-xl;
+    @apply bg-[#27272a] backdrop-blur-lg border border-[#27272a] rounded-xl;
   }
   .glow-violet {
     @apply shadow-[0_0_20px_rgba(139,92,246,0.2)];

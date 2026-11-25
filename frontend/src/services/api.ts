@@ -21,6 +21,68 @@ export const api = {
   manufacturingOrders: { getAll: () => fetch('/api/manufacturing-orders').then(r => jsonResponse<any[]>(r)) },
 };
 
+// Stat-configured modules: maps frontend module IDs to backend endpoints
+const STAT_MODULES: Array<{ id: string; url: string; label: string; path: string }> = [
+  { id: 'asset', url: '/api/assets', label: 'Total Assets', path: '/asset' },
+  { id: 'bom', url: '/api/mboms', label: 'BOM Items', path: '/bom' },
+  { id: 'non-conformances', url: '/api/quality-control-records', label: 'Non-Conformances', path: '/non-conformances' },
+  { id: 'work-orders', url: '/api/work-orders', label: 'Work Orders', path: '/work-orders' },
+  { id: 'purchase-orders', url: '/api/manufacturing-orders', label: 'Purchase Orders', path: '/purchase-orders' },
+  { id: 'production-runs', url: '/api/production-runs', label: 'Production Runs', path: '/production-runs' },
+  { id: 'test-data', url: '/api/quality-control-records', label: 'Quality Records', path: '/test-data' },
+  { id: 'work-instructions', url: '/api/work-instructions', label: 'Instructions', path: '/work-instructions' },
+  { id: 'user-management', url: '/api/users', label: 'Users', path: '/user-management' },
+];
+
+// Fetch record counts for all stat-configured modules
+export const moduleStats = async (): Promise<Record<string, number>> => {
+  const results = await Promise.allSettled(
+    STAT_MODULES.map(m =>
+      fetch(m.url).then(r => jsonResponse<any[]>(r)).then(items => ({ id: m.id, count: items.length }))
+    )
+  );
+  const counts: Record<string, number> = {};
+  results.forEach(r => {
+    if (r.status === 'fulfilled') {
+      counts[r.value.id] = r.value.count;
+    }
+  });
+  return counts;
+};
+
+// Build stat cards: top 4 by count (if any have data), else fallback order
+export function buildStatCards(counts: Record<string, number>): Array<{
+  key: string;
+  value: string;
+  label: string;
+  navigateId: string;
+  count: number;
+}> {
+  const withCounts = STAT_MODULES
+    .filter(m => counts[m.id] > 0)
+    .sort((a, b) => counts[b.id] - counts[a.id])
+    .slice(0, 4);
+
+  // If all modules have 0, show default top 4 (fallback order)
+  if (withCounts.length === 0) {
+    return STAT_MODULES.slice(0, 4).map(m => ({
+      key: m.id,
+      value: '0',
+      label: m.label,
+      navigateId: m.id,
+      count: 0,
+    }));
+  }
+
+  return withCounts.map(m => ({
+    key: m.id,
+    value: counts[m.id].toString(),
+    label: m.label,
+    navigateId: m.id,
+    count: counts[m.id],
+  }));
+};
+
 // Module navigation dispatcher — handles URL changes + cross-component sync
 export const moduleNavigator = {
   listeners: new Set<(moduleId: string) => void>(),

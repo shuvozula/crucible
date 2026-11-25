@@ -47,10 +47,10 @@ const Header: React.FC = () => {
           onKeyDown={(e) => {
             if (e.key === 'Enter') handleAISubmit();
           }}
-          className={`search-input w-full pl-10 pr-20 py-2 bg-white/[0.08] border rounded-lg text-sm text-[#fafafa] placeholder-[#71717a] transition-all duration-200 ${
+          className={`search-input w-full pl-10 pr-20 py-2 bg-[#09090b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder-[#71717a] transition-all duration-300 ${
             isFocused
-              ? 'border-violet-600/50 shadow-[0_0_20px_rgba(139,92,246,0.2)] ring-1 ring-violet-600/50'
-              : 'border-white/[0.12] hover:border-white/[0.2]'
+              ? 'border-violet-600/60 shadow-[0_0_24px_rgba(139,92,246,0.25)] ring-1 ring-violet-600/40 bg-[#09090b]'
+              : 'border-[#27272a] hover:border-[#3f3f46] bg-[#09090b]'
           } focus:outline-none`}
         />
         <span className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1 text-[10px] px-1.5 py-0.5 bg-zinc-700/50 text-[#a1a1aa] rounded font-mono">

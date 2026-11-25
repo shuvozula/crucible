@@ -1,5 +1,5 @@
-import React from 'react';
-import { moduleNavigator } from '../services/api';
+import React, { useState, useEffect } from 'react';
+import { moduleNavigator, moduleStats, buildStatCards } from '../services/api';
 
 const MODULES = [
   { id: 'asset', label: 'Assets', icon: '/circuit-board.png', desc: 'Equipment & assets' },
@@ -13,30 +13,24 @@ const MODULES = [
   { id: 'user-management', label: 'User Mgmt', icon: '\u{1F465}', desc: 'Users & roles' },
 ];
 
-const MODULE_STAT_DATA: Record<string, { statLabel: string; statValue: string }> = {
-  'work-orders': { statLabel: 'Active Work Orders', statValue: '12' },
-  'asset': { statLabel: 'Total Assets', statValue: '47' },
-  'non-conformances': { statLabel: 'Open Non-Conformances', statValue: '3' },
-  'test-data': { statLabel: 'Quality Pass Rate', statValue: '98.5%' },
-};
-
 const Home: React.FC = () => {
+  const [stats, setStats] = useState<ReturnType<typeof buildStatCards>>(buildStatCards({}));
+
+  useEffect(() => {
+    moduleStats().then(counts => {
+      setStats(buildStatCards(counts));
+    });
+  }, []);
+
   const handleModuleClick = (moduleId: string) => {
     moduleNavigator.navigate(moduleId);
   };
-
-  const stats = Object.entries(MODULE_STAT_DATA).map(([key, data]) => ({
-    key,
-    value: data.statValue,
-    label: data.statLabel,
-    navigateId: key,
-  }));
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#09090b] via-[#18181b]/30 to-[#09090b] animate-fadeIn">
       {/* Hero section */}
       <div className="flex flex-col items-center justify-center flex-1 px-6 pb-8">
-        {/* Stats bar — top row */}
+        {/* Stats bar — top row (loaded from DB counts) */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 w-full max-w-3xl mb-10">
           {stats.map((stat) => (
             <button
@@ -61,7 +55,7 @@ const Home: React.FC = () => {
             <input
               type="text"
               placeholder="Ask anything — e.g. 'Show me all open non-conformances' or 'Create a production run for Batch 42'"
-              className="w-full glass-card px-5 py-4 text-[#fafafa] text-base placeholder:text-[#52525b] border border-[#27272a] rounded-xl focus:outline-none focus:border-violet-500/60 focus:ring-2 focus:ring-violet-500/20 transition-all duration-200"
+              className="w-full bg-[#09090b] px-5 py-4 text-[#fafafa] text-base placeholder:text-[#52525b] border border-[#27272a] rounded-xl focus:bg-[#09090b] focus:border-violet-500/60 focus:ring-2 focus:ring-violet-500/20 transition-all duration-200 focus:outline-none"
             />
           </div>
         </div>
@@ -88,7 +82,7 @@ const Home: React.FC = () => {
         </div>
       </div>
 
-      <p className="text-center text-[10px] text-[#71717a] pb-6 pt-0"><span className="bg-gradient-to-r from-violet-400 to-fuchsia-400 bg-clip-text text-transparent">Crucible</span>OS &copy; 2026</p>
+      <p className="text-center text-[10px] text-[#71717a] pb-6 pt-0">CrucibleOS &copy; 2026</p>
     </div>
   );
 };
