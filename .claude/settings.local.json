@@ -7,7 +7,7 @@
     ]
   },
   "skillOverrides": {
-    "code-coverage-with-gcov": "user-invocable-only"
+    "code-coverage-with-gcov": "off"
   },
   "hooks": {
     "UserPromptSubmit": [

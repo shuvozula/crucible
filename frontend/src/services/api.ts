@@ -9,7 +9,17 @@ async function jsonResponse<T>(res: Response): Promise<T> {
 }
 
 export const api = {
-  assets: { getAll: () => fetch('/api/assets').then(r => jsonResponse<any[]>(r)) },
+  assets: {
+    getAll: () => fetch('/api/assets').then(r => jsonResponse<any[]>(r)),
+    create: (data: Record<string, unknown>) =>
+      fetch('/api/assets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    getStatuses: () =>
+      fetch('/api/assets/statuses').then(r => jsonResponse<Array<{ key: string; label: string }>>(r)),
+  },
   users: { getAll: () => fetch('/api/users').then(r => jsonResponse<any[]>(r)) },
   workOrders: { getAll: () => fetch('/api/work-orders').then(r => jsonResponse<any[]>(r)) },
   purchaseOrders: { getAll: () => fetch('/api/purchase-orders').then(r => jsonResponse<any[]>(r)) },
@@ -63,23 +73,13 @@ export function buildStatCards(counts: Record<string, number>): Array<{
     .sort((a, b) => counts[b.id] - counts[a.id])
     .slice(0, 4);
 
-  // If all modules have 0, show default top 4 (fallback order)
-  if (withCounts.length === 0) {
-    return STAT_MODULES.slice(0, 4).map(m => ({
-      key: m.id,
-      value: '0',
-      label: m.label,
-      navigateId: m.id,
-      count: 0,
-    }));
-  }
-
-  return withCounts.map(m => ({
+  // Always show the top 4 default stat cards, with actual counts (0 if none)
+  return STAT_MODULES.slice(0, 4).map(m => ({
     key: m.id,
-    value: counts[m.id].toString(),
+    value: (counts[m.id] ?? 0).toString(),
     label: m.label,
     navigateId: m.id,
-    count: counts[m.id],
+    count: counts[m.id] ?? 0,
   }));
 };
 

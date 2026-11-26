@@ -15,7 +15,7 @@ pub struct Model {
     pub unit_of_measure: Option<String>,
     pub weight: Option<rust_decimal::Decimal>,
     pub dimensions: Option<String>,
-    pub status: String, // 'active', 'inactive', 'discontinued'
+    pub status: String,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
 }
@@ -77,3 +77,112 @@ pub struct UpdateAsset {
     pub dimensions: Option<String>,
     pub status: Option<String>,
 }
+
+// ========================================
+// AssetStatus enum (14 manufacturing statuses)
+// ========================================
+
+/// Represents the lifecycle status of an asset in a manufacturing environment.
+/// These statuses track an asset from design through completion (or obsolescence).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AssetStatus {
+    DesignDraft,
+    DesignUnderReview,
+    ReleasedAsPrototype,
+    ReleasedToProduction,
+    ObsoleteDesign,
+    PlannedScheduled,
+    KittedAllocated,
+    SerializedForPreProduction,
+    QueuedForProduction,
+    WorkInProgress,
+    NonConformance,
+    Rework,
+    QualityTests,
+    Completed,
+}
+
+/// Convert enum -> snake_case string (used for DB storage and JSON serialization)
+impl std::fmt::Display for AssetStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let s = match self {
+            AssetStatus::DesignDraft => "design_draft",
+            AssetStatus::DesignUnderReview => "design_under_review",
+            AssetStatus::ReleasedAsPrototype => "released_as_prototype",
+            AssetStatus::ReleasedToProduction => "released_to_production",
+            AssetStatus::ObsoleteDesign => "obsolete_design",
+            AssetStatus::PlannedScheduled => "planned_scheduled",
+            AssetStatus::KittedAllocated => "kitted_allocated",
+            AssetStatus::SerializedForPreProduction => "serialized_for_pre_production",
+            AssetStatus::QueuedForProduction => "queued_for_production",
+            AssetStatus::WorkInProgress => "work_in_progress",
+            AssetStatus::NonConformance => "non_conformance",
+            AssetStatus::Rework => "rework",
+            AssetStatus::QualityTests => "quality_tests",
+            AssetStatus::Completed => "completed",
+        };
+        write!(f, "{}", s)
+    }
+}
+
+/// Convert snake_case string (JSON input) -> enum
+impl std::str::FromStr for AssetStatus {
+    type Err = ();
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "design_draft" => Ok(AssetStatus::DesignDraft),
+            "design_under_review" => Ok(AssetStatus::DesignUnderReview),
+            "released_as_prototype" => Ok(AssetStatus::ReleasedAsPrototype),
+            "released_to_production" => Ok(AssetStatus::ReleasedToProduction),
+            "obsolete_design" => Ok(AssetStatus::ObsoleteDesign),
+            "planned_scheduled" => Ok(AssetStatus::PlannedScheduled),
+            "kitted_allocated" => Ok(AssetStatus::KittedAllocated),
+            "serialized_for_pre_production" => Ok(AssetStatus::SerializedForPreProduction),
+            "queued_for_production" => Ok(AssetStatus::QueuedForProduction),
+            "work_in_progress" => Ok(AssetStatus::WorkInProgress),
+            "non_conformance" => Ok(AssetStatus::NonConformance),
+            "rework" => Ok(AssetStatus::Rework),
+            "quality_tests" => Ok(AssetStatus::QualityTests),
+            "completed" => Ok(AssetStatus::Completed),
+            _ => Err(()),
+        }
+    }
+}
+
+/// Returns all 14 valid statuses as (key, label) pairs for the frontend dropdown.
+pub fn all_statuses() -> Vec<(String, String)> {
+    [
+        ("design_draft", "Design Draft"),
+        ("design_under_review", "Design Under Review"),
+        ("released_as_prototype", "Released As Prototype"),
+        ("released_to_production", "Released To Production"),
+        ("obsolete_design", "Obsolete Design"),
+        ("planned_scheduled", "Planned Scheduled"),
+        ("kitted_allocated", "Kitted Allocated"),
+        ("serialized_for_pre_production", "Serialized For Pre-Production"),
+        ("queued_for_production", "Queued For Production"),
+        ("work_in_progress", "Work In Progress"),
+        ("non_conformance", "Non-Conformance"),
+        ("rework", "Rework"),
+        ("quality_tests", "Quality Tests"),
+        ("completed", "Completed"),
+    ]
+    .iter()
+    .map(|&(k, l)| (k.to_string(), l.to_string()))
+    .collect()
+}
+
+/// Convert a raw status string (e.g. "design_under_review") to its display label ("Design Under Review").
+/// Handles empty strings by defaulting to "Design Draft".
+/// Falls back to the raw string if it doesn't match any known status.
+pub fn status_label(raw: &str) -> String {
+    if raw.is_empty() {
+        return "Design Draft".to_string();
+    }
+    all_statuses()
+        .into_iter()
+        .find(|(k, _)| k == raw)
+        .map(|(_, l)| l)
+        .unwrap_or_else(|| raw.to_string())
+}
+

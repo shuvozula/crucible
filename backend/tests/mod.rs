@@ -26,5 +26,5 @@ mod services {
 // Import API tests
 #[cfg(test)]
 mod api {
-    // No integration test file exists, so we don't import anything here
+    mod assets_api_test;
 }
