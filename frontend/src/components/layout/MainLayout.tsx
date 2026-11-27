@@ -19,14 +19,14 @@ const MainLayout: React.FC<MainLayoutProps> = ({
       <Header />
 
       {/* Body: sidebar (part of flex) | content (fills rest) */}
-      <div className="flex flex-1" style={{ height: 'calc(100vh - 56px)' }}>
+      <div className="flex flex-1" style={{ height: 'calc(100vh - 64px)' }}>
         <Sidebar
           activeModule={activeModule}
           onNavigate={onNavigate}
           isLanding={activeModule === 'home'}
         />
         <main className="flex-1 overflow-auto bg-[#18181b]">
-          <div className="h-full">{children}</div>
+          {children}
         </main>
       </div>
 

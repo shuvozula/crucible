@@ -26,7 +26,7 @@ const Header: React.FC = () => {
 
   return (
     <header
-      className="h-14 bg-gradient-to-r from-[#0c0c0f] to-[#0f1525] border-b border-[#27272a] flex items-center justify-between px-6 shadow-sm z-50"
+      className="h-16 bg-gradient-to-r from-[#0c0c0f] to-[#0f1525] border-b border-[#27272a] flex items-center justify-between px-6 shadow-sm z-50"
       onKeyDown={handleKeyDown}
     >
       {/* Left: Logo */}
@@ -35,7 +35,7 @@ const Header: React.FC = () => {
       </div>
 
       {/* Center: AI Search */}
-      <div className="w-full max-w-[520px] relative">
+      <div className="w-full max-w-[520px] relative py-[12px]">
         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717a] w-[18px] h-[18px] pointer-events-none" />
         <input
           type="text"
@@ -47,7 +47,7 @@ const Header: React.FC = () => {
           onKeyDown={(e) => {
             if (e.key === 'Enter') handleAISubmit();
           }}
-          className={`search-input w-full pl-10 pr-20 py-2 bg-[#09090b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder-[#71717a] transition-all duration-300 ${
+          className={`search-input w-full pl-10 pr-20 py-[10px] bg-[#09090b] border border-[#27272a] rounded-lg text-sm text-[#fafafa] placeholder-[#71717a] transition-all duration-300 ${
             isFocused
               ? 'border-violet-600/60 shadow-[0_0_24px_rgba(139,92,246,0.25)] ring-1 ring-violet-600/40 bg-[#09090b]'
               : 'border-[#27272a] hover:border-[#3f3f46] bg-[#09090b]'

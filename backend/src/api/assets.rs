@@ -1,4 +1,4 @@
-use actix_web::{web, HttpResponse, Result};
+use actix_web::{web, HttpResponse, Result, HttpRequest};
 use chrono::Utc;
 use rust_decimal::Decimal;
 use sea_orm::{ActiveValue, DatabaseConnection};
@@ -14,6 +14,7 @@ pub fn config(cfg: &mut web::ServiceConfig) {
         .route("/assets/{id}", web::delete().to(delete_asset))
         .route("/api/assets", web::get().to(get_assets))
         .route("/api/assets", web::post().to(create_asset))
+        .route("/api/assets/categories", web::get().to(list_categories))
         .route("/api/assets/statuses", web::get().to(list_statuses))
         .route("/api/assets/{id}", web::get().to(get_asset_by_id));
 }
@@ -26,8 +27,17 @@ async fn get_assets(db: web::Data<DatabaseConnection>) -> Result<HttpResponse> {
                 for item in arr.iter_mut() {
                     if let Some(obj) = item.as_object_mut() {
                         if let Some(raw_status) = obj.get("status").and_then(|s| s.as_str()) {
-                            obj.insert("status".to_string(), json!(crate::models::assets::status_label(raw_status)));
+                            let owned_status: String = raw_status.to_string();
+                            let owned_label = crate::models::assets::status_label(&owned_status);
+                            obj.insert("statusKey".to_string(), json!(owned_status));
+                            obj.insert("status".to_string(), json!(owned_label));
                         }
+                        obj.remove("description");
+                        obj.remove("dimensions");
+                        obj.remove("id");
+                                obj.remove("unit_of_measure");
+                        obj.remove("weight");
+                        obj.remove("product_id");
                     }
                 }
             }
@@ -43,8 +53,17 @@ async fn get_asset_by_id(db: web::Data<DatabaseConnection>, path: web::Path<i32>
             let mut data = serde_json::to_value(asset).unwrap_or_default();
             if let Some(obj) = data.as_object_mut() {
                 if let Some(raw_status) = obj.get("status").and_then(|s| s.as_str()) {
-                    obj.insert("status".to_string(), json!(crate::models::assets::status_label(raw_status)));
+                    let owned_status: String = raw_status.to_string();
+                    let owned_label = crate::models::assets::status_label(&owned_status);
+                    obj.insert("statusKey".to_string(), json!(owned_status));
+                    obj.insert("status".to_string(), json!(owned_label));
                 }
+                obj.remove("description");
+                obj.remove("dimensions");
+                obj.remove("id");
+                obj.remove("unit_of_measure");
+                obj.remove("weight");
+                obj.remove("product_id");
             }
             Ok(HttpResponse::Ok().json(json!({"status": "success", "data": data})))
         }
@@ -89,16 +108,60 @@ async fn create_asset(db: web::Data<DatabaseConnection>, body: web::Json<serde_j
     }
 }
 
-/// GET /api/assets/statuses -- returns all 14 manufacturing statuses for the frontend dropdown.
-async fn list_statuses() -> HttpResponse {
-    let statuses: Vec<serde_json::Value> = crate::models::assets::all_statuses()
+/// GET /api/assets/categories -- returns the 3 asset categories for the frontend dropdown.
+async fn list_categories() -> HttpResponse {
+    let data: Vec<serde_json::Value> = crate::models::assets::categories()
         .into_iter()
-        .map(|(key, _label)| {
-            let display_label = crate::models::assets::status_label(&key);
-            json!({ "key": key, "label": display_label })
-        })
+        .map(|(key, label)| json!({ "key": key, "label": label }))
         .collect();
+    HttpResponse::Ok().json(json!({ "status": "success", "data": data }))
+}
+
+/// GET /api/assets/statuses?category=<key> -- returns statuses scoped to the selected category.
+async fn list_statuses(req: HttpRequest) -> HttpResponse {
+    let category: Option<String> = req.query_string()
+        .split('&')
+        .find(|p| p.starts_with("category="))
+        .map(|p| p.splitn(2, '=').nth(1).unwrap_or(""))
+        .map(|s| urldecode_str(s))
+        .filter(|s| !s.is_empty());
+    let statuses: Vec<serde_json::Value> = crate::models::assets::statuses_for_category(
+        category.as_deref().unwrap_or("")
+    )
+    .into_iter()
+    .map(|(key, _label)| {
+        let display_label = crate::models::assets::status_label(&key);
+        json!({ "key": key, "label": display_label })
+    })
+    .collect();
     HttpResponse::Ok().json(json!({ "status": "success", "data": statuses }))
+}
+
+fn urldecode_str(s: &str) -> String {
+    let mut result = String::new();
+    let mut chars = s.bytes();
+    while let Some(b) = chars.next() {
+        if b == b'%' {
+            let h1 = chars.next().unwrap_or(b'0');
+            let h2 = chars.next().unwrap_or(b'0');
+            let hex = [h1, h2];
+            let val = hex.iter().fold(0u8, |acc, &hb| {
+                let digit = match hb {
+                    b'0'..=b'9' => hb - b'0',
+                    b'a'..=b'f' => hb - b'a' + 10,
+                    b'A'..=b'F' => hb - b'A' + 10,
+                    _ => 0,
+                };
+                acc * 16 + digit
+            });
+            result.push(val as char);
+        } else if b == b'+' {
+            result.push(' ');
+        } else {
+            result.push(b as char);
+        }
+    }
+    result
 }
 
 async fn update_asset(_db: web::Data<DatabaseConnection>, _path: web::Path<i32>, _body: web::Json<serde_json::Value>) -> Result<HttpResponse> { Ok(HttpResponse::MethodNotAllowed().json(json!({"status": "error", "message": "PUT not supported"}))) }

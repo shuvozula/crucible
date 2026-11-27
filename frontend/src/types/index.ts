@@ -11,6 +11,7 @@ export interface Asset {
   name: string;
   category?: string;
   status: string;
+  statusKey?: string;
   description?: string;
 }
 

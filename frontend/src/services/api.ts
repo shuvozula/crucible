@@ -19,6 +19,10 @@ export const api = {
       }).then(r => jsonResponse<any>(r)),
     getStatuses: () =>
       fetch('/api/assets/statuses').then(r => jsonResponse<Array<{ key: string; label: string }>>(r)),
+    getCategories: () =>
+      fetch('/api/assets/categories').then(r => jsonResponse<Array<{ key: string; label: string }>>(r)),
+    getStatusesByCategory: (category: string) =>
+      fetch(`/api/assets/statuses${category ? `?category=${encodeURIComponent(category)}` : ''}`).then(r => jsonResponse<Array<{ key: string; label: string }>>(r)),
   },
   users: { getAll: () => fetch('/api/users').then(r => jsonResponse<any[]>(r)) },
   workOrders: { getAll: () => fetch('/api/work-orders').then(r => jsonResponse<any[]>(r)) },

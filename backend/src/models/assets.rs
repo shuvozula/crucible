@@ -149,6 +149,45 @@ impl std::str::FromStr for AssetStatus {
     }
 }
 
+/// Returns all 3 asset categories as (key, label) pairs.
+pub fn categories() -> Vec<(String, String)> {
+    [
+        ("part_design", "Part Design"),
+        ("order_serialization", "Order and Serialization"),
+        ("production", "Production"),
+    ]
+    .iter()
+    .map(|&(k, l)| (k.to_string(), l.to_string()))
+    .collect()
+}
+
+/// Status keys grouped by category key.
+fn statuses_by_category() -> Vec<(String, Vec<String>)> {
+    [
+        ("part_design".to_string(), vec![
+            "design_draft".to_string(),
+            "design_under_review".to_string(),
+            "released_as_prototype".to_string(),
+            "released_to_production".to_string(),
+            "obsolete_design".to_string(),
+        ]),
+        ("order_serialization".to_string(), vec![
+            "planned_scheduled".to_string(),
+            "kitted_allocated".to_string(),
+            "serialized_for_pre_production".to_string(),
+        ]),
+        ("production".to_string(), vec![
+            "queued_for_production".to_string(),
+            "work_in_progress".to_string(),
+            "non_conformance".to_string(),
+            "rework".to_string(),
+            "quality_tests".to_string(),
+            "completed".to_string(),
+        ]),
+    ]
+    .to_vec()
+}
+
 /// Returns all 14 valid statuses as (key, label) pairs for the frontend dropdown.
 pub fn all_statuses() -> Vec<(String, String)> {
     [
@@ -170,6 +209,23 @@ pub fn all_statuses() -> Vec<(String, String)> {
     .iter()
     .map(|&(k, l)| (k.to_string(), l.to_string()))
     .collect()
+}
+
+/// Returns statuses scoped to the given category key.
+/// When category is empty or unrecognized, returns all statuses (backward compatible).
+pub fn statuses_for_category(category: &str) -> Vec<(String, String)> {
+    if category.is_empty() {
+        return all_statuses();
+    }
+    let keys: Vec<String> = statuses_by_category()
+        .into_iter()
+        .find(|(cat, _)| cat == category)
+        .map(|(_, ss)| ss)
+        .unwrap_or_else(|| all_statuses().iter().map(|(k, _)| k.clone()).collect());
+    all_statuses()
+        .into_iter()
+        .filter(|(k, _)| keys.contains(k))
+        .collect()
 }
 
 /// Convert a raw status string (e.g. "design_under_review") to its display label ("Design Under Review").

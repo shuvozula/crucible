@@ -1,4 +1,5 @@
 import React from 'react';
+import { CATEGORY_MAP } from '../constants/categoryMap';
 
 interface DataPageProps {
   title: string;
@@ -9,7 +10,7 @@ interface DataPageProps {
   emptyMessage: string;
   columns: string[];
   items: Record<string, unknown>[];
-  renderCell?: (col: string, item: Record<string, unknown>) => React.ReactNode;
+  renderCell?: (col: string, item: Record<string, unknown>) => unknown;
   headerAction?: React.ReactNode;
   infoMessage?: string;
   infoMessageType?: 'default' | 'blue' | 'green';
@@ -46,6 +47,18 @@ const DataPage: React.FC<DataPageProps> = ({
     return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-[#60a5fa] bg-[rgba(59,130,246,0.15)]">{status}</span>;
   };
 
+  const categoryColors = CATEGORY_MAP;
+
+  const renderCategoryBadge = (key: string) => {
+    const c = categoryColors[key];
+    if (!c) return <span>{key}</span>;
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold" style={{ color: c.text, backgroundColor: c.bg }}>
+        {c.label}
+      </span>
+    );
+  };
+
   const defaultRenderCell = (col: string, item: Record<string, unknown>) => {
     const value = item[col];
     if (col === 'id') return null;
@@ -53,10 +66,20 @@ const DataPage: React.FC<DataPageProps> = ({
     if (col === 'status' || col === 'Status') {
       return renderBadge(strVal);
     }
+    if (col === 'category' || col === 'Category') {
+      return renderCategoryBadge(strVal);
+    }
     return <span>{strVal}</span>;
   };
 
-  const cellRenderer = renderCell || defaultRenderCell;
+  const cellRenderer = (col: string, item: Record<string, unknown>) => {
+    const result = renderCell?.(col, item);
+    // Sentinel from a consumer: delegate to defaultRenderCell
+    if (typeof result === 'object' && result !== null && (result as any).__delegate) {
+      return defaultRenderCell(col, item);
+    }
+    return result as React.ReactNode;
+  };
 
   return (
     <div className="p-6">
