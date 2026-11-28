@@ -61,7 +61,13 @@ const Assets: React.FC = () => {
     if (col === 'id' || col === 'statusKey') return null;
     // Relative time for created_at / updated_at
     if (col === 'created_at' || col === 'updated_at') {
-      const date = value ? new Date(value as string) : null;
+      const raw = value as string;
+      // Backend sends NaiveDateTime as "YYYY-MM-DD HH:MM:SS" (no timezone).
+      // Parse as UTC: replace space with 'T' (ISO 8601) and append 'Z'.
+      const utcString = raw && !/Z|[+-]\d{2}:\d{2}$/.test(raw)
+        ? raw.replace(' ', 'T') + 'Z'
+        : (raw as string);
+      const date = utcString ? new Date(utcString) : null;
       if (date && !isNaN(date.getTime())) {
         const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
         if (diffSec < 0) return 'just now';
