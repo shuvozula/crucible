@@ -219,4 +219,11 @@ async fn update_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>, b
         Err(e) => Ok(HttpResponse::InternalServerError().json(json!({"status": "error", "message": format!("Failed to update asset: {}", e)}))),
     }
 }
-async fn delete_asset(_db: web::Data<DatabaseConnection>, _path: web::Path<i32>) -> Result<HttpResponse> { Ok(HttpResponse::MethodNotAllowed().json(json!({"status": "error", "message": "DELETE not supported"}))) }
+/// DELETE /api/assets/{id} -- deletes an asset by ID.
+async fn delete_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>) -> Result<HttpResponse> {
+    match crate::services::assets_service::delete_asset(&db, *path).await {
+        Ok(true) => Ok(HttpResponse::Ok().json(json!({"status": "success"}))),
+        Ok(false) => Ok(HttpResponse::NotFound().json(json!({"status": "error", "message": "Asset not found"}))),
+        Err(e) => Ok(HttpResponse::InternalServerError().json(json!({"status": "error", "message": format!("Failed to delete asset: {}", e)}))),
+    }
+}

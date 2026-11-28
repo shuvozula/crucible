@@ -28,6 +28,8 @@ export const api = {
       fetch('/api/assets/statuses').then(r => jsonResponse<Array<{ key: string; label: string }>>(r)),
     getCategories: () =>
       fetch('/api/assets/categories').then(r => jsonResponse<Array<{ key: string; label: string }>>(r)),
+    delete: (id: number) =>
+      fetch(`/api/assets/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
     getStatusesByCategory: (category: string) =>
       fetch(`/api/assets/statuses${category ? `?category=${encodeURIComponent(category)}` : ''}`).then(r => jsonResponse<Array<{ key: string; label: string }>>(r)),
   },

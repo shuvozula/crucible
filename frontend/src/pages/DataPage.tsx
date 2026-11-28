@@ -16,6 +16,7 @@ interface DataPageProps {
   feedbackMessage?: string | null;
   infoMessage?: string;
   infoMessageType?: 'default' | 'blue' | 'green';
+  onRowAction?: (item: Record<string, unknown>) => React.ReactNode;
 }
 
 const DataPage: React.FC<DataPageProps> = ({
@@ -33,6 +34,7 @@ const DataPage: React.FC<DataPageProps> = ({
   feedbackMessage,
   infoMessage,
   infoMessageType = 'default',
+  onRowAction,
 }) => {
   const renderBadge = (status: string) => {
     const isSuccess = status === 'active' || status === 'completed' || status === 'approved';
@@ -151,16 +153,24 @@ const DataPage: React.FC<DataPageProps> = ({
                     {col.replace(/_/g, ' ')}
                   </th>
                 ))}
+                {onRowAction && (
+                  <th className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider border-b border-[#27272a] py-3 px-2 w-10" />
+                )}
               </tr>
             </thead>
             <tbody>
               {items.map((item, idx) => (
-                <tr key={(item.id as number) ?? idx} onClick={() => onRowClick?.(item)} className="cursor-pointer hover:bg-[#27272a]/30 transition-colors duration-150">
+                <tr key={(item.id as number) ?? idx} onClick={() => onRowClick?.(item)} className="group cursor-pointer hover:bg-[#27272a]/30 transition-colors duration-150">
                   {columns.map((col) => (
                     <td key={col} className="py-3 px-4 text-sm text-[#fafafa]">
                       {cellRenderer(col, item)}
                     </td>
                   ))}
+                  {onRowAction && (
+                    <td className="py-3 px-2 text-sm w-10 text-right">
+                      {onRowAction(item)}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

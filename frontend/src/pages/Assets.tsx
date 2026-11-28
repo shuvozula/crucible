@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
+import { useDialog } from '../components/dialog';
 import DataPage from './DataPage';
 import { CATEGORY_MAP } from '../constants/categoryMap';
 import { STATUS_COLORS } from '../constants/statusColors';
@@ -46,6 +47,26 @@ const Assets: React.FC = () => {
     api.assets.getById(assetId)
       .then((data) => { setEditingAsset(data as AssetFull); })
       .catch((err) => { setErrorMessage(`Failed to load asset: ${err.message}`); });
+  };
+
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { confirm: showConfirm } = useDialog();
+
+  const handleDelete = async (id: number) => {
+    try {
+      await showConfirm({
+        title: 'Delete Asset',
+        message: 'Are you sure you want to delete this asset?',
+        infoMessage: 'This action cannot be undone.',
+        confirmLabel: 'Delete',
+        confirmVariant: 'red',
+        icon: 'warning',
+      });
+      await api.assets.delete(id);
+      setRefreshKey(k => k + 1);
+    } catch {
+      /* User cancelled — do nothing */
+    }
   };
 
   if (showCreate) {
@@ -130,6 +151,22 @@ const Assets: React.FC = () => {
       items={items}
       renderCell={renderAssetCell}
       feedbackMessage={errorMessage}
+      onRowAction={(item) => {
+        const id = (item as any).id as number | undefined;
+        if (!id) return null;
+        return (
+          <button
+            onClick={(e: React.MouseEvent) => { e.stopPropagation(); handleDelete(id); }}
+            className="inline-flex items-center justify-center w-7 h-7 rounded opacity-0 group-hover:opacity-100 transition-all duration-150 hover:bg-red-500/20 text-red-400 hover:text-red-500"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 6h18" />
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+              <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            </svg>
+          </button>
+        );
+      }}
     />
   );
 };

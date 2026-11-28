@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { DialogProvider } from './components/dialog';
 import MainLayout from './components/layout/MainLayout';
 import Home from './pages/Home';
 import Assets from './pages/Assets';
@@ -62,11 +63,7 @@ const App: React.FC = () => {
     }
   };
 
-  // Home renders as full landing page (no sidebar)
-  if (activePage === 'home') return <>{renderPage()}</>;
-
-  // All other pages get sidebar layout
-  return (
+  const content = activePage === 'home' ? renderPage() : (
     <MainLayout
       activeModule={activePage}
       onNavigate={handleNavigate}
@@ -74,6 +71,8 @@ const App: React.FC = () => {
       {renderPage()}
     </MainLayout>
   );
+
+  return <DialogProvider>{content}</DialogProvider>;
 };
 
 export default App;
