@@ -11,6 +11,13 @@ async function jsonResponse<T>(res: Response): Promise<T> {
 export const api = {
   assets: {
     getAll: () => fetch('/api/assets').then(r => jsonResponse<any[]>(r)),
+    getById: (id: number) => fetch(`/api/assets/${id}`).then(r => jsonResponse<any>(r)),
+    update: (id: number, data: Record<string, unknown>) =>
+      fetch(`/api/assets/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
     create: (data: Record<string, unknown>) =>
       fetch('/api/assets', {
         method: 'POST',

@@ -3,13 +3,17 @@ import { api } from '../services/api';
 import DataPage from './DataPage';
 import { CATEGORY_MAP } from '../constants/categoryMap';
 import { STATUS_COLORS } from '../constants/statusColors';
+import { ASSET_CATEGORIES, statusesForCategory } from '../constants/assetOptions';
+import { AssetFull } from '../types';
 
 const Assets: React.FC = () => {
   const [items, setItems] = useState<Record<string, unknown>[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [editingAsset, setEditingAsset] = useState<AssetFull | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     api.assets.getAll()
@@ -17,24 +21,39 @@ const Assets: React.FC = () => {
       .catch((err) => { setError(err.message); setLoading(false); });
   }, []);
 
-  // Re-fetch when returning from the create form
+  // Re-fetch when returning from the create or edit form
   useEffect(() => {
-    if (!showCreate && refreshKey > 0) {
+    if (refreshKey > 0) {
       api.assets.getAll()
         .then((data) => { setItems(Array.isArray(data) ? data : []); })
         .catch(() => {});
     }
-  }, [showCreate, refreshKey]);
+  }, [refreshKey]);
 
-  const columns = items.length > 0 ? Object.keys(items[0]).filter(k => k !== 'statusKey') : [];
+  const columns = items.length > 0 ? Object.keys(items[0]).filter(k => k !== 'statusKey' && k !== 'id') : [];
 
   const handleBack = () => {
     setShowCreate(false);
+    setEditingAsset(null);
     setRefreshKey(k => k + 1);
+    setErrorMessage(null);
+  };
+
+  const handleRowClick = (item: Record<string, unknown>) => {
+    setErrorMessage(null);
+    const assetId = (item as any).id as number | undefined;
+    if (!assetId) { setErrorMessage('Row missing id'); return; }
+    api.assets.getById(assetId)
+      .then((data) => { setEditingAsset(data as AssetFull); })
+      .catch((err) => { setErrorMessage(`Failed to load asset: ${err.message}`); });
   };
 
   if (showCreate) {
-    return <CreateAsset onBack={handleBack} />;
+    return <AssetForm mode="create" onBack={handleBack} />;
+  }
+
+  if (editingAsset) {
+    return <AssetForm mode="edit" asset={editingAsset} onBack={handleBack} />;
   }
 
   const renderAssetCell = (col: string, item: Record<string, unknown>) => {
@@ -97,17 +116,19 @@ const Assets: React.FC = () => {
       title="Assets"
       addButtonLabel="New Asset"
       onAddClick={() => setShowCreate(true)}
+      onRowClick={handleRowClick}
       loading={loading}
       error={error}
       emptyMessage="No assets found. Click 'New Asset' to add one."
       columns={columns}
       items={items}
       renderCell={renderAssetCell}
+      feedbackMessage={errorMessage}
     />
   );
 };
 
-interface CreateAssetFormData {
+interface AssetFormFields {
   assetCode: string;
   name: string;
   category: string;
@@ -118,10 +139,17 @@ interface CreateAssetFormData {
   dimensions: string;
 }
 
-const CreateAsset: React.FC<{ onBack: () => void }> = ({ onBack }) => {
-  const [categories, setCategories] = useState<Array<{ key: string; label: string }>>([]);
+interface AssetFormProps {
+  mode: 'create' | 'edit';
+  asset?: AssetFull;
+  onBack: () => void;
+}
+
+const AssetForm: React.FC<AssetFormProps> = ({ mode, asset, onBack }) => {
+  const [categories, setCategories] = useState<Array<{ key: string; label: string }>>(ASSET_CATEGORIES);
   const [statuses, setStatuses] = useState<Array<{ key: string; label: string }>>([]);
-  const [form, setForm] = useState<CreateAssetFormData>({
+  const isFormPopulating = React.useRef(false);
+  const [form, setForm] = useState<AssetFormFields>({
     assetCode: '',
     name: '',
     category: '',
@@ -135,21 +163,40 @@ const CreateAsset: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Fetch categories on mount, then statuses
+  // Categories are pre-populated from constants; only fetch statuses if API succeeds.
+
+  // Initialize form from existing asset in edit mode
   useEffect(() => {
-    api.assets.getCategories().then(setCategories).catch(() => {});
-  }, []);
+    if (mode === 'edit' && asset) {
+      // API returns category/status/statusKey in camelCase
+      isFormPopulating.current = true;
+      const cat = (asset as any).category ?? '';
+      setForm({
+        assetCode: asset.assetCode,
+        name: asset.name,
+        category: cat,
+        status: asset.statusKey ?? '',
+        description: asset.description ?? '',
+        unitOfMeasure: asset.unitOfMeasure ?? '',
+        weight: asset.weight != null ? String(asset.weight) : '',
+        dimensions: asset.dimensions ?? '',
+      });
+      isFormPopulating.current = false;
+      // Use hardcoded statuses filtered by category (matches backend behavior).
+      if (cat) {
+        setStatuses(statusesForCategory(cat));
+      }
+    }
+  }, [mode, asset]);
 
   const handleCategoryChange = (category: string) => {
     setForm((prev) => ({ ...prev, category, status: '' })); // clear status when category changes
-    if (category) {
-      api.assets.getStatusesByCategory(category).then(setStatuses).catch(() => {});
-    } else {
-      setStatuses([]);
+    if (!isFormPopulating.current) {
+      setStatuses(category ? statusesForCategory(category) : []);
     }
   };
 
-  const handleChange = (field: keyof CreateAssetFormData, value: string) => {
+  const handleChange = (field: keyof AssetFormFields, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
@@ -168,17 +215,18 @@ const CreateAsset: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
       if (form.description.trim()) payload.description = form.description.trim();
       if (form.unitOfMeasure.trim()) payload.unitOfMeasure = form.unitOfMeasure.trim();
-      if (form.weight.trim()) {
-        const w = parseFloat(form.weight);
-        if (!isNaN(w)) payload.weight = w;
-      }
+      if (form.weight.trim()) payload.weight = form.weight.trim();
       if (form.dimensions.trim()) payload.dimensions = form.dimensions.trim();
 
-      await api.assets.create(payload);
+      if (mode === 'edit' && asset) {
+        await api.assets.update(asset.id, payload);
+      } else {
+        await api.assets.create(payload);
+      }
       setSuccess(true);
       setTimeout(() => { onBack(); }, 1500);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to create asset');
+      setError(err instanceof Error ? err.message : 'Failed to save asset');
     } finally {
       setSubmitting(false);
     }
@@ -201,13 +249,13 @@ const CreateAsset: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           </svg>
           Back to Assets
         </button>
-        <h2 className="text-xl font-semibold text-[#fafafa]">New Asset</h2>
+        <h2 className="text-xl font-semibold text-[#fafafa]">{mode === 'edit' ? 'Edit Asset' : 'New Asset'}</h2>
       </div>
 
       {/* Success message */}
       {success && (
         <div className="p-4 border-l-2 border-[#10b981] bg-[rgba(16,185,129,0.06)] text-[#34d399] rounded-lg text-sm mb-4">
-          ✓ Asset created successfully! Redirecting...
+          ✓ Asset {mode === 'edit' ? 'updated' : 'created'} successfully! Redirecting...
         </div>
       )}
 
@@ -339,10 +387,10 @@ const CreateAsset: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             {submitting ? (
               <>
                 <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                Creating...
+                {mode === 'edit' ? 'Updating...' : 'Creating...'}
               </>
             ) : (
-              'Create Asset'
+              mode === 'edit' ? 'Update Asset' : 'Create Asset'
             )}
           </button>
         </div>

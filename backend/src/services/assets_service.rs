@@ -78,6 +78,9 @@ pub async fn update_asset(db: &DatabaseConnection, id: i32, asset_data: &ActiveM
         let mut asset_model: ActiveModel = asset.into();
 
         // Check if the incoming fields are wrapped in `ActiveValue::Set`
+        if let ActiveValue::Set(asset_code) = &asset_data.asset_code {
+            asset_model.asset_code = ActiveValue::Set(asset_code.clone());
+        }
         if let ActiveValue::Set(name) = &asset_data.name {
             asset_model.name = ActiveValue::Set(name.clone());
         }

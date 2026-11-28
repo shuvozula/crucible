@@ -5,6 +5,7 @@ interface DataPageProps {
   title: string;
   addButtonLabel: string;
   onAddClick: () => void;
+  onRowClick?: (item: Record<string, unknown>) => void;
   loading: boolean;
   error: string | null;
   emptyMessage: string;
@@ -12,6 +13,7 @@ interface DataPageProps {
   items: Record<string, unknown>[];
   renderCell?: (col: string, item: Record<string, unknown>) => unknown;
   headerAction?: React.ReactNode;
+  feedbackMessage?: string | null;
   infoMessage?: string;
   infoMessageType?: 'default' | 'blue' | 'green';
 }
@@ -20,6 +22,7 @@ const DataPage: React.FC<DataPageProps> = ({
   title,
   addButtonLabel,
   onAddClick,
+  onRowClick,
   loading,
   error,
   emptyMessage,
@@ -27,6 +30,7 @@ const DataPage: React.FC<DataPageProps> = ({
   items,
   renderCell,
   headerAction,
+  feedbackMessage,
   infoMessage,
   infoMessageType = 'default',
 }) => {
@@ -97,6 +101,13 @@ const DataPage: React.FC<DataPageProps> = ({
         </div>
       </div>
 
+      {/* Row-click error feedback */}
+      {feedbackMessage && (
+        <div className="p-4 border border-[#ef4444]/30 bg-[rgba(239,68,68,0.05)] text-[#f87171] rounded-lg text-sm mt-4 mb-4">
+          {feedbackMessage}
+        </div>
+      )}
+
       {/* Info box */}
       {infoMessage && (
         <div className={`p-4 border-l-2 ${
@@ -144,7 +155,7 @@ const DataPage: React.FC<DataPageProps> = ({
             </thead>
             <tbody>
               {items.map((item, idx) => (
-                <tr key={(item.id as number) ?? idx} className="hover:bg-[#27272a]/30 transition-colors duration-150">
+                <tr key={(item.id as number) ?? idx} onClick={() => onRowClick?.(item)} className="cursor-pointer hover:bg-[#27272a]/30 transition-colors duration-150">
                   {columns.map((col) => (
                     <td key={col} className="py-3 px-4 text-sm text-[#fafafa]">
                       {cellRenderer(col, item)}

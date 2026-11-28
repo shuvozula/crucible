@@ -7,16 +7,13 @@ use std::str::FromStr;
 use crate::models::assets::ActiveModel;
 
 pub fn config(cfg: &mut web::ServiceConfig) {
-    cfg.route("/assets", web::get().to(get_assets))
-        .route("/assets/{id}", web::get().to(get_asset_by_id))
-        .route("/assets", web::post().to(create_asset))
-        .route("/assets/{id}", web::put().to(update_asset))
-        .route("/assets/{id}", web::delete().to(delete_asset))
-        .route("/api/assets", web::get().to(get_assets))
+    cfg.route("/api/assets", web::get().to(get_assets))
         .route("/api/assets", web::post().to(create_asset))
+        .route("/api/assets/{id}", web::get().to(get_asset_by_id))
+        .route("/api/assets/{id}", web::put().to(update_asset))
         .route("/api/assets/categories", web::get().to(list_categories))
         .route("/api/assets/statuses", web::get().to(list_statuses))
-        .route("/api/assets/{id}", web::get().to(get_asset_by_id));
+        .route("/api/assets/{id}", web::delete().to(delete_asset));
 }
 
 async fn get_assets(db: web::Data<DatabaseConnection>) -> Result<HttpResponse> {
@@ -34,7 +31,6 @@ async fn get_assets(db: web::Data<DatabaseConnection>) -> Result<HttpResponse> {
                         }
                         obj.remove("description");
                         obj.remove("dimensions");
-                        obj.remove("id");
                                 obj.remove("unit_of_measure");
                         obj.remove("weight");
                         obj.remove("product_id");
@@ -58,12 +54,13 @@ async fn get_asset_by_id(db: web::Data<DatabaseConnection>, path: web::Path<i32>
                     obj.insert("statusKey".to_string(), json!(owned_status));
                     obj.insert("status".to_string(), json!(owned_label));
                 }
-                obj.remove("description");
-                obj.remove("dimensions");
-                obj.remove("id");
-                obj.remove("unit_of_measure");
-                obj.remove("weight");
-                obj.remove("product_id");
+                // Convert snake_case DB fields to camelCase for the frontend
+                if let Some(val) = obj.remove("asset_code") { obj.insert("assetCode".to_string(), val); }
+                if let Some(val) = obj.remove("unit_of_measure") { obj.insert("unitOfMeasure".to_string(), val); }
+                if let Some(val) = obj.remove("product_id") { obj.insert("productId".to_string(), val); }
+                if let Some(val) = obj.remove("category") { obj.insert("category".to_string(), val); }
+                if let Some(val) = obj.remove("created_at") { obj.insert("createdAt".to_string(), val); }
+                if let Some(val) = obj.remove("updated_at") { obj.insert("updatedAt".to_string(), val); }
             }
             Ok(HttpResponse::Ok().json(json!({"status": "success", "data": data})))
         }
@@ -80,10 +77,11 @@ async fn create_asset(db: web::Data<DatabaseConnection>, body: web::Json<serde_j
     let name = asset_data["name"].as_str().unwrap_or("").to_string();
     let status = asset_data["status"].as_str().unwrap_or("design_draft").to_string();
 
-    let product_id: ActiveValue<Option<i32>> = asset_data.get("product_id").and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
+    // Accept both camelCase (frontend) and snake_case (backend) keys
+    let product_id: ActiveValue<Option<i32>> = asset_data.get("product_id").or_else(|| asset_data.get("productId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
     let description: ActiveValue<Option<String>> = asset_data.get("description").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
     let category: ActiveValue<Option<String>> = asset_data.get("category").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
-    let unit_of_measure: ActiveValue<Option<String>> = asset_data.get("unit_of_measure").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
+    let unit_of_measure: ActiveValue<Option<String>> = asset_data.get("unit_of_measure").or_else(|| asset_data.get("unitOfMeasure")).and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
     let weight: ActiveValue<Option<Decimal>> = asset_data.get("weight").and_then(|v| v.as_str()).and_then(|s| Decimal::from_str(s).ok()).map(|v| ActiveValue::Set(Some(v))).unwrap_or(ActiveValue::NotSet);
     let dimensions: ActiveValue<Option<String>> = asset_data.get("dimensions").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
 
@@ -164,5 +162,61 @@ fn urldecode_str(s: &str) -> String {
     result
 }
 
-async fn update_asset(_db: web::Data<DatabaseConnection>, _path: web::Path<i32>, _body: web::Json<serde_json::Value>) -> Result<HttpResponse> { Ok(HttpResponse::MethodNotAllowed().json(json!({"status": "error", "message": "PUT not supported"}))) }
+async fn update_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>, body: web::Json<serde_json::Value>) -> Result<HttpResponse> {
+    let id = *path;
+    let asset_data = body.into_inner();
+    let now = Utc::now().naive_utc();
+
+    let asset_code = asset_data["asset_code"].as_str().unwrap_or("").to_string();
+    let name = asset_data["name"].as_str().unwrap_or("").to_string();
+    let status = asset_data["status"].as_str().unwrap_or("design_draft").to_string();
+
+    // Accept both camelCase (frontend) and snake_case (backend) keys
+    let product_id: ActiveValue<Option<i32>> = asset_data.get("product_id").or_else(|| asset_data.get("productId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
+    let description: ActiveValue<Option<String>> = asset_data.get("description").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
+    let category: ActiveValue<Option<String>> = asset_data.get("category").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
+    let unit_of_measure: ActiveValue<Option<String>> = asset_data.get("unit_of_measure").or_else(|| asset_data.get("unitOfMeasure")).and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
+    let weight: ActiveValue<Option<Decimal>> = asset_data.get("weight").and_then(|v| v.as_str()).and_then(|s| Decimal::from_str(s).ok()).map(|v| ActiveValue::Set(Some(v))).unwrap_or(ActiveValue::NotSet);
+    let dimensions: ActiveValue<Option<String>> = asset_data.get("dimensions").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
+
+    let active_model = ActiveModel {
+        id: ActiveValue::Set(id),
+        asset_code: ActiveValue::Set(asset_code),
+        name: ActiveValue::Set(name),
+        product_id,
+        description,
+        category,
+        unit_of_measure,
+        weight,
+        dimensions,
+        status: ActiveValue::Set(status),
+        created_at: ActiveValue::NotSet,
+        updated_at: ActiveValue::Set(now),
+    };
+
+    match crate::services::assets_service::update_asset(&db, id, &active_model).await {
+        Ok(Some(updated)) => {
+            let mut data = serde_json::to_value(updated).unwrap_or_default();
+            if let Some(obj) = data.as_object_mut() {
+                if let Some(raw_status) = obj.get("status").and_then(|s| s.as_str()) {
+                    let owned_status: String = raw_status.to_string();
+                    let owned_label = crate::models::assets::status_label(&owned_status);
+                    obj.insert("statusKey".to_string(), json!(owned_status));
+                    obj.insert("status".to_string(), json!(owned_label));
+                }
+            }
+            if let Some(obj) = data.as_object_mut() {
+                if let Some(val) = obj.remove("asset_code") { obj.insert("assetCode".to_string(), val); }
+                if let Some(val) = obj.remove("unit_of_measure") { obj.insert("unitOfMeasure".to_string(), val); }
+                if let Some(val) = obj.remove("product_id") { obj.insert("productId".to_string(), val); }
+                if let Some(val) = obj.remove("category") { obj.insert("category".to_string(), val); }
+                if let Some(val) = obj.remove("created_at") { obj.insert("createdAt".to_string(), val); }
+                if let Some(val) = obj.remove("updated_at") { obj.insert("updatedAt".to_string(), val); }
+            }
+            Ok(HttpResponse::Ok().json(json!({"status": "success", "data": data})))
+        }
+        Ok(None) => Ok(HttpResponse::NotFound().json(json!({"status": "error", "message": "Asset not found"}))),
+        Err(e) => Ok(HttpResponse::InternalServerError().json(json!({"status": "error", "message": format!("Failed to update asset: {}", e)}))),
+    }
+}
 async fn delete_asset(_db: web::Data<DatabaseConnection>, _path: web::Path<i32>) -> Result<HttpResponse> { Ok(HttpResponse::MethodNotAllowed().json(json!({"status": "error", "message": "DELETE not supported"}))) }

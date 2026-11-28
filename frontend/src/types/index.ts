@@ -15,6 +15,13 @@ export interface Asset {
   description?: string;
 }
 
+export interface AssetFull extends Asset {
+  unitOfMeasure?: string;
+  weight?: number;
+  dimensions?: string;
+  productId?: number;
+}
+
 export interface BOMItem {
   id: number;
   parentId?: number;
