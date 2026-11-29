@@ -12,6 +12,9 @@ spec:
       containers:
       - name: migration
         image: crucible-registry:5001/crucible-db-migration
+        env:
+        - name: DATABASE_URL
+          value: "postgresql://crucible_user:crucible-password@crucible-postgresql-svc:5432/crucible"
         command: ["/bin/sh", "-c"]
         args:
         - |

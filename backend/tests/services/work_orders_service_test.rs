@@ -89,7 +89,9 @@ mod work_orders_service_tests {
 
         // 3. Exercise all `Related` implementations in `models/work_orders.rs`
         assert!(wo.find_related(products::Entity).all(db).await.unwrap().is_empty());
-        assert!(wo.find_related(assets::Entity).all(db).await.unwrap().is_empty());
+        // The work order model has asset_id: Some(1), which now matches seed asset ASSET-001 (id=1).
+        // Previously the migration had no seed data, so this was is_empty(). Now expect exactly 1.
+        assert!(wo.find_related(assets::Entity).all(db).await.unwrap().len() == 1);
         assert!(wo.find_related(work_centers::Entity).all(db).await.unwrap().is_empty());
         assert!(wo.find_related(users::Entity).all(db).await.unwrap().is_empty());
         assert!(wo.find_related(work_instructions::Entity).all(db).await.unwrap().is_empty());

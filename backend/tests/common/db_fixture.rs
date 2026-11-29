@@ -5,8 +5,9 @@
 //! - `test_txn`   : wraps each test in a transaction that rolls back on drop
 
 use rstest::fixture;
-use migration::{Migrator, MigratorTrait};
+use crucible_backend::migration::{Migrator, MigratorTrait};
 use sea_orm::{Database, DatabaseConnection};
+use std::env;
 use testcontainers_modules::{
     postgres::Postgres,
     testcontainers::{runners::AsyncRunner, ContainerAsync},
@@ -44,6 +45,10 @@ pub async fn test_db() -> TestDb {
     let db = Database::connect(&url)
         .await
         .expect("Failed to connect to Postgres container");
+
+    // Export the container URL so `resolve_database_url()` (used by seed migrations)
+    // connects to this container, not the default k8s host.
+    env::set_var("DATABASE_URL", url);
 
     Migrator::up(&db, None)
         .await

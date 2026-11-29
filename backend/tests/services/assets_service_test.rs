@@ -60,7 +60,7 @@ mod assets_service_tests {
             product_id: None,
             description: Some("This is a test asset".to_string()),
             category: Some("Category A".to_string()),
-            unit_of_measure: Some("units".to_string()),
+            unit_of_measure_id: None,
             weight: None,
             dimensions: None,
             status: "design_draft".to_string(),
@@ -98,7 +98,7 @@ mod assets_service_tests {
         model.description = Some("Updated description".to_string());
         model.status = "design_under_review".to_string();
         model.category = Some("Updated Category".to_string());
-        model.unit_of_measure = Some("updated units".to_string());
+        model.unit_of_measure_id = None;
         model.weight = Some(rust_decimal::Decimal::from_str("999.99").unwrap());
 
         // Clone model before into_active_model so model is still usable for step 6
@@ -107,7 +107,7 @@ mod assets_service_tests {
         update_active.description = ActiveValue::Set(model.description);
         update_active.status = ActiveValue::Set(model.status);
         update_active.category = ActiveValue::Set(model.category);
-        update_active.unit_of_measure = ActiveValue::Set(model.unit_of_measure);
+        update_active.unit_of_measure_id = ActiveValue::NotSet;
         update_active.weight = ActiveValue::Set(model.weight);
 
         let updated = assets_service::update_asset(db, asset.id, &update_active).await;
@@ -116,7 +116,7 @@ mod assets_service_tests {
         assert_eq!(updated_asset.name, "Updated Asset");
         assert_eq!(updated_asset.status, "design_under_review");
         assert_eq!(updated_asset.category, Some("Updated Category".to_string()));
-        assert_eq!(updated_asset.unit_of_measure, Some("updated units".to_string()));
+        assert_eq!(updated_asset.unit_of_measure_id, None);
         assert_eq!(updated_asset.weight, Some(rust_decimal::Decimal::from_str("999.99").unwrap()));
 
         // 6. Test edge case: update with empty strings + update dimensions
@@ -127,7 +127,7 @@ mod assets_service_tests {
             product_id: Some(updated_asset.product_id.unwrap_or(0)),
             description: Some("".to_string()),
             category: Some("".to_string()),
-            unit_of_measure: Some("".to_string()),
+            unit_of_measure_id: None,
             weight: updated_asset.weight,
             dimensions: Some("updated dimensions".to_string()),
             status: "".to_string(),
@@ -177,7 +177,7 @@ mod assets_service_tests {
             product_id: ActiveValue::NotSet,
             description: ActiveValue::NotSet,
             category: ActiveValue::NotSet,
-            unit_of_measure: ActiveValue::NotSet,
+            unit_of_measure_id: ActiveValue::NotSet,
             weight: ActiveValue::NotSet,
             dimensions: ActiveValue::NotSet,
             status: ActiveValue::Set("design_draft".to_string()),
@@ -194,7 +194,7 @@ mod assets_service_tests {
         assert!(asset.product_id.is_none());
         assert!(asset.description.is_none());
         assert!(asset.category.is_none());
-        assert!(asset.unit_of_measure.is_none());
+        assert!(asset.unit_of_measure_id.is_none());
         assert!(asset.weight.is_none());
         assert!(asset.dimensions.is_none());
 
@@ -221,7 +221,7 @@ mod assets_service_tests {
             product_id: ActiveValue::NotSet,
             description: ActiveValue::Set(Some("".to_string())),
             category: ActiveValue::Set(Some("".to_string())),
-            unit_of_measure: ActiveValue::Set(Some("".to_string())),
+            unit_of_measure_id: ActiveValue::NotSet,
             weight: ActiveValue::NotSet,
             dimensions: ActiveValue::Set(Some("".to_string())),
             status: ActiveValue::Set("design_draft".to_string()),
@@ -236,7 +236,7 @@ mod assets_service_tests {
         // Empty strings are stored as-is (not converted to None)
         assert_eq!(asset.category, Some("".to_string()));
         assert_eq!(asset.description, Some("".to_string()));
-        assert_eq!(asset.unit_of_measure, Some("".to_string()));
+        assert_eq!(asset.unit_of_measure_id, None);
         assert_eq!(asset.dimensions, Some("".to_string()));
 
         // Clean up
@@ -261,7 +261,7 @@ mod assets_service_tests {
             product_id: ActiveValue::Set(Some(42)),
             description: ActiveValue::Set(Some("A fully populated test asset".to_string())),
             category: ActiveValue::Set(Some("Manufacturing".to_string())),
-            unit_of_measure: ActiveValue::Set(Some("Each".to_string())),
+            unit_of_measure_id: ActiveValue::Set(Some(1)),
             weight: ActiveValue::Set(Some(rust_decimal::Decimal::from_str("1500.75").unwrap())),
             dimensions: ActiveValue::Set(Some("1200x800x1500mm".to_string())),
             status: ActiveValue::Set("design_draft".to_string()),
@@ -276,7 +276,7 @@ mod assets_service_tests {
         assert_eq!(asset.product_id, Some(42));
         assert_eq!(asset.description, Some("A fully populated test asset".to_string()));
         assert_eq!(asset.category, Some("Manufacturing".to_string()));
-        assert_eq!(asset.unit_of_measure, Some("Each".to_string()));
+        assert_eq!(asset.unit_of_measure_id, Some(1));
         assert_eq!(asset.weight, Some(rust_decimal::Decimal::from_str("1500.75").unwrap()));
         assert_eq!(asset.dimensions, Some("1200x800x1500mm".to_string()));
         assert_eq!(asset.status, "design_draft");
@@ -303,7 +303,7 @@ mod assets_service_tests {
             product_id: ActiveValue::NotSet,
             description: ActiveValue::NotSet,
             category: ActiveValue::NotSet,
-            unit_of_measure: ActiveValue::NotSet,
+            unit_of_measure_id: ActiveValue::NotSet,
             weight: ActiveValue::NotSet,
             dimensions: ActiveValue::NotSet,
             status: ActiveValue::Set("design_under_review".to_string()),
@@ -338,7 +338,7 @@ mod assets_service_tests {
             product_id: ActiveValue::NotSet,
             description: ActiveValue::NotSet,
             category: ActiveValue::NotSet,
-            unit_of_measure: ActiveValue::NotSet,
+            unit_of_measure_id: ActiveValue::NotSet,
             weight: ActiveValue::NotSet,
             dimensions: ActiveValue::NotSet,
             status: ActiveValue::Set("obsolete_design".to_string()),
@@ -373,7 +373,7 @@ mod assets_service_tests {
             product_id: ActiveValue::NotSet,
             description: ActiveValue::NotSet,
             category: ActiveValue::NotSet,
-            unit_of_measure: ActiveValue::NotSet,
+            unit_of_measure_id: ActiveValue::NotSet,
             weight: ActiveValue::Set(Some(rust_decimal::Decimal::from_str("2500.75").unwrap())),
             dimensions: ActiveValue::NotSet,
             status: ActiveValue::Set("design_draft".to_string()),

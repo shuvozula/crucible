@@ -74,7 +74,8 @@ mod mbom_items_service_tests {
 
         // Exercise both `Related` implementations in `models/mbom_items.rs`
         assert!(item.find_related(mboms::Entity).all(db).await.unwrap().is_empty());
-        assert!(item.find_related(assets::Entity).all(db).await.unwrap().is_empty());
+        // The mbom item model has component_asset_id: Some(1), matching seed asset ASSET-001 (id=1).
+        assert!(item.find_related(assets::Entity).all(db).await.unwrap().len() == 1);
 
         // Retrieve by ID
         let retrieved = mbom_items_service::get_mbom_item_by_id(db, item.id)

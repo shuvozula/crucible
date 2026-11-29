@@ -13,6 +13,7 @@ pub mod work_instructions;
 pub mod work_instruction_steps;
 pub mod production_runs;
 pub mod quality_control_records;
+pub mod unit_of_measures;
 
 pub fn config(cfg: &mut web::ServiceConfig) {
     cfg.configure(users::config)
@@ -27,5 +28,6 @@ pub fn config(cfg: &mut web::ServiceConfig) {
         .configure(work_instructions::config)
         .configure(work_instruction_steps::config)
         .configure(production_runs::config)
-        .configure(quality_control_records::config);
+        .configure(quality_control_records::config)
+        .configure(unit_of_measures::config);
 }

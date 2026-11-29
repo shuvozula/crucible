@@ -31,7 +31,6 @@ async fn get_assets(db: web::Data<DatabaseConnection>) -> Result<HttpResponse> {
                         }
                         obj.remove("description");
                         obj.remove("dimensions");
-                                obj.remove("unit_of_measure");
                         obj.remove("weight");
                         obj.remove("product_id");
                     }
@@ -56,7 +55,6 @@ async fn get_asset_by_id(db: web::Data<DatabaseConnection>, path: web::Path<i32>
                 }
                 // Convert snake_case DB fields to camelCase for the frontend
                 if let Some(val) = obj.remove("asset_code") { obj.insert("assetCode".to_string(), val); }
-                if let Some(val) = obj.remove("unit_of_measure") { obj.insert("unitOfMeasure".to_string(), val); }
                 if let Some(val) = obj.remove("product_id") { obj.insert("productId".to_string(), val); }
                 if let Some(val) = obj.remove("category") { obj.insert("category".to_string(), val); }
                 if let Some(val) = obj.remove("created_at") { obj.insert("createdAt".to_string(), val); }
@@ -81,7 +79,7 @@ async fn create_asset(db: web::Data<DatabaseConnection>, body: web::Json<serde_j
     let product_id: ActiveValue<Option<i32>> = asset_data.get("product_id").or_else(|| asset_data.get("productId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
     let description: ActiveValue<Option<String>> = asset_data.get("description").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
     let category: ActiveValue<Option<String>> = asset_data.get("category").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
-    let unit_of_measure: ActiveValue<Option<String>> = asset_data.get("unit_of_measure").or_else(|| asset_data.get("unitOfMeasure")).and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
+    let unit_of_measure_id: ActiveValue<Option<i32>> = asset_data.get("unit_of_measure_id").or_else(|| asset_data.get("unitOfMeasureId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
     let weight: ActiveValue<Option<Decimal>> = asset_data.get("weight").and_then(|v| v.as_str()).and_then(|s| Decimal::from_str(s).ok()).map(|v| ActiveValue::Set(Some(v))).unwrap_or(ActiveValue::NotSet);
     let dimensions: ActiveValue<Option<String>> = asset_data.get("dimensions").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
 
@@ -92,7 +90,7 @@ async fn create_asset(db: web::Data<DatabaseConnection>, body: web::Json<serde_j
         product_id,
         description,
         category,
-        unit_of_measure,
+        unit_of_measure_id,
         weight,
         dimensions,
         status: ActiveValue::Set(status),
@@ -175,7 +173,7 @@ async fn update_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>, b
     let product_id: ActiveValue<Option<i32>> = asset_data.get("product_id").or_else(|| asset_data.get("productId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
     let description: ActiveValue<Option<String>> = asset_data.get("description").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
     let category: ActiveValue<Option<String>> = asset_data.get("category").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
-    let unit_of_measure: ActiveValue<Option<String>> = asset_data.get("unit_of_measure").or_else(|| asset_data.get("unitOfMeasure")).and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
+    let unit_of_measure_id: ActiveValue<Option<i32>> = asset_data.get("unit_of_measure_id").or_else(|| asset_data.get("unitOfMeasureId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
     let weight: ActiveValue<Option<Decimal>> = asset_data.get("weight").and_then(|v| v.as_str()).and_then(|s| Decimal::from_str(s).ok()).map(|v| ActiveValue::Set(Some(v))).unwrap_or(ActiveValue::NotSet);
     let dimensions: ActiveValue<Option<String>> = asset_data.get("dimensions").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
 
@@ -186,7 +184,7 @@ async fn update_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>, b
         product_id,
         description,
         category,
-        unit_of_measure,
+        unit_of_measure_id,
         weight,
         dimensions,
         status: ActiveValue::Set(status),
@@ -207,7 +205,6 @@ async fn update_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>, b
             }
             if let Some(obj) = data.as_object_mut() {
                 if let Some(val) = obj.remove("asset_code") { obj.insert("assetCode".to_string(), val); }
-                if let Some(val) = obj.remove("unit_of_measure") { obj.insert("unitOfMeasure".to_string(), val); }
                 if let Some(val) = obj.remove("product_id") { obj.insert("productId".to_string(), val); }
                 if let Some(val) = obj.remove("category") { obj.insert("category".to_string(), val); }
                 if let Some(val) = obj.remove("created_at") { obj.insert("createdAt".to_string(), val); }

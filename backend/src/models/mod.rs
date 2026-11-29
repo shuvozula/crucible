@@ -1,4 +1,5 @@
 pub mod users;
+pub mod unit_of_measures;
 pub mod assets;
 pub mod work_centers;
 pub mod work_orders;

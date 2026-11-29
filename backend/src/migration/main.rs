@@ -1,17 +1,14 @@
-/*!
-Standalone migration binary for the Crucible database.
+//! Standalone migration binary for the Crucible database.
+//!
+//! Connects to the PostgreSQL database described by `DATABASE_URL` (falling back
+//! to `POSTGRES_*` environment variables, and finally to the dev-cluster
+//! defaults) and runs the SeaORM migrations registered in `migration::Migrator`.
+//!
+//! Usage:
+//!   cargo run --bin migrate up     # apply all pending migrations
+//!   cargo run --bin migrate down   # roll back the last applied migration
 
-Connects to the PostgreSQL database described by `DATABASE_URL` (falling back
-to `POSTGRES_*` environment variables, and finally to the dev-cluster
-defaults) and runs the SeaORM migrations registered in `migration::Migrator`.
-
-Usage:
-  ./migrate up     # apply all pending migrations
-  ./migrate down   # roll back the last applied migration
-  ./migrate        # defaults to `up`
-*/
-
-use migration::{Migrator, MigratorTrait};
+use crucible_backend::migration::{Migrator, MigratorTrait};
 use sea_orm::Database;
 
 #[tokio::main]
@@ -38,15 +35,13 @@ async fn main() -> Result<(), String> {
     Ok(())
 }
 
-/**
-Resolve the database connection URL from the environment.
-
-Priority order:
-  1. `DATABASE_URL`, if set.
-  2. `POSTGRES_HOST` / `POSTGRES_PORT` / `POSTGRES_USER` /
-     `POSTGRES_PASSWORD` / `POSTGRES_DB`.
-  3. Dev-cluster defaults matching the `crucible-postgresql-svc` service.
-*/
+/// Resolve the database connection URL from the environment.
+///
+/// Priority order:
+///  1. `DATABASE_URL`, if set.
+///  2. `POSTGRES_HOST` / `POSTGRES_PORT` / `POSTGRES_USER` /
+///     `POSTGRES_PASSWORD` / `POSTGRES_DB`.
+///  3. Dev-cluster defaults matching the `crucible-postgresql-svc` service.
 fn resolve_database_url() -> String {
     if let Ok(url) = std::env::var("DATABASE_URL") {
         return url;

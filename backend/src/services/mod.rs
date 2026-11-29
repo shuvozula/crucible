@@ -15,3 +15,4 @@ pub mod work_instruction_steps_service;
 pub mod production_runs_service;
 pub mod quality_control_records_service;
 pub mod suppliers_service;
+pub mod unit_of_measures_service;

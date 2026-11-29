@@ -93,8 +93,8 @@ pub async fn update_asset(db: &DatabaseConnection, id: i32, asset_data: &ActiveM
         if let ActiveValue::Set(category) = &asset_data.category {
             asset_model.category = ActiveValue::Set(category.clone());
         }
-        if let ActiveValue::Set(unit_of_measure) = &asset_data.unit_of_measure {
-            asset_model.unit_of_measure = ActiveValue::Set(unit_of_measure.clone());
+        if let ActiveValue::Set(unit_of_measure_id) = &asset_data.unit_of_measure_id {
+            asset_model.unit_of_measure_id = ActiveValue::Set(*unit_of_measure_id);
         }
         if let ActiveValue::Set(weight) = &asset_data.weight {
             asset_model.weight = ActiveValue::Set(*weight);

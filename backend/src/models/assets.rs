@@ -12,7 +12,7 @@ pub struct Model {
     pub product_id: Option<i32>,
     pub description: Option<String>,
     pub category: Option<String>,
-    pub unit_of_measure: Option<String>,
+    pub unit_of_measure_id: Option<i32>,
     pub weight: Option<rust_decimal::Decimal>,
     pub dimensions: Option<String>,
     pub status: String,
@@ -32,6 +32,12 @@ pub enum Relation {
         to = "super::products::Column::Id"
     )]
     Product,
+    #[sea_orm(
+        belongs_to = "super::unit_of_measures::Entity",
+        from = "Column::UnitOfMeasureId",
+        to = "super::unit_of_measures::Column::Id"
+    )]
+    UnitOfMeasure,
 }
 
 impl Related<super::mboms::Entity> for Entity {
@@ -52,6 +58,12 @@ impl Related<super::products::Entity> for Entity {
     }
 }
 
+impl Related<super::unit_of_measures::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::UnitOfMeasure.def()
+    }
+}
+
 impl ActiveModelBehavior for ActiveModel {}
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -60,7 +72,7 @@ pub struct CreateAsset {
     pub name: String,
     pub description: Option<String>,
     pub category: Option<String>,
-    pub unit_of_measure: Option<String>,
+    pub unit_of_measure_id: Option<i32>,
     pub weight: Option<rust_decimal::Decimal>,
     pub dimensions: Option<String>,
     pub status: String,
@@ -72,7 +84,7 @@ pub struct UpdateAsset {
     pub name: Option<String>,
     pub description: Option<String>,
     pub category: Option<String>,
-    pub unit_of_measure: Option<String>,
+    pub unit_of_measure_id: Option<i32>,
     pub weight: Option<rust_decimal::Decimal>,
     pub dimensions: Option<String>,
     pub status: Option<String>,
