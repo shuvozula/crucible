@@ -9,6 +9,7 @@ import WorkOrders from './pages/WorkOrders';
 import PurchaseOrders from './pages/PurchaseOrders';
 import ProductionRuns from './pages/ProductionRuns';
 import TestData from './pages/TestData';
+import UOMManagement from './pages/UOMManagement';
 import WorkInstructions from './pages/WorkInstructions';
 import UserManagement from './pages/UserManagement';
 import { moduleNavigator } from './services/api';
@@ -16,6 +17,7 @@ import { moduleNavigator } from './services/api';
 const MODULES: Array<{ id: string; label: string; icon: string }> = [
   { id: 'asset', label: 'Assets', icon: '🏭' },
   { id: 'bom', label: 'BOM Management', icon: '📋' },
+  { id: 'unit-of-measures', label: 'Units of Measure', icon: '📏' },
   { id: 'non-conformances', label: 'Non Conformances', icon: '⚠️' },
   { id: 'work-orders', label: 'Work Orders', icon: '📝' },
   { id: 'purchase-orders', label: 'Purchase Orders', icon: '🛒' },
@@ -57,18 +59,19 @@ const App: React.FC = () => {
       case 'purchase-orders': return <PurchaseOrders />;
       case 'production-runs': return <ProductionRuns />;
       case 'test-data': return <TestData />;
+      case 'unit-of-measures': return <UOMManagement />;
       case 'work-instructions': return <WorkInstructions />;
       case 'user-management': return <UserManagement />;
       default: return <Home />;
     }
   };
 
-  const content = activePage === 'home' ? renderPage() : (
+  const content = activePage === 'home' ? <>{renderPage()}</> : (
     <MainLayout
       activeModule={activePage}
       onNavigate={handleNavigate}
     >
-      {renderPage()}
+      <div key={activePage}>{renderPage()}</div>
     </MainLayout>
   );
 

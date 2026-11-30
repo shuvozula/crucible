@@ -4,6 +4,7 @@ import { moduleNavigator, moduleStats, buildStatCards } from '../services/api';
 const MODULES = [
   { id: 'asset', label: 'Assets', icon: '/circuit-board.png', desc: 'Equipment & assets' },
   { id: 'bom', label: 'BOM Mgmt', icon: '\u{1F4CB}', desc: 'Bill of materials' },
+  { id: 'unit-of-measures', label: 'Units of Measure', icon: '\u{1F4CF}', desc: 'Measurement units' },
   { id: 'non-conformances', label: 'Non Conformances', icon: '⚠️', desc: 'Quality deviations' },
   { id: 'work-orders', label: 'Work Orders', icon: '\u{1F4DD}', desc: 'Production orders' },
   { id: 'purchase-orders', label: 'Purchase Orders', icon: '\u{1F6D2}', desc: 'Procurement' },

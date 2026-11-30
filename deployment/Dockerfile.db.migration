@@ -17,15 +17,12 @@ WORKDIR /home/crucible
 
 # Copy the Cargo files first for better caching
 COPY backend/Cargo.toml ./
-COPY backend/migration/Cargo.toml ./migration/
 
-# Copy source code
+# Copy source code (migration is now inline in backend/src/migration/)
 COPY backend/src ./src
-COPY backend/migration ./migration
 
-# Build the migration binary
-RUN cd migration && \
-    cargo build --release
+# Build the migration binary (backend/src/migration/main.rs)
+RUN cargo build --release --bin migrate
 
 # Stage 2: Runtime image (minimal)
 FROM rust:1.99.1-alpine AS runtime
@@ -40,7 +37,7 @@ RUN adduser -D -u 1002 crucible
 WORKDIR /home/crucible
 
 # Copy the built migration binary from the builder stage
-COPY --from=builder /home/crucible/migration/target/release/migrate ./migrate
+COPY --from=builder /home/crucible/target/release/migrate ./migrate
 
 # Set environment variables
 ENV RUST_LOG=info

@@ -97,3 +97,12 @@ export interface InventoryItem {
   unitOfMeasure?: string;
   location?: string;
 }
+
+export interface UnitOfMeasure {
+  id: number;
+  code: string;
+  name: string;
+  description?: string;
+  created_at: string;
+  updated_at: string;
+}

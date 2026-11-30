@@ -19,7 +19,6 @@ COPY backend/Cargo.toml ./
 
 # Copy source code
 COPY backend/src ./src
-COPY backend/migration ./migration
 
 # Build the release binary
 RUN cargo clean && \

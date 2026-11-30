@@ -42,6 +42,10 @@ export const api = {
   workInstructions: { getAll: () => fetch('/api/work-instructions').then(r => jsonResponse<any[]>(r)) },
   workCenters: { getAll: () => fetch('/api/work-centers').then(r => jsonResponse<any[]>(r)) },
   manufacturingOrders: { getAll: () => fetch('/api/manufacturing-orders').then(r => jsonResponse<any[]>(r)) },
+  unitOfMeasures: {
+    getAll: () => fetch('/api/unit-of-measures').then(r => jsonResponse<any[]>(r)),
+    getById: (id: number) => fetch(`/api/unit-of-measures/${id}`).then(r => jsonResponse<any>(r)),
+  },
 };
 
 // Stat-configured modules: maps frontend module IDs to backend endpoints
@@ -53,6 +57,7 @@ const STAT_MODULES: Array<{ id: string; url: string; label: string; path: string
   { id: 'purchase-orders', url: '/api/manufacturing-orders', label: 'Purchase Orders', path: '/purchase-orders' },
   { id: 'production-runs', url: '/api/production-runs', label: 'Production Runs', path: '/production-runs' },
   { id: 'test-data', url: '/api/quality-control-records', label: 'Quality Records', path: '/test-data' },
+  { id: 'unit-of-measures', url: '/api/unit-of-measures', label: 'UOMs', path: '/unit-of-measures' },
   { id: 'work-instructions', url: '/api/work-instructions', label: 'Instructions', path: '/work-instructions' },
   { id: 'user-management', url: '/api/users', label: 'Users', path: '/user-management' },
 ];

@@ -33,3 +33,7 @@ rstest = "0.28"
 rust_decimal = "1"
 chrono = { version = "0.4", features = ["serde"] }
 serde_json = "1.0"
+
+[[bin]]
+name = "migrate"
+path = "src/migration/main.rs"

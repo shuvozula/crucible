@@ -88,10 +88,10 @@ const DataPage: React.FC<DataPageProps> = ({
   };
 
   return (
-    <div className="p-6">
+    <div className="p-6 bg-[#18181b]">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xl font-semibold text-[#fafafa]">{title}</h2>
+        <h2 className="text-xl font-semibold text-[#e4e4e7]">{title}</h2>
         <div className="flex items-center gap-2">
           {headerAction}
           <button
@@ -139,7 +139,7 @@ const DataPage: React.FC<DataPageProps> = ({
 
       {/* Empty */}
       {!loading && !error && items.length === 0 && (
-        <p className="text-[#a1a1aa] py-12 text-center">{emptyMessage}</p>
+        <p className="text-[#71717a] py-12 text-center">{emptyMessage}</p>
       )}
 
       {/* Table */}
@@ -160,14 +160,14 @@ const DataPage: React.FC<DataPageProps> = ({
             </thead>
             <tbody>
               {items.map((item, idx) => (
-                <tr key={(item.id as number) ?? idx} onClick={() => onRowClick?.(item)} className="group cursor-pointer hover:bg-[#27272a]/30 transition-colors duration-150">
+                <tr key={(item.id as number) ?? idx} onClick={() => onRowClick?.(item)} className="group cursor-pointer hover:bg-[#27272a] transition-colors duration-150">
                   {columns.map((col) => (
-                    <td key={col} className="py-3 px-4 text-sm text-[#fafafa]">
+                    <td key={col} className="py-3 px-4 text-sm text-[#e4e4e7]">
                       {cellRenderer(col, item)}
                     </td>
                   ))}
                   {onRowAction && (
-                    <td className="py-3 px-2 text-sm w-10 text-right">
+                    <td className="py-3 px-2 text-sm text-[#e4e4e7] w-10 text-right">
                       {onRowAction(item)}
                     </td>
                   )}

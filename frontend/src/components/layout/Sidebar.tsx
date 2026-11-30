@@ -1,5 +1,5 @@
 import React from 'react';
-import { Factory, ListTree, AlertTriangle, ClipboardList, ShoppingCart, Settings as SettingsIcon, TestTube, BookOpen, Users } from 'lucide-react';
+import { Factory, ListTree, AlertTriangle, ClipboardList, ShoppingCart, Settings as SettingsIcon, TestTube, BookOpen, Users, Ruler } from 'lucide-react';
 import { moduleNavigator } from '../../services/api';
 
 export interface MESModule {
@@ -11,6 +11,7 @@ export interface MESModule {
 const MODULES: Array<{ id: string; label: string; icon: JSX.Element }> = [
   { id: 'asset', label: 'Assets', icon: <Factory className="w-5 h-5" /> },
   { id: 'bom', label: 'BOM', icon: <ListTree className="w-5 h-5" /> },
+  { id: 'unit-of-measures', label: 'Units of Measure', icon: <Ruler className="w-5 h-5" /> },
   { id: 'non-conformances', label: 'Quality', icon: <AlertTriangle className="w-5 h-5" /> },
   { id: 'work-orders', label: 'Work Orders', icon: <ClipboardList className="w-5 h-5" /> },
   { id: 'purchase-orders', label: 'Purchase', icon: <ShoppingCart className="w-5 h-5" /> },
