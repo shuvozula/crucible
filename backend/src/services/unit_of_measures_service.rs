@@ -50,18 +50,6 @@ Creates a new unit of measure in the database.
 # Errors
 * Returns DbErr if database query fails (e.g., unique constraint violation)
 */
-/// Creates a new unit of measure in the database, handling unique constraint violations.
-///
-/// # Args
-/// * `db` - Database connection
-/// * `uom_data` - ActiveModel with code, name, and optional description
-///
-/// # Returns
-/// * `Result<UnitOfMeasureModel>` - The created UOM or a RecordNotInsertable error
-///
-/// # Errors
-/// * Returns DbErr::RecordNotInsertable if (code, name) pair already exists
-/// * Returns DbErr for any other database error
 pub async fn create_uom(db: &DatabaseConnection, uom_data: &ActiveModel) -> Result<UnitOfMeasureModel, DbErr> {
     match uom_data.clone().insert(db).await {
         Ok(uom) => Ok(uom),
