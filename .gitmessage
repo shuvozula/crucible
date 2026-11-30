@@ -1,0 +1,17 @@
+feat: UOM create form with composite unique (code, name) constraint and full error chain
+
+- Add Create-UOM form to UOMManagement.tsx with Back-to-list button (matching AssetForm style)
+- Wire POST /api/unit-of-measures API endpoint in frontend (api.ts unitOfMeasures.create)
+- Add backend create_uom service (previously a stub) that persists UOMs to DB
+- Register POST /api/unit-of-measures route + handler in backend API
+- Replace single-column unique index on code with composite unique index on (code, name)
+- Remove #[sea_orm(unique)] from code field — uniqueness is now at the migration level
+- Handle unique constraint violations in create_uom service → returns DbErr::RecordNotInserted
+- Return HTTP 422 UnprocessableEntity for validation errors with human-readable message
+- Fix jsonResponse to extract error.message from non-OK responses (no more "API error 422")
+- Enforce explicit column order (Code, Name, Description) in UOMManagement DataPage table
+- Rename form submit button: "Create Unit" → "Add UOM" with matching loader animation
+- Add 3 backend integration tests: create_uom, create_uom_minimal, create_uom_duplicate_code_and_name
+- Add CreateUomRequest TypeScript interface
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>

@@ -3,7 +3,10 @@
 // ============================================
 
 async function jsonResponse<T>(res: Response): Promise<T> {
-  if (!res.ok) throw new Error(`API error ${res.status}: ${res.statusText}`);
+  if (!res.ok) {
+    const body = (await res.json()) as any;
+    throw new Error(body.message ?? `API error ${res.status}: ${res.statusText}`);
+  }
   const raw = await res.json();
   return (raw as any).data ?? raw; // unwrap { status, data } wrapper
 }
@@ -45,6 +48,12 @@ export const api = {
   unitOfMeasures: {
     getAll: () => fetch('/api/unit-of-measures').then(r => jsonResponse<any[]>(r)),
     getById: (id: number) => fetch(`/api/unit-of-measures/${id}`).then(r => jsonResponse<any>(r)),
+    create: (data: Record<string, unknown>) =>
+      fetch('/api/unit-of-measures', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
   },
 };
 

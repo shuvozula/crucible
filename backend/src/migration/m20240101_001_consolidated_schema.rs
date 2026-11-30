@@ -452,9 +452,12 @@ impl Migration {
 
         // ── 3. Create indexes ──
 
-        // unique index on unit_of_measures.code
+        // unique composite index on unit_of_measures(code, name)
         manager
-            .create_index(Index::create().table(UnitOfMeasureEntity).col(UnitOfMeasureColumn::Code).to_owned())
+            .create_index(Index::create().table(UnitOfMeasureEntity).unique()
+                .col(UnitOfMeasureColumn::Code)
+                .col(UnitOfMeasureColumn::Name)
+                .to_owned())
             .await?;
 
         // unique index on work_centers.code

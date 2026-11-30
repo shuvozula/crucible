@@ -106,3 +106,9 @@ export interface UnitOfMeasure {
   created_at: string;
   updated_at: string;
 }
+
+export interface CreateUomRequest {
+  code: string;
+  name: string;
+  description?: string;
+}

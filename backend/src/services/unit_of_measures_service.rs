@@ -42,16 +42,38 @@ Creates a new unit of measure in the database.
 
 # Args
 * `db` - Database connection
-* `uom_data` - Data for creating a new UOM
+* `uom_data` - ActiveModel with code, name, and optional description
 
 # Returns
 * `Result<UnitOfMeasureModel>` - The created UOM or database error
 
 # Errors
-* Returns DbErr if database query fails
+* Returns DbErr if database query fails (e.g., unique constraint violation)
 */
-pub async fn create_uom(_db: &DatabaseConnection, _uom_data: &ActiveModel) -> Result<UnitOfMeasureModel, DbErr> {
-    Err(DbErr::Query(RuntimeErr::Internal("Operation not yet implemented — UOM write support is planned for a future session".to_string())))
+/// Creates a new unit of measure in the database, handling unique constraint violations.
+///
+/// # Args
+/// * `db` - Database connection
+/// * `uom_data` - ActiveModel with code, name, and optional description
+///
+/// # Returns
+/// * `Result<UnitOfMeasureModel>` - The created UOM or a RecordNotInsertable error
+///
+/// # Errors
+/// * Returns DbErr::RecordNotInsertable if (code, name) pair already exists
+/// * Returns DbErr for any other database error
+pub async fn create_uom(db: &DatabaseConnection, uom_data: &ActiveModel) -> Result<UnitOfMeasureModel, DbErr> {
+    match uom_data.clone().insert(db).await {
+        Ok(uom) => Ok(uom),
+        Err(e) => {
+            let err_str = format!("{:?}", e);
+            if err_str.contains("unique") || err_str.contains("UNIQUE") {
+                Err(DbErr::RecordNotInserted)
+            } else {
+                Err(e)
+            }
+        }
+    }
 }
 
 /**

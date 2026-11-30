@@ -7,7 +7,6 @@ use serde::{Deserialize, Serialize};
 pub struct Model {
     #[sea_orm(primary_key)]
     pub id: i32,
-    #[sea_orm(unique)]
     pub code: String,
     pub name: String,
     pub description: Option<String>,
