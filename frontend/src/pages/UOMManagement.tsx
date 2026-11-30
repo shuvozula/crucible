@@ -17,6 +17,11 @@ const UOMManagement: React.FC = () => {
     ? Object.keys(items[0]).filter(k => k !== 'created_at' && k !== 'updated_at' && k !== 'id')
     : [];
 
+  const renderCell = (col: string, item: Record<string, unknown>): React.ReactNode => {
+    const value = (item as any)[col];
+    return <span>{String(value ?? '—')}</span>;
+  };
+
   return (
     <DataPage
       title="Units of Measure"
@@ -27,6 +32,7 @@ const UOMManagement: React.FC = () => {
       emptyMessage="No units of measure found."
       columns={columns}
       items={items}
+      renderCell={renderCell}
     />
   );
 };
