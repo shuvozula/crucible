@@ -54,6 +54,8 @@ export const api = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       }).then(r => jsonResponse<any>(r)),
+    delete: (id: number) =>
+      fetch(`/api/unit-of-measures/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
   },
 };
 

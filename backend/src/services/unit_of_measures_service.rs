@@ -95,6 +95,7 @@ Deletes a unit of measure from the database.
 # Errors
 * Returns DbErr if database query fails
 */
-pub async fn delete_uom(_db: &DatabaseConnection, _id: i32) -> Result<bool, DbErr> {
-    Err(DbErr::Query(RuntimeErr::Internal("Operation not yet implemented — UOM write support is planned for a future session".to_string())))
+pub async fn delete_uom(db: &DatabaseConnection, id: i32) -> Result<bool, DbErr> {
+    let result = UnitOfMeasure::delete_by_id(id).exec(db).await?;
+    Ok(result.rows_affected > 0)
 }

@@ -15,7 +15,8 @@ Configures the unit of measure API routes.
 pub fn config(cfg: &mut web::ServiceConfig) {
     cfg.route("/api/unit-of-measures", web::get().to(get_uoms))
         .route("/api/unit-of-measures", web::post().to(create_uom))
-        .route("/api/unit-of-measures/{id}", web::get().to(get_uom_by_id));
+        .route("/api/unit-of-measures/{id}", web::get().to(get_uom_by_id))
+        .route("/api/unit-of-measures/{id}", web::delete().to(delete_uom));
 }
 
 /**
@@ -120,6 +121,36 @@ async fn create_uom(
         Err(e) => Ok(HttpResponse::InternalServerError().json(json!({
             "status": "error",
             "message": format!("Failed to create unit of measure: {}", e)
+        }))),
+    }
+}
+
+/**
+Handles DELETE /api/unit-of-measures/{id} — deletes a unit of measure by ID.
+
+# Args
+* `db` - Database connection pool
+* `id` - URL path parameter containing the UOM ID
+
+# Returns
+* `Result<HttpResponse>` - HTTP 200 on success, 404 if not found, 500 on error
+*/
+async fn delete_uom(
+    db: web::Data<DatabaseConnection>,
+    id: web::Path<i32>,
+) -> Result<HttpResponse> {
+    match crate::services::unit_of_measures_service::delete_uom(&db, *id).await {
+        Ok(true) => Ok(HttpResponse::Ok().json(json!({
+            "status": "success",
+            "message": "Unit of measure deleted successfully"
+        }))),
+        Ok(false) => Ok(HttpResponse::NotFound().json(json!({
+            "status": "error",
+            "message": "Unit of measure not found"
+        }))),
+        Err(e) => Ok(HttpResponse::InternalServerError().json(json!({
+            "status": "error",
+            "message": format!("Failed to delete unit of measure: {}", e)
         }))),
     }
 }

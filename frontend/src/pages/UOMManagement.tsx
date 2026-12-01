@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
+import { useDialog } from '../components/dialog';
 import DataPage from './DataPage';
 
 interface UomFormFields {
@@ -15,6 +16,7 @@ const UOMManagement: React.FC = () => {
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [form, setForm] = useState<UomFormFields>({
     code: '',
     name: '',
@@ -39,6 +41,34 @@ const UOMManagement: React.FC = () => {
     setShowForm(false);
     setSuccess(false);
     setForm({ code: '', name: '', description: '' });
+  };
+
+  // Re-fetch when returning from the create form or after delete
+  useEffect(() => {
+    if (refreshKey > 0) {
+      api.unitOfMeasures.getAll()
+        .then((data) => { setItems(Array.isArray(data) ? data : []); })
+        .catch(() => {});
+    }
+  }, [refreshKey]);
+
+  const { confirm: showConfirm } = useDialog();
+
+  const handleDelete = async (id: number, name: string) => {
+    try {
+      await showConfirm({
+        title: 'Delete Unit of Measure',
+        message: `Are you sure you want to delete "${name}"?`,
+        infoMessage: 'This action cannot be undone.',
+        confirmLabel: 'Delete',
+        confirmVariant: 'red',
+        icon: 'warning',
+      });
+      await api.unitOfMeasures.delete(id);
+      setRefreshKey(k => k + 1);
+    } catch {
+      /* User cancelled */
+    }
   };
 
   const handleChange = (field: keyof UomFormFields, value: string) => {
@@ -185,6 +215,23 @@ const UOMManagement: React.FC = () => {
       columns={columns}
       items={items}
       renderCell={renderCell}
+      onRowAction={(item) => {
+        const id = (item as any).id as number | undefined;
+        const name = String((item as any).name ?? '');
+        if (!id) return null;
+        return (
+          <button
+            onClick={(e: React.MouseEvent) => { e.stopPropagation(); handleDelete(id, name); }}
+            className="inline-flex items-center justify-center w-7 h-7 rounded opacity-0 group-hover:opacity-100 transition-all duration-150 hover:bg-red-500/20 text-red-400 hover:text-red-500"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 6h18" />
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+              <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            </svg>
+          </button>
+        );
+      }}
     />
   );
 };
