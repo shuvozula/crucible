@@ -4,7 +4,8 @@ import { useDialog } from '../components/dialog';
 import DataPage from './DataPage';
 import { CATEGORY_MAP } from '../constants/categoryMap';
 import { STATUS_COLORS } from '../constants/statusColors';
-import { ASSET_CATEGORIES, statusesForCategory } from '../constants/assetOptions';
+import { ASSET_CATEGORIES, ASSET_STATUSES, statusesForCategory } from '../constants/assetOptions';
+
 import { AssetFull } from '../types';
 
 const Assets: React.FC = () => {
@@ -31,7 +32,7 @@ const Assets: React.FC = () => {
     }
   }, [refreshKey]);
 
-  const columns = ['assetCode', 'category', 'createdAt', 'name', 'procurement_type', 'status', 'updatedAt'];
+  const columns = ['assetCode', 'category', 'Created', 'name', 'procurement_type', 'status', 'Updated'];
 
   const handleBack = () => {
     setShowCreate(false);
@@ -80,8 +81,8 @@ const Assets: React.FC = () => {
   const renderAssetCell = (col: string, item: Record<string, unknown>) => {
     const value = item[col];
     if (col === 'id' || col === 'statusKey') return null;
-    // Relative time for created_at / updated_at
-    if (col === 'created_at' || col === 'updated_at') {
+    // Relative time for Created / Updated (and camelCase / snake_case for backwards compat)
+    if (col === 'created_at' || col === 'updated_at' || col === 'createdAt' || col === 'updatedAt' || col === 'Created' || col === 'Updated') {
       const raw = value as string;
       // Backend sends NaiveDateTime as "YYYY-MM-DD HH:MM:SS" (no timezone).
       // Parse as UTC: replace space with 'T' (ISO 8601) and append 'Z'.
@@ -124,7 +125,7 @@ const Assets: React.FC = () => {
     if (col === 'status' || col === 'Status') {
       // statusKey now comes from the backend API response
       const statusKey = (item as any).statusKey;
-      const color = statusKey ? STATUS_COLORS[statusKey] : null;
+      const color = statusKey ? STATUS_COLORS[statusKey as keyof typeof STATUS_COLORS] : null;
       if (color) {
         return (
           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold" style={{ color: color.text, backgroundColor: color.bg }}>

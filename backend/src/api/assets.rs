@@ -29,6 +29,10 @@ async fn get_assets(db: web::Data<DatabaseConnection>) -> Result<HttpResponse> {
                             obj.insert("statusKey".to_string(), json!(owned_status));
                             obj.insert("status".to_string(), json!(owned_label));
                         }
+                        // Rename snake_case DB columns to camelCase for the frontend
+                        if let Some(val) = obj.remove("asset_code") { obj.insert("assetCode".to_string(), val); }
+                        if let Some(val) = obj.remove("created_at") { obj.insert("createdAt".to_string(), val); }
+                        if let Some(val) = obj.remove("updated_at") { obj.insert("updatedAt".to_string(), val); }
                         obj.remove("description");
                         obj.remove("dimensions");
                         obj.remove("weight");
