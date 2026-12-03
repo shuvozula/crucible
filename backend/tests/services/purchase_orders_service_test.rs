@@ -10,7 +10,7 @@ use rust_decimal::Decimal;
 #[cfg(test)]
 mod purchase_orders_service_tests {
     use super::*;
-    use crucible_backend::models::{purchase_order_items, purchase_orders, suppliers};
+    use crucible_backend::models::{purchase_order_items, purchase_orders, purchase_orders::PurchaseOrderStatus, suppliers};
     use crucible_backend::services::purchase_orders_service;
     use sea_orm::{ActiveValue, IntoActiveModel, ModelTrait};
 
@@ -65,7 +65,7 @@ mod purchase_orders_service_tests {
             supplier_id: None,
             order_date: today,
             delivery_date: Some(delivery),
-            status: "pending".to_string(),
+            status: PurchaseOrderStatus::Open,
             total_amount: Some(Decimal::from(1000)),
             currency: "USD".to_string(),
             notes: Some("Test purchase order".to_string()),
@@ -83,7 +83,7 @@ mod purchase_orders_service_tests {
             .await
             .expect("Failed to create purchase order");
         assert_eq!(po.po_number, "PO-001");
-        assert_eq!(po.status, "pending");
+        assert_eq!(po.status, PurchaseOrderStatus::Open);
         assert_eq!(po.total_amount, Some(Decimal::from(1000)));
 
         // 3. Exercise both `Related` implementations in `models/purchase_orders.rs`
@@ -99,7 +99,7 @@ mod purchase_orders_service_tests {
         // 5. Mutate `model`, convert to `ActiveModel`, and mark updated fields as `ActiveValue::Set`
         model.id = po.id;
         model.po_number = "PO-002".to_string();
-        model.status = "completed".to_string();
+        model.status = PurchaseOrderStatus::Confirmed;
         model.total_amount = Some(Decimal::from(1500));
 
         let mut update_active = model.clone().into_active_model();
@@ -113,7 +113,7 @@ mod purchase_orders_service_tests {
         assert!(updated.is_some());
         let updated_po = updated.unwrap();
         assert_eq!(updated_po.po_number, "PO-002");
-        assert_eq!(updated_po.status, "completed");
+        assert_eq!(updated_po.status, PurchaseOrderStatus::Confirmed);
         assert_eq!(updated_po.total_amount, Some(Decimal::from(1500)));
 
         // 6. Delete the purchase order
@@ -145,7 +145,7 @@ mod purchase_orders_service_tests {
             supplier_id: None,
             order_date: today,
             delivery_date: Some(delivery),
-            status: "pending".to_string(),
+            status: PurchaseOrderStatus::Open,
             total_amount: Some(Decimal::from(1000)),
             currency: "USD".to_string(),
             notes: Some("Test boundary conditions".to_string()),
@@ -185,7 +185,7 @@ mod purchase_orders_service_tests {
         assert_eq!(updated_no_po.supplier_id, None);
         assert_eq!(updated_no_po.order_date, today);
         assert_eq!(updated_no_po.delivery_date, Some(delivery));
-        assert_eq!(updated_no_po.status, "pending".to_string());
+        assert_eq!(updated_no_po.status, PurchaseOrderStatus::Open);
         assert_eq!(updated_no_po.total_amount, Some(Decimal::from(1000)));
         assert_eq!(updated_no_po.currency, "USD".to_string());
         assert_eq!(updated_no_po.notes, Some("Test boundary conditions".to_string()));
@@ -197,7 +197,7 @@ mod purchase_orders_service_tests {
         partial_update_model.supplier_id = ActiveValue::Set(Some(1)); // Should update to 1
         partial_update_model.order_date = ActiveValue::NotSet; // Should remain unchanged
         partial_update_model.delivery_date = ActiveValue::Set(None); // Should update to None
-        partial_update_model.status = ActiveValue::Set("completed".to_string()); // Should update
+        partial_update_model.status = ActiveValue::Set(PurchaseOrderStatus::Confirmed); // Should update
         partial_update_model.total_amount = ActiveValue::NotSet; // Should remain unchanged
         partial_update_model.currency = ActiveValue::Set("EUR".to_string()); // Should update
         partial_update_model.notes = ActiveValue::Set(Some("Partial update test".to_string())); // Should update
@@ -212,7 +212,7 @@ mod purchase_orders_service_tests {
         assert_eq!(updated_partial_po.supplier_id, Some(1));
         assert_eq!(updated_partial_po.order_date, today); // Should remain unchanged
         assert_eq!(updated_partial_po.delivery_date, None); // Should update to None
-        assert_eq!(updated_partial_po.status, "completed".to_string());
+        assert_eq!(updated_partial_po.status, PurchaseOrderStatus::Confirmed);
         assert_eq!(updated_partial_po.total_amount, Some(Decimal::from(1000))); // Should remain unchanged
         assert_eq!(updated_partial_po.currency, "EUR".to_string());
         assert_eq!(updated_partial_po.notes, Some("Partial update test".to_string()));
@@ -224,7 +224,7 @@ mod purchase_orders_service_tests {
         full_update_model.supplier_id = ActiveValue::Set(Some(2));
         full_update_model.order_date = ActiveValue::Set(today);
         full_update_model.delivery_date = ActiveValue::Set(Some(delivery));
-        full_update_model.status = ActiveValue::Set("shipped".to_string());
+        full_update_model.status = ActiveValue::Set(PurchaseOrderStatus::Received);
         full_update_model.total_amount = ActiveValue::Set(Some(Decimal::from(2000)));
         full_update_model.currency = ActiveValue::Set("GBP".to_string());
         full_update_model.notes = ActiveValue::Set(Some("Full update test".to_string()));
@@ -239,7 +239,7 @@ mod purchase_orders_service_tests {
         assert_eq!(updated_full_po.supplier_id, Some(2));
         assert_eq!(updated_full_po.order_date, today);
         assert_eq!(updated_full_po.delivery_date, Some(delivery));
-        assert_eq!(updated_full_po.status, "shipped".to_string());
+        assert_eq!(updated_full_po.status, PurchaseOrderStatus::Received);
         assert_eq!(updated_full_po.total_amount, Some(Decimal::from(2000)));
         assert_eq!(updated_full_po.currency, "GBP".to_string());
         assert_eq!(updated_full_po.notes, Some("Full update test".to_string()));
@@ -251,7 +251,7 @@ mod purchase_orders_service_tests {
         none_update_model.supplier_id = ActiveValue::Set(None); // Should update to None
         none_update_model.order_date = ActiveValue::Set(today);
         none_update_model.delivery_date = ActiveValue::Set(None); // Should update to None
-        none_update_model.status = ActiveValue::Set("cancelled".to_string());
+        none_update_model.status = ActiveValue::Set(PurchaseOrderStatus::Cancelled);
         none_update_model.total_amount = ActiveValue::Set(Some(Decimal::from(3000)));
         none_update_model.currency = ActiveValue::Set("CAD".to_string());
         none_update_model.notes = ActiveValue::Set(None); // Should update to None
@@ -266,7 +266,7 @@ mod purchase_orders_service_tests {
         assert_eq!(updated_none_po.supplier_id, None); // Should update to None
         assert_eq!(updated_none_po.order_date, today);
         assert_eq!(updated_none_po.delivery_date, None); // Should update to None
-        assert_eq!(updated_none_po.status, "cancelled".to_string());
+        assert_eq!(updated_none_po.status, PurchaseOrderStatus::Cancelled);
         assert_eq!(updated_none_po.total_amount, Some(Decimal::from(3000)));
         assert_eq!(updated_none_po.currency, "CAD".to_string());
         assert_eq!(updated_none_po.notes, None); // Should update to None
@@ -300,7 +300,7 @@ mod purchase_orders_service_tests {
             supplier_id: None,
             order_date: today,
             delivery_date: Some(delivery),
-            status: "pending".to_string(),
+            status: PurchaseOrderStatus::Open,
             total_amount: Some(Decimal::from(1000)),
             currency: "USD".to_string(),
             notes: Some("Test nonexistent order".to_string()),

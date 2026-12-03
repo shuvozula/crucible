@@ -10,7 +10,7 @@ use rust_decimal::Decimal;
 #[cfg(test)]
 mod manufacturing_orders_service_tests {
     use super::*;
-    use crucible_backend::models::{manufacturing_orders, assets, work_orders, products, work_centers, users, production_runs};
+    use crucible_backend::models::{manufacturing_orders, manufacturing_orders::ManufacturingOrderStatus, assets, work_orders, products, work_centers, users, production_runs};
     use crucible_backend::services::manufacturing_orders_service;
     use sea_orm::{ActiveValue, IntoActiveModel, ModelTrait};
 
@@ -59,7 +59,7 @@ mod manufacturing_orders_service_tests {
             product_id: None,
             asset_id: None,
             quantity: Decimal::from(100),
-            status: "pending".to_string(),
+            status: ManufacturingOrderStatus::Pending,
             planned_start_date: None,
             planned_end_date: None,
             actual_start_date: None,
@@ -81,7 +81,7 @@ mod manufacturing_orders_service_tests {
             .await
             .expect("Failed to create manufacturing order");
         assert_eq!(mo.mo_number, "MO-001");
-        assert_eq!(mo.status, "pending");
+        assert_eq!(mo.status, ManufacturingOrderStatus::Pending);
         assert_eq!(mo.quantity, Decimal::from(100));
 
         // 3. Exercise all 6 `Related` implementations in `models/manufacturing_orders.rs`
@@ -101,7 +101,7 @@ mod manufacturing_orders_service_tests {
         // 5. Mutate `model`, convert to `ActiveModel`, and mark updated fields as `ActiveValue::Set`
         model.id = mo.id;
         model.mo_number = "MO-002".to_string();
-        model.status = "completed".to_string();
+        model.status = ManufacturingOrderStatus::Completed;
         model.quantity = Decimal::from(150);
 
         let mut update_active = model.clone().into_active_model();
@@ -115,13 +115,13 @@ mod manufacturing_orders_service_tests {
         assert!(updated.is_some());
         let updated_mo = updated.unwrap();
         assert_eq!(updated_mo.mo_number, "MO-002");
-        assert_eq!(updated_mo.status, "completed");
+        assert_eq!(updated_mo.status, ManufacturingOrderStatus::Completed);
         assert_eq!(updated_mo.quantity, Decimal::from(150));
 
         // 6. Test edge case: update with empty strings
         model.mo_number = "".to_string();
         model.notes = Some("".to_string());
-        model.status = "".to_string();
+        // Status is now an enum and cannot be empty string
 
         let mut update_active_empty = model.clone().into_active_model();
         update_active_empty.mo_number = ActiveValue::Set(model.mo_number);
@@ -166,7 +166,7 @@ mod manufacturing_orders_service_tests {
             product_id: None,
             asset_id: None,
             quantity: Decimal::from(200),
-            status: "pending".to_string(),
+            status: ManufacturingOrderStatus::Pending,
             planned_start_date: None,
             planned_end_date: None,
             actual_start_date: None,
@@ -202,7 +202,7 @@ mod manufacturing_orders_service_tests {
         assert_eq!(updated_mo.mo_number, "MO-003-PARTIAL");
         assert_eq!(updated_mo.quantity, Decimal::from(250));
         // Status should remain the same as originally set
-        assert_eq!(updated_mo.status, "pending");
+        assert_eq!(updated_mo.status, ManufacturingOrderStatus::Pending);
 
         // Test 2: Update with all fields set to None/NotSet (should preserve existing values)
         let mut no_update_model = model.clone().into_active_model();
@@ -218,7 +218,7 @@ mod manufacturing_orders_service_tests {
         // All fields should remain unchanged
         assert_eq!(updated_no_mo.mo_number, "MO-003-PARTIAL");
         assert_eq!(updated_no_mo.quantity, Decimal::from(250));
-        assert_eq!(updated_no_mo.status, "pending");
+        assert_eq!(updated_no_mo.status, ManufacturingOrderStatus::Pending);
 
         // Clean up
         let deleted = manufacturing_orders_service::delete_manufacturing_order(db, mo.id)
@@ -245,7 +245,7 @@ mod manufacturing_orders_service_tests {
             product_id: None,
             asset_id: None,
             quantity: Decimal::from(300),
-            status: "pending".to_string(),
+            status: ManufacturingOrderStatus::Pending,
             planned_start_date: None,
             planned_end_date: None,
             actual_start_date: None,
@@ -314,7 +314,7 @@ mod manufacturing_orders_service_tests {
             product_id: None,
             asset_id: None,
             quantity: Decimal::from(400),
-            status: "pending".to_string(),
+            status: ManufacturingOrderStatus::Pending,
             planned_start_date: None,
             planned_end_date: None,
             actual_start_date: None,
@@ -359,7 +359,7 @@ mod manufacturing_orders_service_tests {
         // All fields should remain unchanged
         assert_eq!(updated_no_mo.mo_number, "MO-005");
         assert_eq!(updated_no_mo.quantity, Decimal::from(400));
-        assert_eq!(updated_no_mo.status, "pending");
+        assert_eq!(updated_no_mo.status, ManufacturingOrderStatus::Pending);
 
         // Test 2: Update with only some fields set to None/NotSet
         let mut partial_update_model = model.clone().into_active_model();
@@ -367,7 +367,7 @@ mod manufacturing_orders_service_tests {
         partial_update_model.work_order_id = ActiveValue::NotSet; // Should remain None
         partial_update_model.asset_id = ActiveValue::Set(Some(123)); // Should update to 123
         partial_update_model.quantity = ActiveValue::NotSet; // Should remain unchanged (400)
-        partial_update_model.status = ActiveValue::Set("in_progress".to_string()); // Should update
+        partial_update_model.status = ActiveValue::Set(ManufacturingOrderStatus::InProgress); // Should update
         partial_update_model.planned_start_date = ActiveValue::NotSet; // Should remain None
         partial_update_model.planned_end_date = ActiveValue::Set(Some(now.date())); // Should update to current date
         partial_update_model.actual_start_date = ActiveValue::NotSet; // Should remain None
@@ -385,7 +385,7 @@ mod manufacturing_orders_service_tests {
         assert_eq!(updated_partial_mo.work_order_id, None);
         assert_eq!(updated_partial_mo.asset_id, Some(123));
         assert_eq!(updated_partial_mo.quantity, Decimal::from(400)); // Should remain unchanged
-        assert_eq!(updated_partial_mo.status, "in_progress");
+        assert_eq!(updated_partial_mo.status, ManufacturingOrderStatus::InProgress);
         assert_eq!(updated_partial_mo.planned_start_date, None);
         assert_eq!(updated_partial_mo.planned_end_date, Some(now.date()));
         assert_eq!(updated_partial_mo.actual_start_date, None);
@@ -400,7 +400,7 @@ mod manufacturing_orders_service_tests {
         full_update_model.work_order_id = ActiveValue::Set(Some(456));
         full_update_model.asset_id = ActiveValue::Set(Some(789));
         full_update_model.quantity = ActiveValue::Set(Decimal::from(500));
-        full_update_model.status = ActiveValue::Set("completed".to_string());
+        full_update_model.status = ActiveValue::Set(ManufacturingOrderStatus::Completed);
         full_update_model.planned_start_date = ActiveValue::Set(Some(now.date()));
         full_update_model.planned_end_date = ActiveValue::Set(Some(now.date()));
         full_update_model.actual_start_date = ActiveValue::Set(Some(now));
@@ -418,7 +418,7 @@ mod manufacturing_orders_service_tests {
         assert_eq!(updated_full_mo.work_order_id, Some(456));
         assert_eq!(updated_full_mo.asset_id, Some(789));
         assert_eq!(updated_full_mo.quantity, Decimal::from(500));
-        assert_eq!(updated_full_mo.status, "completed");
+        assert_eq!(updated_full_mo.status, ManufacturingOrderStatus::Completed);
         assert_eq!(updated_full_mo.planned_start_date, Some(now.date()));
         assert_eq!(updated_full_mo.planned_end_date, Some(now.date()));
         assert_eq!(updated_full_mo.actual_start_date, Some(now));

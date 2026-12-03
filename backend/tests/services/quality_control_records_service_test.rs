@@ -10,7 +10,7 @@ use rstest::*;
 mod quality_control_records_service_tests {
     use super::*;
     use crucible_backend::models::{
-        assets, production_runs, products, quality_control_records, suppliers, users,
+        assets, production_runs, products, quality_control_records, quality_control_records::QualityControlStatus, suppliers, users,
     };
     use crucible_backend::services::quality_control_records_service;
     use sea_orm::{ActiveValue, IntoActiveModel, ModelTrait};
@@ -67,7 +67,7 @@ mod quality_control_records_service_tests {
             supplier_id: None,
             inspection_date: today,
             inspector_id: None,
-            status: "pending".to_string(),
+            status: QualityControlStatus::Pending,
             findings: Some("All checks passed".to_string()),
             corrective_actions: None,
             created_at: now,
@@ -83,7 +83,7 @@ mod quality_control_records_service_tests {
         let record = quality_control_records_service::create_quality_control_record(db, &active_model)
             .await
             .expect("Failed to create quality control record");
-        assert_eq!(record.status, "pending");
+        assert_eq!(record.status, QualityControlStatus::Pending);
         assert_eq!(record.findings, Some("All checks passed".to_string()));
 
         // 3. Exercise all 5 `Related` implementations in `models/quality_control_records.rs`
@@ -102,7 +102,7 @@ mod quality_control_records_service_tests {
 
         // 5. Mutate `model`, convert to `ActiveModel`, and mark updated fields as `ActiveValue::Set`
         model.id = record.id;
-        model.status = "passed".to_string();
+        model.status = QualityControlStatus::Passed;
         model.findings = Some("Updated findings".to_string());
 
         let mut update_active = model.clone().into_active_model();
@@ -118,7 +118,7 @@ mod quality_control_records_service_tests {
         .expect("Failed to update quality control record");
         assert!(updated.is_some());
         let updated_record = updated.unwrap();
-        assert_eq!(updated_record.status, "passed");
+        assert_eq!(updated_record.status, QualityControlStatus::Passed);
         assert_eq!(updated_record.findings, Some("Updated findings".to_string()));
 
         // 6. Delete the quality control record
@@ -151,7 +151,7 @@ mod quality_control_records_service_tests {
             supplier_id: None,
             inspection_date: today,
             inspector_id: None,
-            status: "pending".to_string(),
+            status: QualityControlStatus::Pending,
             findings: Some("Initial findings".to_string()),
             corrective_actions: None,
             created_at: now,
@@ -189,23 +189,23 @@ mod quality_control_records_service_tests {
         assert!(updated_no.is_some());
         let updated_no_record = updated_no.unwrap();
         // All fields should remain unchanged
-        assert_eq!(updated_no_record.status, "pending".to_string());
+        assert_eq!(updated_no_record.status, QualityControlStatus::Pending);
         assert_eq!(updated_no_record.findings, Some("Initial findings".to_string()));
 
-        // Test 2: Update with empty string status (valid boundary condition)
-        let mut empty_status_model = model.clone().into_active_model();
-        empty_status_model.status = ActiveValue::Set("".to_string());
+        // Test 2: Update with default status
+        let mut default_status_model = model.clone().into_active_model();
+        default_status_model.status = ActiveValue::Set(QualityControlStatus::Pending);
 
-        let updated_empty = quality_control_records_service::update_quality_control_record(
+        let updated_default = quality_control_records_service::update_quality_control_record(
             db,
             record.id,
-            &empty_status_model,
+            &default_status_model,
         )
         .await
-        .expect("Failed to update with empty status");
-        assert!(updated_empty.is_some());
-        let updated_empty_record = updated_empty.unwrap();
-        assert_eq!(updated_empty_record.status, "".to_string());
+        .expect("Failed to update with default status");
+        assert!(updated_default.is_some());
+        let updated_default_record = updated_default.unwrap();
+        assert_eq!(updated_default_record.status, QualityControlStatus::Pending);
 
         // Test 3: Update with null values for optional fields
         let mut null_fields_model = model.clone().into_active_model();
@@ -230,11 +230,10 @@ mod quality_control_records_service_tests {
         assert_eq!(updated_nulls_record.supplier_id, None);
         assert_eq!(updated_nulls_record.inspector_id, None);
 
-        // Test 4: Update with valid status values
-        let valid_statuses = vec!["passed", "failed", "pending", "in_progress"];
-        for status in valid_statuses {
+        // Test 4: Update with valid status enum values
+        for (_status_label, status_val) in [("Passed", QualityControlStatus::Passed), ("Failed", QualityControlStatus::Failed), ("Pending", QualityControlStatus::Pending)] {
             let mut status_model = model.clone().into_active_model();
-            status_model.status = ActiveValue::Set(status.to_string());
+            status_model.status = ActiveValue::Set(status_val);
 
             let updated_status = quality_control_records_service::update_quality_control_record(
                 db,
@@ -245,7 +244,7 @@ mod quality_control_records_service_tests {
             .expect("Failed to update with valid status");
             assert!(updated_status.is_some());
             let updated_status_record = updated_status.unwrap();
-            assert_eq!(updated_status_record.status, status.to_string());
+            assert_eq!(updated_status_record.status, status_val);
         }
 
         // Test 5: Update with long findings text (boundary condition)

@@ -10,7 +10,7 @@ use std::str::FromStr;
 #[cfg(test)]
 mod assets_service_tests {
     use super::*;
-    use crucible_backend::models::{assets, mboms, products, work_orders};
+    use crucible_backend::models::{assets, assets::{AssetStatus, ProcurementType}, mboms, products, work_orders};
     use crucible_backend::services::assets_service;
     use sea_orm::{ActiveValue, IntoActiveModel, ModelTrait};
 
@@ -63,7 +63,10 @@ mod assets_service_tests {
             unit_of_measure_id: None,
             weight: None,
             dimensions: None,
-            status: "design_draft".to_string(),
+            status: AssetStatus::DesignDraft,
+            procurement_type: ProcurementType::Make,
+            vendor_id: None,
+            version_id: None,
             created_at: now,
             updated_at: now,
         };
@@ -80,7 +83,7 @@ mod assets_service_tests {
             .expect("Failed to create Asset");
         assert_eq!(asset.asset_code, "ASSET-001");
         assert_eq!(asset.name, "Test Asset");
-        assert_eq!(asset.status, "design_draft");
+        assert_eq!(asset.status, AssetStatus::DesignDraft);
 
         // 3. Exercise all 3 `Model` relations (covers `Related::to()` inside `models/assets.rs`)
         assert!(asset.find_related(mboms::Entity).all(db).await.unwrap().is_empty());
@@ -96,7 +99,7 @@ mod assets_service_tests {
         model.id = asset.id;
         model.name = "Updated Asset".to_string();
         model.description = Some("Updated description".to_string());
-        model.status = "design_under_review".to_string();
+        model.status = AssetStatus::DesignUnderReview;
         model.category = Some("Updated Category".to_string());
         model.unit_of_measure_id = None;
         model.weight = Some(rust_decimal::Decimal::from_str("999.99").unwrap());
@@ -114,7 +117,7 @@ mod assets_service_tests {
         assert!(updated.is_ok());
         let updated_asset = updated.unwrap().unwrap();
         assert_eq!(updated_asset.name, "Updated Asset");
-        assert_eq!(updated_asset.status, "design_under_review");
+        assert_eq!(updated_asset.status, AssetStatus::DesignUnderReview);
         assert_eq!(updated_asset.category, Some("Updated Category".to_string()));
         assert_eq!(updated_asset.unit_of_measure_id, None);
         assert_eq!(updated_asset.weight, Some(rust_decimal::Decimal::from_str("999.99").unwrap()));
@@ -130,7 +133,10 @@ mod assets_service_tests {
             unit_of_measure_id: None,
             weight: updated_asset.weight,
             dimensions: Some("updated dimensions".to_string()),
-            status: "".to_string(),
+            status: AssetStatus::DesignDraft,
+            procurement_type: ProcurementType::Make,
+            vendor_id: None,
+            version_id: None,
             created_at: updated_asset.created_at,
             updated_at: updated_asset.updated_at,
         };
@@ -180,7 +186,10 @@ mod assets_service_tests {
             unit_of_measure_id: ActiveValue::NotSet,
             weight: ActiveValue::NotSet,
             dimensions: ActiveValue::NotSet,
-            status: ActiveValue::Set("design_draft".to_string()),
+            status: ActiveValue::Set(AssetStatus::DesignDraft),
+            procurement_type: Default::default(),
+            vendor_id: ActiveValue::NotSet,
+            version_id: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -190,7 +199,7 @@ mod assets_service_tests {
             .expect("Failed to create minimal asset");
         assert_eq!(asset.asset_code, "MINIMAL-001");
         assert_eq!(asset.name, "Minimal Asset");
-        assert_eq!(asset.status, "design_draft");
+        assert_eq!(asset.status, AssetStatus::DesignDraft);
         assert!(asset.product_id.is_none());
         assert!(asset.description.is_none());
         assert!(asset.category.is_none());
@@ -224,7 +233,10 @@ mod assets_service_tests {
             unit_of_measure_id: ActiveValue::NotSet,
             weight: ActiveValue::NotSet,
             dimensions: ActiveValue::Set(Some("".to_string())),
-            status: ActiveValue::Set("design_draft".to_string()),
+            status: ActiveValue::Set(AssetStatus::DesignDraft),
+            procurement_type: Default::default(),
+            vendor_id: ActiveValue::NotSet,
+            version_id: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -264,7 +276,10 @@ mod assets_service_tests {
             unit_of_measure_id: ActiveValue::Set(Some(1)),
             weight: ActiveValue::Set(Some(rust_decimal::Decimal::from_str("1500.75").unwrap())),
             dimensions: ActiveValue::Set(Some("1200x800x1500mm".to_string())),
-            status: ActiveValue::Set("design_draft".to_string()),
+            status: ActiveValue::Set(AssetStatus::DesignDraft),
+            procurement_type: Default::default(),
+            vendor_id: ActiveValue::NotSet,
+            version_id: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -279,7 +294,7 @@ mod assets_service_tests {
         assert_eq!(asset.unit_of_measure_id, Some(1));
         assert_eq!(asset.weight, Some(rust_decimal::Decimal::from_str("1500.75").unwrap()));
         assert_eq!(asset.dimensions, Some("1200x800x1500mm".to_string()));
-        assert_eq!(asset.status, "design_draft");
+        assert_eq!(asset.status, AssetStatus::DesignDraft);
 
         // Clean up
         let _ = assets_service::delete_asset(db, asset.id).await;
@@ -306,7 +321,10 @@ mod assets_service_tests {
             unit_of_measure_id: ActiveValue::NotSet,
             weight: ActiveValue::NotSet,
             dimensions: ActiveValue::NotSet,
-            status: ActiveValue::Set("design_under_review".to_string()),
+            status: ActiveValue::Set(AssetStatus::DesignUnderReview),
+            procurement_type: Default::default(),
+            vendor_id: ActiveValue::NotSet,
+            version_id: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -314,7 +332,7 @@ mod assets_service_tests {
         let asset = assets_service::create_asset(db, &active_model)
             .await
             .expect("Failed to create design_under_review asset");
-        assert_eq!(asset.status, "design_under_review");
+        assert_eq!(asset.status, AssetStatus::DesignUnderReview);
 
         // Clean up
         let _ = assets_service::delete_asset(db, asset.id).await;
@@ -341,7 +359,10 @@ mod assets_service_tests {
             unit_of_measure_id: ActiveValue::NotSet,
             weight: ActiveValue::NotSet,
             dimensions: ActiveValue::NotSet,
-            status: ActiveValue::Set("obsolete_design".to_string()),
+            status: ActiveValue::Set(AssetStatus::ObsoleteDesign),
+            procurement_type: Default::default(),
+            vendor_id: ActiveValue::NotSet,
+            version_id: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -349,7 +370,7 @@ mod assets_service_tests {
         let asset = assets_service::create_asset(db, &active_model)
             .await
             .expect("Failed to create obsolete_design asset");
-        assert_eq!(asset.status, "obsolete_design");
+        assert_eq!(asset.status, AssetStatus::ObsoleteDesign);
 
         // Clean up
         let _ = assets_service::delete_asset(db, asset.id).await;
@@ -376,7 +397,10 @@ mod assets_service_tests {
             unit_of_measure_id: ActiveValue::NotSet,
             weight: ActiveValue::Set(Some(rust_decimal::Decimal::from_str("2500.75").unwrap())),
             dimensions: ActiveValue::NotSet,
-            status: ActiveValue::Set("design_draft".to_string()),
+            status: ActiveValue::Set(AssetStatus::DesignDraft),
+            procurement_type: Default::default(),
+            vendor_id: ActiveValue::NotSet,
+            version_id: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };

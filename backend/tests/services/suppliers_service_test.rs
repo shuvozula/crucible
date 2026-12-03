@@ -9,7 +9,7 @@ use rstest::*;
 #[cfg(test)]
 mod suppliers_service_tests {
     use super::*;
-    use crucible_backend::models::{purchase_orders, suppliers};
+    use crucible_backend::models::{purchase_orders, suppliers, suppliers::SupplierStatus};
     use crucible_backend::services::suppliers_service;
     use sea_orm::{ActiveValue, IntoActiveModel, ModelTrait};
 
@@ -65,7 +65,7 @@ mod suppliers_service_tests {
             state: Some("CA".to_string()),
             zip_code: Some("90501".to_string()),
             country: Some("USA".to_string()),
-            status: "active".to_string(),
+            status: SupplierStatus::Active,
             created_at: now,
             updated_at: now,
         };
@@ -80,7 +80,7 @@ mod suppliers_service_tests {
             .await
             .expect("Failed to create supplier");
         assert_eq!(supplier.name, "Acme Industrial Supply");
-        assert_eq!(supplier.status, "active");
+        assert_eq!(supplier.status, SupplierStatus::Active);
 
         // 3. Exercise `Related<purchase_orders::Entity>` in `models/suppliers.rs`
         assert!(supplier.find_related(purchase_orders::Entity).all(db).await.unwrap().is_empty());
@@ -102,7 +102,7 @@ mod suppliers_service_tests {
         model.state = Some("CA".to_string());
         model.zip_code = Some("90001".to_string());
         model.country = Some("USA".to_string());
-        model.status = "inactive".to_string();
+        model.status = SupplierStatus::Inactive;
 
         let mut update_active = model.clone().into_active_model();
         update_active.name = ActiveValue::Set(model.name);
@@ -122,7 +122,7 @@ mod suppliers_service_tests {
         assert!(updated.is_some());
         let updated_supplier = updated.unwrap();
         assert_eq!(updated_supplier.name, "Updated Acme Supply");
-        assert_eq!(updated_supplier.status, "inactive");
+        assert_eq!(updated_supplier.status, SupplierStatus::Inactive);
 
         // 6. Test update on non-existent ID returns Ok(None)
         let missing_update = suppliers_service::update_supplier(db, 999999, &update_active)

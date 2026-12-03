@@ -2,6 +2,48 @@ use serde::{Deserialize, Serialize};
 use chrono::NaiveDateTime;
 use sea_orm::{entity::prelude::*, sea_query::value::prelude::rust_decimal};
 
+/// Manufacturing order status values matching the PostgreSQL `manufacturing_order_status_type` ENUM.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, EnumIter, DeriveActiveEnum)]
+#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "manufacturing_order_status_type")]
+pub enum ManufacturingOrderStatus {
+    #[sea_orm(string_value = "pending")]
+    Pending,
+    #[sea_orm(string_value = "approved")]
+    Approved,
+    #[sea_orm(string_value = "in_progress")]
+    InProgress,
+    #[sea_orm(string_value = "completed")]
+    Completed,
+    #[sea_orm(string_value = "cancelled")]
+    Cancelled,
+}
+
+impl std::fmt::Display for ManufacturingOrderStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ManufacturingOrderStatus::Pending => write!(f, "pending"),
+            ManufacturingOrderStatus::Approved => write!(f, "approved"),
+            ManufacturingOrderStatus::InProgress => write!(f, "in_progress"),
+            ManufacturingOrderStatus::Completed => write!(f, "completed"),
+            ManufacturingOrderStatus::Cancelled => write!(f, "cancelled"),
+        }
+    }
+}
+
+impl std::str::FromStr for ManufacturingOrderStatus {
+    type Err = ();
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "pending" => Ok(ManufacturingOrderStatus::Pending),
+            "approved" => Ok(ManufacturingOrderStatus::Approved),
+            "in_progress" => Ok(ManufacturingOrderStatus::InProgress),
+            "completed" => Ok(ManufacturingOrderStatus::Completed),
+            "cancelled" => Ok(ManufacturingOrderStatus::Cancelled),
+            _ => Err(()),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "manufacturing_orders")]
 pub struct Model {
@@ -12,7 +54,7 @@ pub struct Model {
     pub product_id: Option<i32>,
     pub asset_id: Option<i32>,
     pub quantity: rust_decimal::Decimal,
-    pub status: String, // 'draft', 'approved', 'in_progress', 'completed', 'cancelled'
+    pub status: ManufacturingOrderStatus,
     pub planned_start_date: Option<chrono::NaiveDate>,
     pub planned_end_date: Option<chrono::NaiveDate>,
     pub actual_start_date: Option<NaiveDateTime>,
@@ -108,7 +150,7 @@ pub struct CreateManufacturingOrder {
     pub work_order_id: Option<i32>,
     pub asset_id: Option<i32>,
     pub quantity: rust_decimal::Decimal,
-    pub status: String,
+    pub status: ManufacturingOrderStatus,
     pub planned_start_date: Option<chrono::NaiveDate>,
     pub planned_end_date: Option<chrono::NaiveDate>,
     pub work_center_id: Option<i32>,
@@ -122,7 +164,7 @@ pub struct UpdateManufacturingOrder {
     pub work_order_id: Option<i32>,
     pub asset_id: Option<i32>,
     pub quantity: Option<rust_decimal::Decimal>,
-    pub status: Option<String>,
+    pub status: Option<ManufacturingOrderStatus>,
     pub planned_start_date: Option<chrono::NaiveDate>,
     pub planned_end_date: Option<chrono::NaiveDate>,
     pub actual_start_date: Option<NaiveDateTime>,

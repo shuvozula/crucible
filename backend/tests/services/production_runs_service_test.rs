@@ -12,7 +12,7 @@ mod production_runs_service_tests {
     use super::*;
     use chrono::SubsecRound;
 use crucible_backend::models::{
-        manufacturing_orders, production_runs, users, work_centers,
+        manufacturing_orders, production_runs, production_runs::ProductionRunStatus, users, work_centers,
     };
     use crucible_backend::services::production_runs_service;
     use sea_orm::{ActiveValue, IntoActiveModel, ModelTrait};
@@ -66,7 +66,7 @@ use crucible_backend::models::{
             start_time: None,
             end_time: None,
             actual_quantity: Some(Decimal::from(100)),
-            status: "completed".to_string(),
+            status: ProductionRunStatus::Completed,
             notes: Some("Test production run".to_string()),
             created_at: now,
             updated_at: now,
@@ -81,7 +81,7 @@ use crucible_backend::models::{
         let run = production_runs_service::create_production_run(db, &active_model)
             .await
             .expect("Failed to create production run");
-        assert_eq!(run.status, "completed");
+        assert_eq!(run.status, ProductionRunStatus::Completed);
         assert_eq!(run.actual_quantity, Some(Decimal::from(100)));
 
         // 3. Exercise all 3 `Related` implementations in `models/production_runs.rs`
@@ -97,7 +97,7 @@ use crucible_backend::models::{
 
         // 5. Mutate `model`, convert to `ActiveModel`, and mark updated fields as `ActiveValue::Set`
         model.id = run.id;
-        model.status = "in_progress".to_string();
+        model.status = ProductionRunStatus::InProgress;
         model.actual_quantity = Some(Decimal::from(150));
 
         let mut update_active = model.clone().into_active_model();
@@ -109,7 +109,7 @@ use crucible_backend::models::{
             .expect("Failed to update production run");
         assert!(updated.is_some());
         let updated_run = updated.unwrap();
-        assert_eq!(updated_run.status, "in_progress");
+        assert_eq!(updated_run.status, ProductionRunStatus::InProgress);
         assert_eq!(updated_run.actual_quantity, Some(Decimal::from(150)));
 
         // 6. Delete the production run
@@ -139,7 +139,7 @@ use crucible_backend::models::{
             start_time: None,
             end_time: None,
             actual_quantity: Some(Decimal::from(100)),
-            status: "completed".to_string(),
+            status: ProductionRunStatus::Completed,
             notes: Some("Test boundary conditions".to_string()),
             created_at: now,
             updated_at: now,
@@ -175,7 +175,7 @@ use crucible_backend::models::{
         assert_eq!(updated_no_run.work_center_id, None);
         assert_eq!(updated_no_run.operator_id, None);
         assert_eq!(updated_no_run.actual_quantity, Some(Decimal::from(100)));
-        assert_eq!(updated_no_run.status, "completed");
+        assert_eq!(updated_no_run.status, ProductionRunStatus::Completed);
         assert_eq!(updated_no_run.notes, Some("Test boundary conditions".to_string()));
 
         // Test 2: Update with only some fields set to NotSet
@@ -186,7 +186,7 @@ use crucible_backend::models::{
         partial_update_model.start_time = ActiveValue::Set(Some(now)); // Should update to now
         partial_update_model.end_time = ActiveValue::NotSet; // Should remain unchanged (None)
         partial_update_model.actual_quantity = ActiveValue::Set(Some(Decimal::from(200))); // Should update to 200
-        partial_update_model.status = ActiveValue::Set("in_progress".to_string()); // Should update to "in_progress"
+        partial_update_model.status = ActiveValue::Set(ProductionRunStatus::InProgress); // Should update to "in_progress"
         partial_update_model.notes = ActiveValue::Set(Some("Partial update test".to_string())); // Should update
 
         let updated_partial = production_runs_service::update_production_run(db, run.id, &partial_update_model)
@@ -200,7 +200,7 @@ use crucible_backend::models::{
         assert_eq!(updated_partial_run.start_time, Some(now));
         assert_eq!(updated_partial_run.end_time, None); // Should remain unchanged
         assert_eq!(updated_partial_run.actual_quantity, Some(Decimal::from(200)));
-        assert_eq!(updated_partial_run.status, "in_progress");
+        assert_eq!(updated_partial_run.status, ProductionRunStatus::InProgress);
         assert_eq!(updated_partial_run.notes, Some("Partial update test".to_string()));
 
         // Test 3: Update with all fields set to valid values
@@ -211,7 +211,7 @@ use crucible_backend::models::{
         full_update_model.start_time = ActiveValue::Set(Some(now));
         full_update_model.end_time = ActiveValue::Set(Some(now));
         full_update_model.actual_quantity = ActiveValue::Set(Some(Decimal::from(300)));
-        full_update_model.status = ActiveValue::Set("completed".to_string());
+        full_update_model.status = ActiveValue::Set(ProductionRunStatus::Completed);
         full_update_model.notes = ActiveValue::Set(Some("Full update test".to_string()));
 
         let updated_full = production_runs_service::update_production_run(db, run.id, &full_update_model)
@@ -225,7 +225,7 @@ use crucible_backend::models::{
         assert_eq!(updated_full_run.start_time, Some(now));
         assert_eq!(updated_full_run.end_time, Some(now));
         assert_eq!(updated_full_run.actual_quantity, Some(Decimal::from(300)));
-        assert_eq!(updated_full_run.status, "completed");
+        assert_eq!(updated_full_run.status, ProductionRunStatus::Completed);
         assert_eq!(updated_full_run.notes, Some("Full update test".to_string()));
 
         // Test 4: Update with specific fields set to None
@@ -269,7 +269,7 @@ use crucible_backend::models::{
             start_time: None,
             end_time: None,
             actual_quantity: Some(Decimal::from(100)),
-            status: "completed".to_string(),
+            status: ProductionRunStatus::Completed,
             notes: Some("Test nonexistent run".to_string()),
             created_at: Utc::now().naive_utc(),
             updated_at: Utc::now().naive_utc(),

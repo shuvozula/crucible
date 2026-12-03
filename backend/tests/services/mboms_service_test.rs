@@ -10,6 +10,7 @@ use crate::common::{test_db, TestDb};
 mod mboms_service_tests {
     use super::*;
     use crucible_backend::models::{assets, mbom_items, mboms, products};
+    use crucible_backend::models::mboms::MbomStatus;
     use crucible_backend::services::mboms_service;
     use sea_orm::{ActiveValue, IntoActiveModel, ModelTrait};
 
@@ -59,7 +60,7 @@ mod mboms_service_tests {
             version: "1.0".to_string(),
             description: Some("Test MBOM".to_string()),
             effective_date: None,
-            status: "active".to_string(),
+            status: MbomStatus::Active,
             created_by: None,
             created_at: now,
             updated_at: now,
@@ -75,7 +76,7 @@ mod mboms_service_tests {
             .await
             .expect("Failed to create MBOM");
         assert_eq!(mbom.version, "1.0");
-        assert_eq!(mbom.status, "active");
+        assert_eq!(mbom.status, MbomStatus::Active);
 
         // 3. Exercise all 3 `Related` implementations in `models/mboms.rs`
         assert!(mbom.find_related(assets::Entity).all(db).await.unwrap().is_empty());
@@ -91,7 +92,7 @@ mod mboms_service_tests {
         // 5. Mutate `model`, convert to `ActiveModel`, and mark updated fields as `ActiveValue::Set`
         model.id = mbom.id;
         model.version = "2.0".to_string();
-        model.status = "inactive".to_string();
+        model.status = MbomStatus::Draft;
 
         let mut update_active = model.clone().into_active_model();
         update_active.version = ActiveValue::Set(model.version);
@@ -103,12 +104,12 @@ mod mboms_service_tests {
         assert!(updated.is_some());
         let updated_mbom = updated.unwrap();
         assert_eq!(updated_mbom.version, "2.0");
-        assert_eq!(updated_mbom.status, "inactive");
+        assert_eq!(updated_mbom.status, MbomStatus::Draft);
 
         // 6. Test edge case: update with empty strings
         model.version = "".to_string();
         model.description = Some("".to_string());
-        model.status = "".to_string();
+        model.status = MbomStatus::Draft;
 
         let mut update_active_empty = model.clone().into_active_model();
         update_active_empty.version = ActiveValue::Set(model.version);

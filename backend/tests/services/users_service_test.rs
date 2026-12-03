@@ -122,16 +122,17 @@ mod users_service_tests {
         let db = &test_db.db;
 
         // Test with valid boundary values for string fields (max length)
-        let long_string = "a".repeat(255); // Max length for most DB varchar fields
+        let long_password = "a".repeat(255); // Max length for password_hash (VARCHAR 255)
+        let long_dept = "a".repeat(100); // Max length for department (VARCHAR 100)
         let model_with_long_strings = users::ActiveModel {
             id: ActiveValue::NotSet,
             username: ActiveValue::Set("validuser".to_string()),
             email: ActiveValue::Set("test@example.com".to_string()),
-            password_hash: ActiveValue::Set(long_string.clone()), // Long password hash
+            password_hash: ActiveValue::Set(long_password), // Long password hash
             first_name: ActiveValue::Set(Some("Test".to_string())),
             last_name: ActiveValue::Set(Some("User".to_string())),
             role: ActiveValue::Set("operator".to_string()),
-            department: ActiveValue::Set(Some(long_string.clone())), // Long department name
+            department: ActiveValue::Set(Some(long_dept)), // Long department name (100 chars)
             is_active: ActiveValue::Set(true),
             created_at: ActiveValue::NotSet,
             updated_at: ActiveValue::NotSet,

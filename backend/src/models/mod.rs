@@ -14,3 +14,6 @@ pub mod production_runs;
 pub mod quality_control_records;
 pub mod suppliers;
 pub mod products;
+pub mod vendors;
+pub mod reference_designators;
+pub mod asset_versions;

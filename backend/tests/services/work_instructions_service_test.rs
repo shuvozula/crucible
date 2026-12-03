@@ -10,7 +10,7 @@ use rstest::*;
 mod work_instructions_service_tests {
     use super::*;
     use crucible_backend::models::{
-        assets, products, work_instruction_steps, work_instructions,
+        assets, products, products::ProductStatus, work_instruction_steps, work_instructions, work_instructions::WorkInstructionStatus,
     };
     use crucible_backend::services::{products_service, work_instructions_service};
     use sea_orm::{ActiveValue, EntityTrait, IntoActiveModel, ModelTrait};
@@ -46,7 +46,7 @@ mod work_instructions_service_tests {
             description: ActiveValue::Set(Some("Test product for work instruction test".to_string())),
             product_code: ActiveValue::Set("PROD-TEST-001".to_string()),
             category: ActiveValue::Set(Some("Electronics".to_string())),
-            status: ActiveValue::Set("active".to_string()),
+            status: ActiveValue::Set(ProductStatus::Active),
             created_by: ActiveValue::Set(None),
             modified_by: ActiveValue::Set(None),
             created_at: ActiveValue::Set(Utc::now().naive_utc()),
@@ -64,7 +64,7 @@ mod work_instructions_service_tests {
             title: ActiveValue::Set("Test Work Instruction CRUD".to_string()),
             description: ActiveValue::Set(Some("Test work instruction for CRUD operations".to_string())),
             content: ActiveValue::Set(None),
-            status: ActiveValue::Set("draft".to_string()),
+            status: ActiveValue::Set(WorkInstructionStatus::Draft),
             created_by: ActiveValue::Set(None),
             approved_by: ActiveValue::Set(None),
             approved_at: ActiveValue::Set(None),
@@ -134,7 +134,7 @@ mod work_instructions_service_tests {
             description: ActiveValue::Set(Some("Test product for create test".to_string())),
             product_code: ActiveValue::Set("PROD-CREATE-001".to_string()),
             category: ActiveValue::Set(Some("Electronics".to_string())),
-            status: ActiveValue::Set("active".to_string()),
+            status: ActiveValue::Set(ProductStatus::Active),
             created_by: ActiveValue::Set(None),
             modified_by: ActiveValue::Set(None),
             created_at: ActiveValue::Set(Utc::now().naive_utc()),
@@ -152,7 +152,7 @@ mod work_instructions_service_tests {
             title: ActiveValue::Set("Test Work Instruction Create".to_string()),
             description: ActiveValue::Set(Some("Test work instruction for create operation".to_string())),
             content: ActiveValue::Set(None),
-            status: ActiveValue::Set("draft".to_string()),
+            status: ActiveValue::Set(WorkInstructionStatus::Draft),
             created_by: ActiveValue::Set(None),
             approved_by: ActiveValue::Set(None),
             approved_at: ActiveValue::Set(None),
@@ -193,7 +193,7 @@ mod work_instructions_service_tests {
             description: ActiveValue::Set(Some("Test product for null fields test".to_string())),
             product_code: ActiveValue::Set("PROD-NULL-001".to_string()),
             category: ActiveValue::Set(Some("Electronics".to_string())),
-            status: ActiveValue::Set("active".to_string()),
+            status: ActiveValue::Set(ProductStatus::Active),
             created_by: ActiveValue::Set(None),
             modified_by: ActiveValue::Set(None),
             created_at: ActiveValue::Set(Utc::now().naive_utc()),
@@ -211,7 +211,7 @@ mod work_instructions_service_tests {
             title: ActiveValue::Set("Work Instruction with Null Fields".to_string()),
             description: ActiveValue::Set(None), // This is null
             content: ActiveValue::Set(None), // This is null
-            status: ActiveValue::Set("draft".to_string()),
+            status: ActiveValue::Set(WorkInstructionStatus::Draft),
             created_by: ActiveValue::Set(None),
             approved_by: ActiveValue::Set(None),
             approved_at: ActiveValue::Set(None),
@@ -252,7 +252,7 @@ mod work_instructions_service_tests {
             description: ActiveValue::Set(Some("Test product for special characters test".to_string())),
             product_code: ActiveValue::Set("PROD-SPECIAL-001".to_string()),
             category: ActiveValue::Set(Some("Electronics".to_string())),
-            status: ActiveValue::Set("active".to_string()),
+            status: ActiveValue::Set(ProductStatus::Active),
             created_by: ActiveValue::Set(None),
             modified_by: ActiveValue::Set(None),
             created_at: ActiveValue::Set(Utc::now().naive_utc()),
@@ -270,7 +270,7 @@ mod work_instructions_service_tests {
             title: ActiveValue::Set("Work Instruction with Special Chars!@#$%^&*()".to_string()),
             description: ActiveValue::Set(Some("Test work instruction with special characters".to_string())),
             content: ActiveValue::Set(None),
-            status: ActiveValue::Set("draft".to_string()),
+            status: ActiveValue::Set(WorkInstructionStatus::Draft),
             created_by: ActiveValue::Set(None),
             approved_by: ActiveValue::Set(None),
             approved_at: ActiveValue::Set(None),
@@ -311,7 +311,7 @@ mod work_instructions_service_tests {
             description: ActiveValue::Set(Some("Test product for long description test".to_string())),
             product_code: ActiveValue::Set("PROD-LONG-001".to_string()),
             category: ActiveValue::Set(Some("Electronics".to_string())),
-            status: ActiveValue::Set("active".to_string()),
+            status: ActiveValue::Set(ProductStatus::Active),
             created_by: ActiveValue::Set(None),
             modified_by: ActiveValue::Set(None),
             created_at: ActiveValue::Set(Utc::now().naive_utc()),
@@ -331,7 +331,7 @@ mod work_instructions_service_tests {
             title: ActiveValue::Set("Work Instruction with Long Description".to_string()),
             description: ActiveValue::Set(Some(long_description.to_string())),
             content: ActiveValue::Set(None),
-            status: ActiveValue::Set("draft".to_string()),
+            status: ActiveValue::Set(WorkInstructionStatus::Draft),
             created_by: ActiveValue::Set(None),
             approved_by: ActiveValue::Set(None),
             approved_at: ActiveValue::Set(None),
@@ -373,7 +373,7 @@ mod work_instructions_service_tests {
             description: ActiveValue::Set(Some("Test product for update test".to_string())),
             product_code: ActiveValue::Set("PROD-UPDATE-001".to_string()),
             category: ActiveValue::Set(Some("Electronics".to_string())),
-            status: ActiveValue::Set("active".to_string()),
+            status: ActiveValue::Set(ProductStatus::Active),
             created_by: ActiveValue::Set(None),
             modified_by: ActiveValue::Set(None),
             created_at: ActiveValue::Set(Utc::now().naive_utc()),
@@ -391,7 +391,7 @@ mod work_instructions_service_tests {
             title: ActiveValue::Set("Original Title".to_string()),
             description: ActiveValue::Set(Some("Original description".to_string())),
             content: ActiveValue::Set(None),
-            status: ActiveValue::Set("draft".to_string()),
+            status: ActiveValue::Set(WorkInstructionStatus::Draft),
             created_by: ActiveValue::Set(None),
             approved_by: ActiveValue::Set(None),
             approved_at: ActiveValue::Set(None),
@@ -410,7 +410,7 @@ mod work_instructions_service_tests {
         update_data.version = ActiveValue::Set("1.0.1".to_string());
         update_data.title = ActiveValue::Set("Updated Title".to_string());
         update_data.description = ActiveValue::Set(Some("Updated description".to_string()));
-        update_data.status = ActiveValue::Set("published".to_string());
+        update_data.status = ActiveValue::Set(WorkInstructionStatus::Active);
 
         let result = work_instructions_service::update_work_instruction(db, created_work_instruction.id, &update_data).await;
         assert!(result.is_ok());
@@ -447,7 +447,7 @@ mod work_instructions_service_tests {
             title: ActiveValue::Set("Updated Title".to_string()),
             description: ActiveValue::Set(Some("Updated description".to_string())),
             content: ActiveValue::Set(None),
-            status: ActiveValue::Set("published".to_string()),
+            status: ActiveValue::Set(WorkInstructionStatus::Active),
             created_by: ActiveValue::Set(None),
             approved_by: ActiveValue::Set(None),
             approved_at: ActiveValue::Set(None),
@@ -480,7 +480,7 @@ mod work_instructions_service_tests {
             description: ActiveValue::Set(Some("Test product for delete test".to_string())),
             product_code: ActiveValue::Set("PROD-DELETE-001".to_string()),
             category: ActiveValue::Set(Some("Electronics".to_string())),
-            status: ActiveValue::Set("active".to_string()),
+            status: ActiveValue::Set(ProductStatus::Active),
             created_by: ActiveValue::Set(None),
             modified_by: ActiveValue::Set(None),
             created_at: ActiveValue::Set(Utc::now().naive_utc()),
@@ -498,7 +498,7 @@ mod work_instructions_service_tests {
             title: ActiveValue::Set("Test Work Instruction for Delete".to_string()),
             description: ActiveValue::Set(Some("Test work instruction for delete operation".to_string())),
             content: ActiveValue::Set(None),
-            status: ActiveValue::Set("draft".to_string()),
+            status: ActiveValue::Set(WorkInstructionStatus::Draft),
             created_by: ActiveValue::Set(None),
             approved_by: ActiveValue::Set(None),
             approved_at: ActiveValue::Set(None),
@@ -556,7 +556,7 @@ mod work_instructions_service_tests {
             description: ActiveValue::Set(Some("Test product for multiple records test".to_string())),
             product_code: ActiveValue::Set("PROD-MULTI-001".to_string()),
             category: ActiveValue::Set(Some("Electronics".to_string())),
-            status: ActiveValue::Set("active".to_string()),
+            status: ActiveValue::Set(ProductStatus::Active),
             created_by: ActiveValue::Set(None),
             modified_by: ActiveValue::Set(None),
             created_at: ActiveValue::Set(Utc::now().naive_utc()),
@@ -574,7 +574,7 @@ mod work_instructions_service_tests {
             title: ActiveValue::Set("Work Instruction 1".to_string()),
             description: ActiveValue::Set(Some("First test instruction".to_string())),
             content: ActiveValue::Set(None),
-            status: ActiveValue::Set("draft".to_string()),
+            status: ActiveValue::Set(WorkInstructionStatus::Draft),
             created_by: ActiveValue::Set(None),
             approved_by: ActiveValue::Set(None),
             approved_at: ActiveValue::Set(None),
@@ -591,7 +591,7 @@ mod work_instructions_service_tests {
             title: ActiveValue::Set("Work Instruction 2".to_string()),
             description: ActiveValue::Set(Some("Second test instruction".to_string())),
             content: ActiveValue::Set(None),
-            status: ActiveValue::Set("draft".to_string()),
+            status: ActiveValue::Set(WorkInstructionStatus::Draft),
             created_by: ActiveValue::Set(None),
             approved_by: ActiveValue::Set(None),
             approved_at: ActiveValue::Set(None),
@@ -635,7 +635,7 @@ mod work_instructions_service_tests {
             description: ActiveValue::Set(Some("Test product for validation test".to_string())),
             product_code: ActiveValue::Set("PROD-VALIDATE-001".to_string()),
             category: ActiveValue::Set(Some("Electronics".to_string())),
-            status: ActiveValue::Set("active".to_string()),
+            status: ActiveValue::Set(ProductStatus::Active),
             created_by: ActiveValue::Set(None),
             modified_by: ActiveValue::Set(None),
             created_at: ActiveValue::Set(Utc::now().naive_utc()),
@@ -653,7 +653,7 @@ mod work_instructions_service_tests {
             title: ActiveValue::Set("Valid Work Instruction Title".to_string()),
             description: ActiveValue::Set(Some("Valid description".to_string())),
             content: ActiveValue::Set(None),
-            status: ActiveValue::Set("draft".to_string()),
+            status: ActiveValue::Set(WorkInstructionStatus::Draft),
             created_by: ActiveValue::Set(None),
             approved_by: ActiveValue::Set(None),
             approved_at: ActiveValue::Set(None),
@@ -669,7 +669,7 @@ mod work_instructions_service_tests {
 
         assert_eq!(created_work_instruction.title, "Valid Work Instruction Title");
         assert_eq!(created_work_instruction.version, "1.0.0");
-        assert_eq!(created_work_instruction.status, "draft");
+        assert_eq!(created_work_instruction.status, WorkInstructionStatus::Draft);
 
         // Clean up - delete the work instruction
         let delete_result = work_instructions::Entity::delete_by_id(created_work_instruction.id)

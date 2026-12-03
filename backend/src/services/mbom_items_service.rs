@@ -87,8 +87,11 @@ pub async fn update_mbom_item(db: &DatabaseConnection, id: i32, mbom_items_data:
         if let ActiveValue::Set(quantity) = &mbom_items_data.quantity {
             mbom_item_model.quantity = ActiveValue::Set(quantity.clone());
         }
-        if let ActiveValue::Set(unit_of_measure) = &mbom_items_data.unit_of_measure {
-            mbom_item_model.unit_of_measure = ActiveValue::Set(unit_of_measure.clone());
+        if let ActiveValue::Set(unit_of_measure_id) = &mbom_items_data.unit_of_measure_id {
+            mbom_item_model.unit_of_measure_id = ActiveValue::Set(unit_of_measure_id.clone());
+        }
+        if let ActiveValue::Set(reference_designator_id) = &mbom_items_data.reference_designator_id {
+            mbom_item_model.reference_designator_id = ActiveValue::Set(reference_designator_id.clone());
         }
         if let ActiveValue::Set(bom_level) = &mbom_items_data.bom_level {
             mbom_item_model.bom_level = ActiveValue::Set(bom_level.clone());

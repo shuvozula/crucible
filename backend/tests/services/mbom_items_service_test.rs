@@ -9,7 +9,7 @@ use rust_decimal::Decimal;
 #[cfg(test)]
 mod mbom_items_service_tests {
     use super::*;
-    use crucible_backend::models::{assets, mbom_items, mboms};
+    use crucible_backend::models::{assets, mbom_items, mbom_items::BOMLevel, mboms};
     use crucible_backend::services::mbom_items_service;
     use sea_orm::{ActiveValue, IntoActiveModel, ModelTrait};
 
@@ -55,10 +55,11 @@ mod mbom_items_service_tests {
             mbom_id: 1,
             component_asset_id: Some(1),
             quantity: Decimal::from(100),
-            unit_of_measure: Some("each".to_string()),
-            bom_level: 1,
+            unit_of_measure_id: Some(1),
+            bom_level: BOMLevel::FinalProduct,
             sequence_number: Some(1),
             notes: Some("Test MBOM item".to_string()),
+            reference_designator_id: None,
         };
 
         // Create mbom item
@@ -70,7 +71,7 @@ mod mbom_items_service_tests {
             .expect("Failed to create mbom item");
         assert_eq!(item.mbom_id, 1);
         assert_eq!(item.quantity, Decimal::from(100));
-        assert_eq!(item.unit_of_measure, Some("each".to_string()));
+        assert_eq!(item.unit_of_measure_id, Some(1));
 
         // Exercise both `Related` implementations in `models/mbom_items.rs`
         assert!(item.find_related(mboms::Entity).all(db).await.unwrap().is_empty());
@@ -88,8 +89,8 @@ mod mbom_items_service_tests {
         model.mbom_id = 2;
         model.component_asset_id = Some(2);
         model.quantity = Decimal::from(150);
-        model.unit_of_measure = Some("units".to_string());
-        model.bom_level = 2;
+        model.unit_of_measure_id = Some(2);
+        model.bom_level = BOMLevel::SubAssembly;
         model.sequence_number = Some(2);
         model.notes = Some("Updated MBOM item".to_string());
 
@@ -97,7 +98,7 @@ mod mbom_items_service_tests {
         update_active.mbom_id = ActiveValue::Set(model.mbom_id);
         update_active.component_asset_id = ActiveValue::Set(model.component_asset_id);
         update_active.quantity = ActiveValue::Set(model.quantity);
-        update_active.unit_of_measure = ActiveValue::Set(model.unit_of_measure);
+        update_active.unit_of_measure_id = ActiveValue::Set(model.unit_of_measure_id);
         update_active.bom_level = ActiveValue::Set(model.bom_level);
         update_active.sequence_number = ActiveValue::Set(model.sequence_number);
         update_active.notes = ActiveValue::Set(model.notes);
@@ -110,8 +111,8 @@ mod mbom_items_service_tests {
         assert_eq!(updated_item.mbom_id, 2);
         assert_eq!(updated_item.component_asset_id, Some(2));
         assert_eq!(updated_item.quantity, Decimal::from(150));
-        assert_eq!(updated_item.unit_of_measure, Some("units".to_string()));
-        assert_eq!(updated_item.bom_level, 2);
+        assert_eq!(updated_item.unit_of_measure_id, Some(2));
+        assert_eq!(updated_item.bom_level, BOMLevel::SubAssembly);
         assert_eq!(updated_item.sequence_number, Some(2));
         assert_eq!(updated_item.notes, Some("Updated MBOM item".to_string()));
 
@@ -143,10 +144,11 @@ mod mbom_items_service_tests {
             mbom_id: 1,
             component_asset_id: Some(1),
             quantity: Decimal::from(100),
-            unit_of_measure: Some("each".to_string()),
-            bom_level: 1,
+            unit_of_measure_id: Some(1),
+            bom_level: BOMLevel::FinalProduct,
             sequence_number: Some(1),
             notes: Some("Test comprehensive boundary conditions".to_string()),
+            reference_designator_id: None,
         };
 
         // Create mbom item
@@ -162,7 +164,7 @@ mod mbom_items_service_tests {
         no_update_model.mbom_id = ActiveValue::NotSet;
         no_update_model.component_asset_id = ActiveValue::NotSet;
         no_update_model.quantity = ActiveValue::NotSet;
-        no_update_model.unit_of_measure = ActiveValue::NotSet;
+        no_update_model.unit_of_measure_id = ActiveValue::NotSet;
         no_update_model.bom_level = ActiveValue::NotSet;
         no_update_model.sequence_number = ActiveValue::NotSet;
         no_update_model.notes = ActiveValue::NotSet;
@@ -176,8 +178,8 @@ mod mbom_items_service_tests {
         assert_eq!(updated_no_item.mbom_id, 1);
         assert_eq!(updated_no_item.component_asset_id, Some(1));
         assert_eq!(updated_no_item.quantity, Decimal::from(100));
-        assert_eq!(updated_no_item.unit_of_measure, Some("each".to_string()));
-        assert_eq!(updated_no_item.bom_level, 1);
+        assert_eq!(updated_no_item.unit_of_measure_id, Some(1));
+        assert_eq!(updated_no_item.bom_level, BOMLevel::FinalProduct);
         assert_eq!(updated_no_item.sequence_number, Some(1));
 
         // Test 2: Update with only some fields set to None/NotSet
@@ -185,8 +187,8 @@ mod mbom_items_service_tests {
         partial_update_model.mbom_id = ActiveValue::Set(2); // Should update to 2
         partial_update_model.component_asset_id = ActiveValue::NotSet; // Should remain unchanged (1)
         partial_update_model.quantity = ActiveValue::Set(Decimal::from(200)); // Should update to 200
-        partial_update_model.unit_of_measure = ActiveValue::NotSet; // Should remain unchanged ("each")
-        partial_update_model.bom_level = ActiveValue::Set(3); // Should update to 3
+        partial_update_model.unit_of_measure_id = ActiveValue::NotSet; // Should remain unchanged (1)
+        partial_update_model.bom_level = ActiveValue::Set(BOMLevel::Part); // Should update to Part
         partial_update_model.sequence_number = ActiveValue::NotSet; // Should remain unchanged (1)
         partial_update_model.notes = ActiveValue::Set(Some("Partial update test".to_string())); // Should update
 
@@ -198,8 +200,8 @@ mod mbom_items_service_tests {
         assert_eq!(updated_partial_item.mbom_id, 2);
         assert_eq!(updated_partial_item.component_asset_id, Some(1)); // Should remain unchanged
         assert_eq!(updated_partial_item.quantity, Decimal::from(200));
-        assert_eq!(updated_partial_item.unit_of_measure, Some("each".to_string())); // Should remain unchanged
-        assert_eq!(updated_partial_item.bom_level, 3);
+        assert_eq!(updated_partial_item.unit_of_measure_id, Some(1)); // Should remain unchanged
+        assert_eq!(updated_partial_item.bom_level, BOMLevel::Part);
         assert_eq!(updated_partial_item.sequence_number, Some(1)); // Should remain unchanged
         assert_eq!(updated_partial_item.notes, Some("Partial update test".to_string()));
 
@@ -208,8 +210,8 @@ mod mbom_items_service_tests {
         full_update_model.mbom_id = ActiveValue::Set(3);
         full_update_model.component_asset_id = ActiveValue::Set(Some(3));
         full_update_model.quantity = ActiveValue::Set(Decimal::from(300));
-        full_update_model.unit_of_measure = ActiveValue::Set(Some("pieces".to_string()));
-        full_update_model.bom_level = ActiveValue::Set(4);
+        full_update_model.unit_of_measure_id = ActiveValue::Set(Some(3));
+        full_update_model.bom_level = ActiveValue::Set(BOMLevel::Part);
         full_update_model.sequence_number = ActiveValue::Set(Some(4));
         full_update_model.notes = ActiveValue::Set(Some("Full update test".to_string()));
 
@@ -221,8 +223,8 @@ mod mbom_items_service_tests {
         assert_eq!(updated_full_item.mbom_id, 3);
         assert_eq!(updated_full_item.component_asset_id, Some(3));
         assert_eq!(updated_full_item.quantity, Decimal::from(300));
-        assert_eq!(updated_full_item.unit_of_measure, Some("pieces".to_string()));
-        assert_eq!(updated_full_item.bom_level, 4);
+        assert_eq!(updated_full_item.unit_of_measure_id, Some(3));
+        assert_eq!(updated_full_item.bom_level, BOMLevel::Part);
         assert_eq!(updated_full_item.sequence_number, Some(4));
         assert_eq!(updated_full_item.notes, Some("Full update test".to_string()));
 

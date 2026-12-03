@@ -16,7 +16,7 @@ pub struct Model {
     pub state: Option<String>,
     pub zip_code: Option<String>,
     pub country: Option<String>,
-    pub status: String, // 'active', 'inactive', 'pending'
+    pub status: SupplierStatus,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
 }
@@ -46,7 +46,7 @@ pub struct CreateSupplier {
     pub state: Option<String>,
     pub zip_code: Option<String>,
     pub country: Option<String>,
-    pub status: String,
+    pub status: SupplierStatus,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -60,5 +60,47 @@ pub struct UpdateSupplier {
     pub state: Option<String>,
     pub zip_code: Option<String>,
     pub country: Option<String>,
-    pub status: Option<String>,
+    pub status: Option<SupplierStatus>,
+}
+
+// ========================================
+// SupplierStatus enum (4 values)
+// ========================================
+
+/// Represents the status of a supplier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, EnumIter, DeriveActiveEnum)]
+#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "supplier_status_type")]
+pub enum SupplierStatus {
+    #[sea_orm(string_value = "active")]
+    Active,
+    #[sea_orm(string_value = "inactive")]
+    Inactive,
+    #[sea_orm(string_value = "qualified")]
+    Qualified,
+    #[sea_orm(string_value = "blacklisted")]
+    Blacklisted,
+}
+
+impl std::fmt::Display for SupplierStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SupplierStatus::Active => write!(f, "active"),
+            SupplierStatus::Inactive => write!(f, "inactive"),
+            SupplierStatus::Qualified => write!(f, "qualified"),
+            SupplierStatus::Blacklisted => write!(f, "blacklisted"),
+        }
+    }
+}
+
+impl std::str::FromStr for SupplierStatus {
+    type Err = ();
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "active" => Ok(SupplierStatus::Active),
+            "inactive" => Ok(SupplierStatus::Inactive),
+            "qualified" => Ok(SupplierStatus::Qualified),
+            "blacklisted" => Ok(SupplierStatus::Blacklisted),
+            _ => Err(()),
+        }
+    }
 }

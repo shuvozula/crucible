@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use chrono::NaiveDate;
 use chrono::NaiveDateTime;
 use sea_orm::entity::prelude::*;
 
@@ -11,9 +12,9 @@ pub struct Model {
     pub asset_id: Option<i32>,
     pub product_id: Option<i32>,
     pub supplier_id: Option<i32>,
-    pub inspection_date: chrono::NaiveDate,
+    pub inspection_date: NaiveDate,
     pub inspector_id: Option<i32>,
-    pub status: String, // 'pending', 'passed', 'failed'
+    pub status: QualityControlStatus,
     pub findings: Option<String>,
     pub corrective_actions: Option<String>,
     pub created_at: NaiveDateTime,
@@ -35,12 +36,6 @@ pub enum Relation {
     )]
     Asset,
     #[sea_orm(
-        belongs_to = "super::users::Entity",
-        from = "Column::InspectorId",
-        to = "super::users::Column::Id"
-    )]
-    Inspector,
-    #[sea_orm(
         belongs_to = "super::products::Entity",
         from = "Column::ProductId",
         to = "super::products::Column::Id"
@@ -52,6 +47,12 @@ pub enum Relation {
         to = "super::suppliers::Column::Id"
     )]
     Supplier,
+    #[sea_orm(
+        belongs_to = "super::users::Entity",
+        from = "Column::InspectorId",
+        to = "super::users::Column::Id"
+    )]
+    User,
 }
 
 impl Related<super::production_runs::Entity> for Entity {
@@ -63,12 +64,6 @@ impl Related<super::production_runs::Entity> for Entity {
 impl Related<super::assets::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Asset.def()
-    }
-}
-
-impl Related<super::users::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::Inspector.def()
     }
 }
 
@@ -84,26 +79,26 @@ impl Related<super::suppliers::Entity> for Entity {
     }
 }
 
-impl ActiveModelBehavior for ActiveModel {}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct CreateQualityControlRecord {
-    pub production_run_id: Option<i32>,
-    pub asset_id: Option<i32>,
-    pub inspection_date: chrono::NaiveDate,
-    pub inspector_id: Option<i32>,
-    pub status: String,
-    pub findings: Option<String>,
-    pub corrective_actions: Option<String>,
+impl Related<super::users::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::User.def()
+    }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct UpdateQualityControlRecord {
-    pub production_run_id: Option<i32>,
-    pub asset_id: Option<i32>,
-    pub inspection_date: Option<chrono::NaiveDate>,
-    pub inspector_id: Option<i32>,
-    pub status: Option<String>,
-    pub findings: Option<String>,
-    pub corrective_actions: Option<String>,
+impl ActiveModelBehavior for ActiveModel {}
+
+// ========================================
+// QualityControlStatus enum (3 values)
+// ========================================
+
+/// Quality control record status values matching the PostgreSQL `quality_control_status_type` ENUM.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, EnumIter, DeriveActiveEnum)]
+#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "quality_control_status_type")]
+pub enum QualityControlStatus {
+    #[sea_orm(string_value = "pending")]
+    Pending,
+    #[sea_orm(string_value = "passed")]
+    Passed,
+    #[sea_orm(string_value = "failed")]
+    Failed,
 }

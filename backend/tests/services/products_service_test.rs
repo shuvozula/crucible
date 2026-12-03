@@ -10,8 +10,8 @@ use rstest::*;
 mod products_service_tests {
     use super::*;
     use crucible_backend::models::{
-        assets, manufacturing_orders, mboms, products, purchase_order_items,
-        quality_control_records, work_instructions, work_orders,
+        assets, manufacturing_orders, mboms, products, products::ProductStatus,
+        purchase_order_items, quality_control_records, work_instructions, work_orders,
     };
     use crucible_backend::services::products_service;
     use sea_orm::{ActiveValue, IntoActiveModel, ModelTrait};
@@ -63,7 +63,7 @@ mod products_service_tests {
             description: Some("Initial product description".to_string()),
             product_code: "PROD-001".to_string(),
             category: Some("Electronics".to_string()),
-            status: "active".to_string(),
+            status: ProductStatus::Active,
             created_by: None,
             modified_by: None,
             created_at: now,
@@ -81,7 +81,7 @@ mod products_service_tests {
             .expect("Failed to create product");
         assert_eq!(product.name, "Test Product");
         assert_eq!(product.product_code, "PROD-001");
-        assert_eq!(product.status, "active");
+        assert_eq!(product.status, ProductStatus::Active);
 
         // 3. Exercise all 7 `Related` implementations + `Linked` trait in `models/products.rs`
         assert!(product.find_related(assets::Entity).all(db).await.unwrap().is_empty());
@@ -105,7 +105,7 @@ mod products_service_tests {
         model.description = Some("Updated product description".to_string());
         model.product_code = "PROD-002".to_string();
         model.category = Some("Hardware".to_string());
-        model.status = "inactive".to_string();
+        model.status = ProductStatus::Inactive;
         model.created_by = Some(1);
         model.modified_by = Some(1);
 
@@ -125,14 +125,14 @@ mod products_service_tests {
         let updated_product = updated.unwrap();
         assert_eq!(updated_product.name, "Updated Product");
         assert_eq!(updated_product.product_code, "PROD-002");
-        assert_eq!(updated_product.status, "inactive");
+        assert_eq!(updated_product.status, ProductStatus::Inactive);
 
         // 6. Test edge case: update with empty strings
         model.name = "".to_string();
         model.description = Some("".to_string());
         model.product_code = "".to_string();
         model.category = Some("Hardware".to_string());
-        model.status = "".to_string();
+        model.status = ProductStatus::Active;
 
         let mut update_active_empty = model.clone().into_active_model();
         update_active_empty.name = ActiveValue::Set(model.name);

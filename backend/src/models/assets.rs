@@ -15,7 +15,10 @@ pub struct Model {
     pub unit_of_measure_id: Option<i32>,
     pub weight: Option<rust_decimal::Decimal>,
     pub dimensions: Option<String>,
-    pub status: String,
+    pub status: AssetStatus,
+    pub procurement_type: ProcurementType,
+    pub vendor_id: Option<i32>,
+    pub version_id: Option<i32>,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
 }
@@ -38,6 +41,18 @@ pub enum Relation {
         to = "super::unit_of_measures::Column::Id"
     )]
     UnitOfMeasure,
+    #[sea_orm(
+        belongs_to = "super::vendors::Entity",
+        from = "Column::VendorId",
+        to = "super::vendors::Column::Id"
+    )]
+    Vendor,
+    #[sea_orm(
+        belongs_to = "super::asset_versions::Entity",
+        from = "Column::VersionId",
+        to = "super::asset_versions::Column::Id"
+    )]
+    AssetVersion,
 }
 
 impl Related<super::mboms::Entity> for Entity {
@@ -64,6 +79,18 @@ impl Related<super::unit_of_measures::Entity> for Entity {
     }
 }
 
+impl Related<super::vendors::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Vendor.def()
+    }
+}
+
+impl Related<super::asset_versions::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::AssetVersion.def()
+    }
+}
+
 impl ActiveModelBehavior for ActiveModel {}
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -75,7 +102,10 @@ pub struct CreateAsset {
     pub unit_of_measure_id: Option<i32>,
     pub weight: Option<rust_decimal::Decimal>,
     pub dimensions: Option<String>,
-    pub status: String,
+    pub status: AssetStatus,
+    pub procurement_type: ProcurementType,
+    pub vendor_id: Option<i32>,
+    pub version_id: Option<i32>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -87,7 +117,10 @@ pub struct UpdateAsset {
     pub unit_of_measure_id: Option<i32>,
     pub weight: Option<rust_decimal::Decimal>,
     pub dimensions: Option<String>,
-    pub status: Option<String>,
+    pub status: Option<AssetStatus>,
+    pub procurement_type: Option<ProcurementType>,
+    pub vendor_id: Option<i32>,
+    pub version_id: Option<i32>,
 }
 
 // ========================================
@@ -96,25 +129,39 @@ pub struct UpdateAsset {
 
 /// Represents the lifecycle status of an asset in a manufacturing environment.
 /// These statuses track an asset from design through completion (or obsolescence).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, EnumIter, DeriveActiveEnum)]
+#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "asset_status_type")]
 pub enum AssetStatus {
+    #[sea_orm(string_value = "design_draft")]
     DesignDraft,
+    #[sea_orm(string_value = "design_under_review")]
     DesignUnderReview,
+    #[sea_orm(string_value = "released_as_prototype")]
     ReleasedAsPrototype,
+    #[sea_orm(string_value = "released_to_production")]
     ReleasedToProduction,
+    #[sea_orm(string_value = "obsolete_design")]
     ObsoleteDesign,
+    #[sea_orm(string_value = "planned_scheduled")]
     PlannedScheduled,
+    #[sea_orm(string_value = "kitted_allocated")]
     KittedAllocated,
+    #[sea_orm(string_value = "serialized_for_pre_production")]
     SerializedForPreProduction,
+    #[sea_orm(string_value = "queued_for_production")]
     QueuedForProduction,
+    #[sea_orm(string_value = "work_in_progress")]
     WorkInProgress,
+    #[sea_orm(string_value = "non_conformance")]
     NonConformance,
+    #[sea_orm(string_value = "rework")]
     Rework,
+    #[sea_orm(string_value = "quality_tests")]
     QualityTests,
+    #[sea_orm(string_value = "completed")]
     Completed,
 }
 
-/// Convert enum -> snake_case string (used for DB storage and JSON serialization)
 impl std::fmt::Display for AssetStatus {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let s = match self {
@@ -137,7 +184,6 @@ impl std::fmt::Display for AssetStatus {
     }
 }
 
-/// Convert snake_case string (JSON input) -> enum
 impl std::str::FromStr for AssetStatus {
     type Err = ();
     fn from_str(s: &str) -> Result<Self, Self::Err> {
@@ -157,6 +203,54 @@ impl std::str::FromStr for AssetStatus {
             "quality_tests" => Ok(AssetStatus::QualityTests),
             "completed" => Ok(AssetStatus::Completed),
             _ => Err(()),
+        }
+    }
+}
+
+// ========================================
+// ProcurementType enum (3 types)
+// ========================================
+
+/// Represents how an asset is procured in the manufacturing process.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, EnumIter, DeriveActiveEnum)]
+#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "procurement_type_enum")]
+pub enum ProcurementType {
+    #[sea_orm(string_value = "buy")]
+    Buy,
+    #[sea_orm(string_value = "make")]
+    Make,
+    #[sea_orm(string_value = "outsource")]
+    Outsource,
+}
+
+impl std::fmt::Display for ProcurementType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let s = match self {
+            ProcurementType::Buy => "buy",
+            ProcurementType::Make => "make",
+            ProcurementType::Outsource => "outsource",
+        };
+        write!(f, "{s}")
+    }
+}
+
+impl ProcurementType {
+    /// Parse a snake_case string into ProcurementType.
+    pub fn from_str(s: &str) -> Result<Self, ()> {
+        match s {
+            "buy" => Ok(ProcurementType::Buy),
+            "make" => Ok(ProcurementType::Make),
+            "outsource" => Ok(ProcurementType::Outsource),
+            _ => Err(()),
+        }
+    }
+
+    /// Human-readable label for UI.
+    pub fn label(&self) -> &'static str {
+        match self {
+            ProcurementType::Buy => "Buy (Off-the-shelf)",
+            ProcurementType::Make => "Make (In-house)",
+            ProcurementType::Outsource => "Outsource (Contract Manufacturer)",
         }
     }
 }

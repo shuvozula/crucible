@@ -16,3 +16,6 @@ pub mod production_runs_service;
 pub mod quality_control_records_service;
 pub mod suppliers_service;
 pub mod unit_of_measures_service;
+pub mod vendors_service;
+pub mod reference_designators_service;
+pub mod asset_versions_service;

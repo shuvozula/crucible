@@ -11,7 +11,7 @@ pub struct Model {
     pub description: Option<String>,
     pub product_code: String,
     pub category: Option<String>,
-    pub status: String, // 'active', 'inactive', 'discontinued'
+    pub status: ProductStatus,
     pub created_by: Option<i32>,
     pub modified_by: Option<i32>,
     pub created_at: NaiveDateTime,
@@ -109,7 +109,7 @@ pub struct CreateProduct {
     pub description: Option<String>,
     pub product_code: String,
     pub category: Option<String>,
-    pub status: String,
+    pub status: ProductStatus,
     pub created_by: Option<i32>,
     pub modified_by: Option<i32>,
 }
@@ -120,7 +120,45 @@ pub struct UpdateProduct {
     pub description: Option<String>,
     pub product_code: Option<String>,
     pub category: Option<String>,
-    pub status: Option<String>,
+    pub status: Option<ProductStatus>,
     pub created_by: Option<i32>,
     pub modified_by: Option<i32>,
+}
+
+// ========================================
+// String enum (3 values)
+// ========================================
+
+/// Represents the status of a product.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, EnumIter, DeriveActiveEnum)]
+#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "product_status_type")]
+pub enum ProductStatus {
+    #[sea_orm(string_value = "active")]
+    Active,
+    #[sea_orm(string_value = "inactive")]
+    Inactive,
+    #[sea_orm(string_value = "discontinued")]
+    Discontinued,
+}
+
+impl std::fmt::Display for ProductStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ProductStatus::Active => write!(f, "active"),
+            ProductStatus::Inactive => write!(f, "inactive"),
+            ProductStatus::Discontinued => write!(f, "discontinued"),
+        }
+    }
+}
+
+impl std::str::FromStr for ProductStatus {
+    type Err = ();
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "active" => Ok(ProductStatus::Active),
+            "inactive" => Ok(ProductStatus::Inactive),
+            "discontinued" => Ok(ProductStatus::Discontinued),
+            _ => Err(()),
+        }
+    }
 }

@@ -1,15 +1,9 @@
 use actix_web::{web, HttpResponse, Result};
+use chrono::Utc;
+use sea_orm::{ActiveValue, DatabaseConnection};
 use serde_json::json;
-use crate::models::{Product, CreateProduct, UpdateProduct};
-use sqlx::PgPool;
+use std::str::FromStr;
 
-/// Configures the product API routes
-///
-/// # Args
-/// * `cfg` - A mutable reference to the ServiceConfig to register routes
-///
-/// # Returns
-/// * `()` - Void return type, modifies cfg in place
 pub fn config(cfg: &mut web::ServiceConfig) {
     cfg.route("/products", web::get().to(get_products))
         .route("/products", web::post().to(create_product))
@@ -86,9 +80,34 @@ async fn get_product_by_id(
 /// * Returns 500 Internal Server Error if database query fails
 async fn create_product(
     pool: web::Data<PgPool>,
-    product_data: web::Json<CreateProduct>
+    body: web::Json<serde_json::Value>
 ) -> Result<HttpResponse> {
-    match crate::services::products_service::create_product(&pool, &product_data).await {
+    use crate::models::products::{ActiveModel, ProductStatus};
+    let data = body.into_inner();
+    let now = Utc::now().naive_utc();
+
+    let name: ActiveValue<String> = data.get("name").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(v.to_string())).unwrap_or(ActiveValue::NotSet);
+    let description: ActiveValue<Option<String>> = data.get("description").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
+    let product_code: ActiveValue<String> = data.get("product_code").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(v.to_string())).unwrap_or(ActiveValue::NotSet);
+    let category: ActiveValue<Option<String>> = data.get("category").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
+    let status: ActiveValue<ProductStatus> = data.get("status").and_then(|v| v.as_str()).and_then(|s| ProductStatus::from_str(s).ok()).map(|v| ActiveValue::Set(v)).unwrap_or(ActiveValue::NotSet);
+    let created_by: ActiveValue<Option<i32>> = data.get("created_by").and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
+    let modified_by: ActiveValue<Option<i32>> = data.get("modified_by").and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
+
+    let active_model = ActiveModel {
+        id: ActiveValue::NotSet,
+        name,
+        description,
+        product_code,
+        category,
+        status,
+        created_by,
+        modified_by,
+        created_at: ActiveValue::Set(now),
+        updated_at: ActiveValue::Set(now),
+    };
+
+    match crate::services::products_service::create_product(&pool, &active_model).await {
         Ok(product) => Ok(HttpResponse::Created().json(json!({
             "status": "success",
             "data": product
@@ -116,9 +135,34 @@ async fn create_product(
 async fn update_product(
     pool: web::Data<PgPool>,
     id: web::Path<i32>,
-    product_data: web::Json<UpdateProduct>
+    body: web::Json<serde_json::Value>
 ) -> Result<HttpResponse> {
-    match crate::services::products_service::update_product(&pool, *id, &product_data).await {
+    use crate::models::products::{ActiveModel, ProductStatus};
+    let data = body.into_inner();
+    let now = Utc::now().naive_utc();
+
+    let name: ActiveValue<String> = data.get("name").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(v.to_string())).unwrap_or(ActiveValue::NotSet);
+    let description: ActiveValue<Option<String>> = data.get("description").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
+    let product_code: ActiveValue<String> = data.get("product_code").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(v.to_string())).unwrap_or(ActiveValue::NotSet);
+    let category: ActiveValue<Option<String>> = data.get("category").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
+    let status: ActiveValue<ProductStatus> = data.get("status").and_then(|v| v.as_str()).and_then(|s| ProductStatus::from_str(s).ok()).map(|v| ActiveValue::Set(v)).unwrap_or(ActiveValue::NotSet);
+    let created_by: ActiveValue<Option<i32>> = data.get("created_by").and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
+    let modified_by: ActiveValue<Option<i32>> = data.get("modified_by").and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
+
+    let active_model = ActiveModel {
+        id: ActiveValue::NotSet,
+        name,
+        description,
+        product_code,
+        category,
+        status,
+        created_by,
+        modified_by,
+        created_at: ActiveValue::NotSet,
+        updated_at: ActiveValue::Set(now),
+    };
+
+    match crate::services::products_service::update_product(&pool, *id, &active_model).await {
         Ok(Some(product)) => Ok(HttpResponse::Ok().json(json!({
             "status": "success",
             "data": product

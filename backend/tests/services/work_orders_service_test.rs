@@ -11,7 +11,7 @@ use rust_decimal::Decimal;
 mod work_orders_service_tests {
     use super::*;
     use crucible_backend::models::{
-        assets, products, users, work_centers, work_instructions, work_orders,
+        assets, products, users, work_centers, work_instructions, work_orders, work_orders::WorkOrderStatus,
     };
     use crucible_backend::services::work_orders_service;
     use sea_orm::{ActiveValue, IntoActiveModel, ModelTrait};
@@ -63,7 +63,7 @@ mod work_orders_service_tests {
             asset_id: Some(1),
             quantity: Decimal::from(100),
             priority: "medium".to_string(),
-            status: "pending".to_string(),
+            status: WorkOrderStatus::Pending,
             planned_start_date: None,
             planned_end_date: None,
             actual_start_date: None,
@@ -84,7 +84,7 @@ mod work_orders_service_tests {
             .await
             .expect("Failed to create work order");
         assert_eq!(wo.work_order_number, "WO-001");
-        assert_eq!(wo.status, "pending");
+        assert_eq!(wo.status, WorkOrderStatus::Pending);
         assert_eq!(wo.quantity, Decimal::from(100));
 
         // 3. Exercise all `Related` implementations in `models/work_orders.rs`
@@ -105,7 +105,7 @@ mod work_orders_service_tests {
         // 5. Mutate `model`, convert to `ActiveModel`, and mark updated fields as `ActiveValue::Set`
         model.id = wo.id;
         model.work_order_number = "WO-002".to_string();
-        model.status = "completed".to_string();
+        model.status = WorkOrderStatus::Completed;
         model.quantity = Decimal::from(150);
 
         let mut update_active = model.clone().into_active_model();
@@ -119,13 +119,13 @@ mod work_orders_service_tests {
         assert!(updated.is_some());
         let updated_wo = updated.unwrap();
         assert_eq!(updated_wo.work_order_number, "WO-002");
-        assert_eq!(updated_wo.status, "completed");
+        assert_eq!(updated_wo.status, WorkOrderStatus::Completed);
         assert_eq!(updated_wo.quantity, Decimal::from(150));
 
         // 6. Test edge case: update with empty strings
         model.work_order_number = "".to_string();
         model.notes = Some("".to_string());
-        model.status = "".to_string();
+        model.status = WorkOrderStatus::Pending;
 
         let mut update_active_empty = model.clone().into_active_model();
         update_active_empty.work_order_number = ActiveValue::Set(model.work_order_number);
@@ -171,7 +171,7 @@ mod work_orders_service_tests {
             product_id: Some(2),
             asset_id: Some(2),
             quantity: Decimal::from(200),
-            status: "pending".to_string(),
+            status: WorkOrderStatus::Pending,
             planned_start_date: None,
             planned_end_date: None,
             actual_start_date: None,
@@ -207,7 +207,7 @@ mod work_orders_service_tests {
         assert_eq!(updated_wo.work_order_number, "WO-003-PARTIAL");
         assert_eq!(updated_wo.quantity, Decimal::from(250));
         // Status should remain the same as originally set
-        assert_eq!(updated_wo.status, "pending");
+        assert_eq!(updated_wo.status, WorkOrderStatus::Pending);
 
         // Test 2: Update with all fields set to None/NotSet (should preserve existing values)
         let mut no_update_model = model.clone().into_active_model();
@@ -223,7 +223,7 @@ mod work_orders_service_tests {
         // All fields should remain unchanged
         assert_eq!(updated_no_wo.work_order_number, "WO-003-PARTIAL");
         assert_eq!(updated_no_wo.quantity, Decimal::from(250));
-        assert_eq!(updated_no_wo.status, "pending");
+        assert_eq!(updated_no_wo.status, WorkOrderStatus::Pending);
 
         // Clean up
         let deleted = work_orders_service::delete_work_order(db, wo.id)
@@ -251,7 +251,7 @@ mod work_orders_service_tests {
             product_id: Some(3),
             asset_id: Some(3),
             quantity: Decimal::from(300),
-            status: "pending".to_string(),
+            status: WorkOrderStatus::Pending,
             planned_start_date: None,
             planned_end_date: None,
             actual_start_date: None,
@@ -322,7 +322,7 @@ mod work_orders_service_tests {
             asset_id: None,      // Test null field
             quantity: Decimal::from(100),
             priority: "high".to_string(),
-            status: "pending".to_string(),
+            status: WorkOrderStatus::Pending,
             planned_start_date: None,
             planned_end_date: None,
             actual_start_date: None,
@@ -377,7 +377,7 @@ mod work_orders_service_tests {
             asset_id: Some(1),
             quantity: Decimal::from(100),
             priority: "medium".to_string(),
-            status: "pending".to_string(),
+            status: WorkOrderStatus::Pending,
             planned_start_date: None,
             planned_end_date: None,
             actual_start_date: None,
@@ -438,7 +438,7 @@ mod work_orders_service_tests {
             asset_id: Some(1),
             quantity: Decimal::from(100),
             priority: "medium".to_string(),
-            status: "pending".to_string(),
+            status: WorkOrderStatus::Pending,
             planned_start_date: None,
             planned_end_date: None,
             actual_start_date: None,
@@ -468,7 +468,7 @@ mod work_orders_service_tests {
             asset_id: Some(2),
             quantity: Decimal::from(200),
             priority: "high".to_string(),
-            status: "in_progress".to_string(),
+            status: WorkOrderStatus::InProgress,
             planned_start_date: None,
             planned_end_date: None,
             actual_start_date: None,
@@ -524,7 +524,7 @@ mod work_orders_service_tests {
             asset_id: Some(1),
             quantity: Decimal::from(100),
             priority: "medium".to_string(),
-            status: "pending".to_string(),
+            status: WorkOrderStatus::Pending,
             planned_start_date: None,
             planned_end_date: None,
             actual_start_date: None,
@@ -575,7 +575,7 @@ mod work_orders_service_tests {
             asset_id: Some(1),
             quantity: Decimal::from(100),
             priority: "medium".to_string(),
-            status: "pending".to_string(),
+            status: WorkOrderStatus::Pending,
             planned_start_date: None,
             planned_end_date: None,
             actual_start_date: None,
@@ -634,7 +634,7 @@ mod work_orders_service_tests {
             asset_id: Some(1),
             quantity: Decimal::from(100),
             priority: "medium".to_string(),
-            status: "pending".to_string(),
+            status: WorkOrderStatus::Pending,
             planned_start_date: None,
             planned_end_date: None,
             actual_start_date: None,

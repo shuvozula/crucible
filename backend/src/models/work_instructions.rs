@@ -13,7 +13,7 @@ pub struct Model {
     pub title: String,
     pub description: Option<String>,
     pub content: Option<String>,
-    pub status: String, // 'draft', 'approved', 'active', 'obsolete'
+    pub status: WorkInstructionStatus,
     pub created_by: Option<i32>,
     pub approved_by: Option<i32>,
     pub approved_at: Option<NaiveDateTime>,
@@ -91,7 +91,7 @@ pub struct CreateWorkInstruction {
     pub title: String,
     pub description: Option<String>,
     pub content: Option<String>,
-    pub status: String,
+    pub status: WorkInstructionStatus,
     pub created_by: Option<i32>,
     pub approved_by: Option<i32>,
     pub effective_date: Option<chrono::NaiveDate>,
@@ -104,9 +104,51 @@ pub struct UpdateWorkInstruction {
     pub title: Option<String>,
     pub description: Option<String>,
     pub content: Option<String>,
-    pub status: Option<String>,
+    pub status: Option<WorkInstructionStatus>,
     pub created_by: Option<i32>,
     pub approved_by: Option<i32>,
     pub approved_at: Option<NaiveDateTime>,
     pub effective_date: Option<chrono::NaiveDate>,
+}
+
+// ========================================
+// WorkInstructionStatus enum (4 values)
+// ========================================
+
+/// Represents the status of a work instruction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, EnumIter, DeriveActiveEnum)]
+#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "work_instruction_status_type")]
+pub enum WorkInstructionStatus {
+    #[sea_orm(string_value = "draft")]
+    Draft,
+    #[sea_orm(string_value = "approved")]
+    Approved,
+    #[sea_orm(string_value = "active")]
+    Active,
+    #[sea_orm(string_value = "obsolete")]
+    Obsolete,
+}
+
+impl std::fmt::Display for WorkInstructionStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            WorkInstructionStatus::Draft => write!(f, "draft"),
+            WorkInstructionStatus::Approved => write!(f, "approved"),
+            WorkInstructionStatus::Active => write!(f, "active"),
+            WorkInstructionStatus::Obsolete => write!(f, "obsolete"),
+        }
+    }
+}
+
+impl std::str::FromStr for WorkInstructionStatus {
+    type Err = ();
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "draft" => Ok(WorkInstructionStatus::Draft),
+            "approved" => Ok(WorkInstructionStatus::Approved),
+            "active" => Ok(WorkInstructionStatus::Active),
+            "obsolete" => Ok(WorkInstructionStatus::Obsolete),
+            _ => Err(()),
+        }
+    }
 }

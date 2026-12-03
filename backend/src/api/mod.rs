@@ -14,6 +14,9 @@ pub mod work_instruction_steps;
 pub mod production_runs;
 pub mod quality_control_records;
 pub mod unit_of_measures;
+pub mod vendors;
+pub mod reference_designators;
+pub mod asset_versions;
 
 pub fn config(cfg: &mut web::ServiceConfig) {
     cfg.configure(users::config)
@@ -29,5 +32,8 @@ pub fn config(cfg: &mut web::ServiceConfig) {
         .configure(work_instruction_steps::config)
         .configure(production_runs::config)
         .configure(quality_control_records::config)
-        .configure(unit_of_measures::config);
+        .configure(unit_of_measures::config)
+        .configure(vendors::config)
+        .configure(reference_designators::config)
+        .configure(asset_versions::config);
 }

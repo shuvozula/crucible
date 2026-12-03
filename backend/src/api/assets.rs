@@ -4,7 +4,7 @@ use rust_decimal::Decimal;
 use sea_orm::{ActiveValue, DatabaseConnection};
 use serde_json::json;
 use std::str::FromStr;
-use crate::models::assets::ActiveModel;
+use crate::models::assets::{ActiveModel, AssetStatus, ProcurementType};
 
 pub fn config(cfg: &mut web::ServiceConfig) {
     cfg.route("/api/assets", web::get().to(get_assets))
@@ -73,7 +73,7 @@ async fn create_asset(db: web::Data<DatabaseConnection>, body: web::Json<serde_j
 
     let asset_code = asset_data["asset_code"].as_str().unwrap_or("").to_string();
     let name = asset_data["name"].as_str().unwrap_or("").to_string();
-    let status = asset_data["status"].as_str().unwrap_or("design_draft").to_string();
+    let status: ActiveValue<AssetStatus> = asset_data.get("status").or_else(|| asset_data.get("statusKey")).and_then(|v| v.as_str()).and_then(|s| AssetStatus::from_str(s).ok()).map(|v| ActiveValue::Set(v)).unwrap_or(ActiveValue::Set(AssetStatus::DesignDraft));
 
     // Accept both camelCase (frontend) and snake_case (backend) keys
     let product_id: ActiveValue<Option<i32>> = asset_data.get("product_id").or_else(|| asset_data.get("productId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
@@ -82,6 +82,16 @@ async fn create_asset(db: web::Data<DatabaseConnection>, body: web::Json<serde_j
     let unit_of_measure_id: ActiveValue<Option<i32>> = asset_data.get("unit_of_measure_id").or_else(|| asset_data.get("unitOfMeasureId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
     let weight: ActiveValue<Option<Decimal>> = asset_data.get("weight").and_then(|v| v.as_str()).and_then(|s| Decimal::from_str(s).ok()).map(|v| ActiveValue::Set(Some(v))).unwrap_or(ActiveValue::NotSet);
     let dimensions: ActiveValue<Option<String>> = asset_data.get("dimensions").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
+    let procurement_type: ActiveValue<ProcurementType> = asset_data.get("procurement_type").or_else(|| asset_data.get("procurementType")).and_then(|v| v.as_str()).and_then(|s| ProcurementType::from_str(s).ok()).map(|v| ActiveValue::Set(v)).unwrap_or(ActiveValue::Set(ProcurementType::Make));
+    let vendor_id: ActiveValue<Option<i32>> = asset_data.get("vendor_id").or_else(|| asset_data.get("vendorId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
+    let version_id: ActiveValue<Option<i32>> = asset_data.get("version_id").or_else(|| asset_data.get("versionId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
+
+    // Validate conditional: Buy/Outsource requires vendor_id
+    if matches!(&procurement_type, ActiveValue::Set(ref pt) if *pt == ProcurementType::Buy || *pt == ProcurementType::Outsource) {
+        if matches!(&vendor_id, ActiveValue::Set(None)) {
+            return Ok(HttpResponse::UnprocessableEntity().json(json!({"status": "error", "message": "vendor_id is required when procurement_type is Buy or Outsource"})));
+        }
+    }
 
     let active_model = ActiveModel {
         id: ActiveValue::NotSet,
@@ -93,7 +103,10 @@ async fn create_asset(db: web::Data<DatabaseConnection>, body: web::Json<serde_j
         unit_of_measure_id,
         weight,
         dimensions,
-        status: ActiveValue::Set(status),
+        status,
+        procurement_type,
+        vendor_id,
+        version_id,
         created_at: ActiveValue::Set(now),
         updated_at: ActiveValue::Set(now),
     };
@@ -167,7 +180,7 @@ async fn update_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>, b
 
     let asset_code = asset_data["asset_code"].as_str().unwrap_or("").to_string();
     let name = asset_data["name"].as_str().unwrap_or("").to_string();
-    let status = asset_data["status"].as_str().unwrap_or("design_draft").to_string();
+    let status: ActiveValue<AssetStatus> = asset_data.get("status").or_else(|| asset_data.get("statusKey")).and_then(|v| v.as_str()).and_then(|s| AssetStatus::from_str(s).ok()).map(|v| ActiveValue::Set(v)).unwrap_or(ActiveValue::NotSet);
 
     // Accept both camelCase (frontend) and snake_case (backend) keys
     let product_id: ActiveValue<Option<i32>> = asset_data.get("product_id").or_else(|| asset_data.get("productId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
@@ -176,6 +189,16 @@ async fn update_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>, b
     let unit_of_measure_id: ActiveValue<Option<i32>> = asset_data.get("unit_of_measure_id").or_else(|| asset_data.get("unitOfMeasureId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
     let weight: ActiveValue<Option<Decimal>> = asset_data.get("weight").and_then(|v| v.as_str()).and_then(|s| Decimal::from_str(s).ok()).map(|v| ActiveValue::Set(Some(v))).unwrap_or(ActiveValue::NotSet);
     let dimensions: ActiveValue<Option<String>> = asset_data.get("dimensions").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
+    let procurement_type: ActiveValue<ProcurementType> = asset_data.get("procurement_type").or_else(|| asset_data.get("procurementType")).and_then(|v| v.as_str()).and_then(|s| ProcurementType::from_str(s).ok()).map(|v| ActiveValue::Set(v)).unwrap_or(ActiveValue::NotSet);
+    let vendor_id: ActiveValue<Option<i32>> = asset_data.get("vendor_id").or_else(|| asset_data.get("vendorId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
+    let version_id: ActiveValue<Option<i32>> = asset_data.get("version_id").or_else(|| asset_data.get("versionId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
+
+    // Validate conditional: Buy/Outsource requires vendor_id
+    if matches!(&procurement_type, ActiveValue::Set(ref pt) if *pt == ProcurementType::Buy || *pt == ProcurementType::Outsource) {
+        if matches!(&vendor_id, ActiveValue::Set(None)) {
+            return Ok(HttpResponse::UnprocessableEntity().json(json!({"status": "error", "message": "vendor_id is required when procurement_type is Buy or Outsource"})));
+        }
+    }
 
     let active_model = ActiveModel {
         id: ActiveValue::Set(id),
@@ -187,7 +210,10 @@ async fn update_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>, b
         unit_of_measure_id,
         weight,
         dimensions,
-        status: ActiveValue::Set(status),
+        status,
+        procurement_type,
+        vendor_id,
+        version_id,
         created_at: ActiveValue::NotSet,
         updated_at: ActiveValue::Set(now),
     };
