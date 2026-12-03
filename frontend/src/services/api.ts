@@ -39,7 +39,42 @@ export const api = {
   users: { getAll: () => fetch('/api/users').then(r => jsonResponse<any[]>(r)) },
   workOrders: { getAll: () => fetch('/api/work-orders').then(r => jsonResponse<any[]>(r)) },
   purchaseOrders: { getAll: () => fetch('/api/purchase-orders').then(r => jsonResponse<any[]>(r)) },
-  mboms: { getAll: () => fetch('/api/mboms').then(r => jsonResponse<any[]>(r)) },
+  mboms: {
+    getAll: () => fetch('/api/mboms').then(r => jsonResponse<any[]>(r)),
+    getById: (id: number) => fetch(`/api/mboms/${id}`).then(r => jsonResponse<any>(r)),
+    create: (data: Record<string, unknown>) =>
+      fetch('/api/mboms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    update: (id: number, data: Record<string, unknown>) =>
+      fetch(`/api/mboms/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    delete: (id: number) =>
+      fetch(`/api/mboms/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
+  },
+  mbomItems: {
+    getAll: () => fetch('/api/mbom-items').then(r => jsonResponse<any[]>(r)),
+    getById: (id: number) => fetch(`/api/mbom-items/${id}`).then(r => jsonResponse<any>(r)),
+    create: (data: Record<string, unknown>) =>
+      fetch('/api/mbom-items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    update: (id: number, data: Record<string, unknown>) =>
+      fetch(`/api/mbom-items/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    delete: (id: number) =>
+      fetch(`/api/mbom-items/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
+  },
   productionRuns: { getAll: () => fetch('/api/production-runs').then(r => jsonResponse<any[]>(r)) },
   qualityRecords: { getAll: () => fetch('/api/quality-control-records').then(r => jsonResponse<any[]>(r)) },
   workInstructions: { getAll: () => fetch('/api/work-instructions').then(r => jsonResponse<any[]>(r)) },
@@ -56,6 +91,42 @@ export const api = {
       }).then(r => jsonResponse<any>(r)),
     delete: (id: number) =>
       fetch(`/api/unit-of-measures/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
+  },
+  vendors: {
+    getAll: () => fetch('/api/vendors').then(r => jsonResponse<any[]>(r)),
+    getById: (id: number) => fetch(`/api/vendors/${id}`).then(r => jsonResponse<any>(r)),
+    create: (data: Record<string, unknown>) =>
+      fetch('/api/vendors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    update: (id: number, data: Record<string, unknown>) =>
+      fetch(`/api/vendors/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    delete: (id: number) =>
+      fetch(`/api/vendors/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
+  },
+  referenceDesignators: {
+    getAll: () => fetch('/api/reference-designators').then(r => jsonResponse<any[]>(r)),
+    getById: (id: number) => fetch(`/api/reference-designators/${id}`).then(r => jsonResponse<any>(r)),
+    getCategories: () =>
+      fetch('/api/reference-designators/categories').then(r => jsonResponse<any[]>(r)),
+    create: (data: Record<string, unknown>) =>
+      fetch('/api/reference-designators', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+  },
+  assetVersions: {
+    getAll: () => fetch('/api/asset-versions').then(r => jsonResponse<any[]>(r)),
+    getById: (id: number) => fetch(`/api/asset-versions/${id}`).then(r => jsonResponse<any>(r)),
+    getFormats: () =>
+      fetch('/api/asset-versions/formats').then(r => jsonResponse<any[]>(r)),
   },
 };
 

@@ -13,6 +13,10 @@ export interface Asset {
   status: string;
   statusKey?: string;
   description?: string;
+  procurementType?: 'Buy' | 'Make' | 'Outsource';
+  vendorId?: number;
+  vendorName?: string;
+  versionId?: number;
 }
 
 export interface AssetFull extends Asset {
@@ -24,11 +28,39 @@ export interface AssetFull extends Asset {
 
 export interface BOMItem {
   id: number;
-  parentId?: number;
-  name: string;
+  mbomId: number;
+  componentAssetId?: number;
   quantity: number;
-  unitOfMeasure?: string;
+  unitOfMeasureId?: number;
+  bomLevel: 'FinalProduct' | 'SubAssembly' | 'Part';
+  sequenceNumber?: number;
   notes?: string;
+  referenceDesignatorId?: number;
+  // Relations (optional, loaded on demand):
+  unitOfMeasure?: { id: number; code: string; name: string };
+  componentAsset?: { id: number; assetCode: string; name: string; procurementType?: string; vendorName?: string };
+  referenceDesignator?: { id: number; designatorCode: string; category: string };
+  bomLevelLabel?: string;
+}
+
+export interface Vendor {
+  id: number;
+  vendorName: string;
+  description?: string;
+  approvedVendor: boolean;
+}
+
+export interface ReferenceDesignator {
+  id: number;
+  designatorCode: string;
+  category: string;
+}
+
+export interface AssetVersion {
+  id: number;
+  versionString: string;
+  formatType: string;
+  description?: string;
 }
 
 export interface NonConformance {

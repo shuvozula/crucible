@@ -31,7 +31,7 @@ const Assets: React.FC = () => {
     }
   }, [refreshKey]);
 
-  const columns = items.length > 0 ? Object.keys(items[0]).filter(k => k !== 'statusKey' && k !== 'id') : [];
+  const columns = ['assetCode', 'category', 'createdAt', 'name', 'procurement_type', 'status', 'updatedAt'];
 
   const handleBack = () => {
     setShowCreate(false);

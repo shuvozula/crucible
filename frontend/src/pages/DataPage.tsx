@@ -3,20 +3,23 @@ import { CATEGORY_MAP } from '../constants/categoryMap';
 
 interface DataPageProps {
   title: string;
-  addButtonLabel: string;
-  onAddClick: () => void;
-  onRowClick?: (item: Record<string, unknown>) => void;
+  addButtonLabel?: string;
+  onAddClick?: () => void;
+  onRowClick?: (item: any) => void;
   loading: boolean;
   error: string | null;
   emptyMessage: string;
   columns: string[];
-  items: Record<string, unknown>[];
-  renderCell?: (col: string, item: Record<string, unknown>) => unknown;
+  items: any[];
+  renderCell?: (col: string, item: any) => unknown;
   headerAction?: React.ReactNode;
   feedbackMessage?: string | null;
   infoMessage?: string;
   infoMessageType?: 'default' | 'blue' | 'green';
-  onRowAction?: (item: Record<string, unknown>) => React.ReactNode;
+  onRowAction?: (item: any) => React.ReactNode;
+  onDelete?: (id: number) => void;
+  onEdit?: (item: any) => void;
+  extraColumns?: Record<string, string>;
 }
 
 const DataPage: React.FC<DataPageProps> = ({
@@ -35,6 +38,9 @@ const DataPage: React.FC<DataPageProps> = ({
   infoMessage,
   infoMessageType = 'default',
   onRowAction,
+  onDelete,
+  onEdit,
+  extraColumns,
 }) => {
   const renderBadge = (status: string) => {
     const isSuccess = status === 'active' || status === 'completed' || status === 'approved';
@@ -65,7 +71,7 @@ const DataPage: React.FC<DataPageProps> = ({
     );
   };
 
-  const defaultRenderCell = (col: string, item: Record<string, unknown>) => {
+  const defaultRenderCell = (col: string, item: any) => {
     const value = item[col];
     if (col === 'id') return null;
     const strVal = String(value ?? '—');
@@ -78,11 +84,14 @@ const DataPage: React.FC<DataPageProps> = ({
     return <span>{strVal}</span>;
   };
 
-  const cellRenderer = (col: string, item: Record<string, unknown>) => {
+  const cellRenderer = (col: string, item: any) => {
     const result = renderCell?.(col, item);
     // Sentinel from a consumer: delegate to defaultRenderCell
     if (typeof result === 'object' && result !== null && (result as any).__delegate) {
       return defaultRenderCell(col, item);
+    }
+    if (extraColumns && extraColumns[col]) {
+      return <span className="text-[#a1a1aa]">{defaultRenderCell(col, item)}</span>;
     }
     return result as React.ReactNode;
   };
@@ -94,12 +103,14 @@ const DataPage: React.FC<DataPageProps> = ({
         <h2 className="text-xl font-semibold text-[#e4e4e7]">{title}</h2>
         <div className="flex items-center gap-2">
           {headerAction}
-          <button
-            className="inline-flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-md text-sm font-medium hover:bg-violet-700 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
-            onClick={onAddClick}
-          >
-            + {addButtonLabel}
-          </button>
+          {addButtonLabel && onAddClick && (
+            <button
+              className="inline-flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-md text-sm font-medium hover:bg-violet-700 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
+              onClick={onAddClick}
+            >
+              + {addButtonLabel}
+            </button>
+          )}
         </div>
       </div>
 
@@ -153,8 +164,15 @@ const DataPage: React.FC<DataPageProps> = ({
                     {col.replace(/_/g, ' ')}
                   </th>
                 ))}
-                {onRowAction && (
-                  <th className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider border-b border-[#27272a] py-3 px-2 w-10" />
+                {extraColumns && Object.keys(extraColumns).map(
+                  (key) => extraColumns[key] && (
+                    <th key={key} className="text-left text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider border-b border-[#27272a] py-3 px-4">
+                      {extraColumns[key]}
+                    </th>
+                  )
+                )}
+                {(onRowAction || (onDelete && onEdit)) && (
+                  <th className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider border-b border-[#27272a] py-3 px-2 w-24" />
                 )}
               </tr>
             </thead>
@@ -166,9 +184,34 @@ const DataPage: React.FC<DataPageProps> = ({
                       {cellRenderer(col, item)}
                     </td>
                   ))}
-                  {onRowAction && (
-                    <td className="py-3 px-2 text-sm text-[#e4e4e7] w-10 text-right">
-                      {onRowAction(item)}
+                  {extraColumns && Object.keys(extraColumns).map(
+                    (key) => extraColumns[key] && (
+                      <td key={key} className="py-3 px-4 text-sm text-[#e4e4e7]">
+                        {cellRenderer(key, item)}
+                      </td>
+                    )
+                  )}
+                  {(onRowAction || (onDelete && onEdit)) && (
+                    <td className="py-3 px-2 text-sm text-[#e4e4e7] w-24 text-right">
+                      {(onRowAction ? onRowAction(item) : null)}
+                      {onEdit && (
+                        <button
+                          className="inline-flex items-center justify-center w-7 h-7 rounded opacity-0 group-hover:opacity-100 transition-all duration-150 hover:bg-amber-500/20 text-amber-400 hover:text-amber-500"
+                          onClick={(e: React.MouseEvent) => { e.stopPropagation(); onEdit(item); }}
+                          title="Edit"
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 20 20" fill="currentColor"><path d="M17.352 4.648a2.5 2.5 0 00-3.536 0l-9.124 9.124a1 1 0 00-.226.39l-1.145 3.716a.5.5 0 00.612.612l3.716-1.145a1 1 0 00.39-.226l9.124-9.124a2.5 2.5 0 000-3.536z" /></svg>
+                        </button>
+                      )}
+                      {onDelete && (
+                        <button
+                          className="inline-flex items-center justify-center w-7 h-7 rounded opacity-0 group-hover:opacity-100 transition-all duration-150 hover:bg-red-500/20 text-red-400 hover:text-red-500"
+                          onClick={(e: React.MouseEvent) => { e.stopPropagation(); onDelete((item as any).id); }}
+                          title="Delete"
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6" /><path d="M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2" /></svg>
+                        </button>
+                      )}
                     </td>
                   )}
                 </tr>
