@@ -65,9 +65,7 @@ const DataPage: React.FC<DataPageProps> = ({
     const c = categoryColors[key];
     if (!c) return <span>{key}</span>;
     return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold" style={{ color: c.text, backgroundColor: c.bg }}>
-        {c.label}
-      </span>
+      <span>{c.label}</span>
     );
   };
 

@@ -111,16 +111,10 @@ const Assets: React.FC = () => {
       const cat = CATEGORY_MAP[catKey];
       if (cat) {
         return (
-          <span className="inline-block px-2 py-0.5 rounded-sm text-xs font-bold" style={{ color: cat.text, backgroundColor: cat.bg, borderColor: cat.text, borderWidth: 1 }}>
-            {cat.label}
-          </span>
+          <span style={{ color: cat.text }}>{cat.label}</span>
         );
       }
-      return (
-        <span className="inline-block px-2 py-0.5 rounded-sm text-xs font-bold text-[#4169E1] bg-[#0f0f1a]" style={{ borderColor: '#4169E1', borderWidth: 1 }}>
-          {strVal}
-        </span>
-      );
+      return <span>{strVal}</span>;
     }
     if (col === 'status' || col === 'Status') {
       // statusKey now comes from the backend API response
