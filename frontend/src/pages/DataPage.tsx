@@ -19,7 +19,7 @@ interface DataPageProps {
   onRowAction?: (item: any) => React.ReactNode;
   onDelete?: (id: number) => void;
   onEdit?: (item: any) => void;
-  extraColumns?: Record<string, string>;
+  extraColumns?: Record<string, string | ((item: any) => React.ReactNode)>;
 }
 
 const DataPage: React.FC<DataPageProps> = ({
@@ -165,7 +165,7 @@ const DataPage: React.FC<DataPageProps> = ({
                 {extraColumns && Object.keys(extraColumns).map(
                   (key) => extraColumns[key] && (
                     <th key={key} className="text-left text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider border-b border-[#27272a] py-3 px-4">
-                      {extraColumns[key]}
+                      {typeof extraColumns[key] === 'function' ? <span /> : extraColumns[key]}
                     </th>
                   )
                 )}
@@ -185,7 +185,9 @@ const DataPage: React.FC<DataPageProps> = ({
                   {extraColumns && Object.keys(extraColumns).map(
                     (key) => extraColumns[key] && (
                       <td key={key} className="py-3 px-4 text-sm text-[#e4e4e7]">
-                        {cellRenderer(key, item)}
+                        {typeof extraColumns[key] === 'function'
+                          ? extraColumns[key](item)
+                          : cellRenderer(key, item)}
                       </td>
                     )
                   )}

@@ -32,7 +32,7 @@ const Assets: React.FC = () => {
     }
   }, [refreshKey]);
 
-  const columns = ['assetCode', 'category', 'Created', 'name', 'procurement_type', 'status', 'Updated'];
+  const columns = ['assetCode', 'category', 'name', 'procurement_type', 'status'];
 
   const handleBack = () => {
     setShowCreate(false);
@@ -81,16 +81,28 @@ const Assets: React.FC = () => {
   const renderAssetCell = (col: string, item: Record<string, unknown>) => {
     const value = item[col];
     if (col === 'id' || col === 'statusKey') return null;
-    // Relative time for Created / Updated (and camelCase / snake_case for backwards compat)
-    if (col === 'created_at' || col === 'updated_at' || col === 'createdAt' || col === 'updatedAt' || col === 'Created' || col === 'Updated') {
-      const raw = value as string;
-      // Backend sends NaiveDateTime as "YYYY-MM-DD HH:MM:SS" (no timezone).
-      // Parse as UTC: replace space with 'T' (ISO 8601) and append 'Z'.
-      const utcString = raw && !/Z|[+-]\d{2}:\d{2}$/.test(raw)
-        ? raw.replace(' ', 'T') + 'Z'
-        : (raw as string);
-      const date = utcString ? new Date(utcString) : null;
-      if (date && !isNaN(date.getTime())) {
+    // Audit column: shows "Created X ago" or "Updated X ago" based on the most recent timestamp
+    if (col === 'audit') {
+      const createdRaw = (item as any).created_at ?? (item as any).createdAt;
+      const updatedRaw = (item as any).updated_at ?? (item as any).updatedAt;
+
+      const parseDate = (raw: unknown): Date | null => {
+        if (!raw) return null;
+        const utcString = (typeof raw === 'string' && !/Z|[+-]\d{2}:\d{2}$/.test(raw))
+          ? (raw as string).replace(' ', 'T') + 'Z'
+          : (raw as string);
+        const date = new Date(utcString);
+        return !isNaN(date.getTime()) ? date : null;
+      };
+
+      const createDt = parseDate(createdRaw);
+      const updateDt = parseDate(updatedRaw);
+
+      if (!createDt && !updateDt) {
+        return { __delegate: true, col, item };
+      }
+
+      const formatRelative = (date: Date) => {
         const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
         if (diffSec < 0) return 'just now';
         if (diffSec < 60) return `${diffSec}s ago`;
@@ -101,8 +113,12 @@ const Assets: React.FC = () => {
         const diffDay = Math.floor(diffHr / 24);
         if (diffDay < 365) return `${diffDay}d ago`;
         return `${Math.floor(diffDay / 365)}y ago`;
-      }
-      return <span className="text-[#a1a1aa]">—</span>;
+      };
+
+      const latest = (createDt && updateDt) ? (createDt >= updateDt ? createDt : updateDt)
+        : (createDt || updateDt)!;
+      const label = (createDt && updateDt && createDt >= updateDt) ? 'Created' : 'Updated';
+      return <span>{label} {formatRelative(latest)}</span>;
     }
     const strVal = String(value ?? '—');
     // Category column: per-category colors from CATEGORY_MAP, use the human-readable label
@@ -145,6 +161,7 @@ const Assets: React.FC = () => {
       columns={columns}
       items={items}
       renderCell={renderAssetCell}
+      extraColumns={{ audit: (item) => renderAssetCell('audit', item) as React.ReactNode }}
       feedbackMessage={errorMessage}
       onRowAction={(item) => {
         const id = (item as any).id as number | undefined;
