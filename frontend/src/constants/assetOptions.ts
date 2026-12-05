@@ -1,5 +1,5 @@
 /** Dropdown options for asset category and status selects.
- *  Keys use PascalCase to match backend ENUM statusKey values.
+ *  Keys use snake_case to match backend ENUM statusKey values.
  *  Mirrors the backend's list_categories and list_statuses to ensure
  *  the dropdowns always have options, even when the API is unavailable.
  */
@@ -12,22 +12,22 @@ export const ASSET_CATEGORIES: Array<{ key: string; label: string }> = [
 
 export const ASSET_STATUSES: Array<{ key: string; label: string }> = [
   // Part Design
-  { key: 'DesignDraft', label: 'Design Draft' },
-  { key: 'DesignUnderReview', label: 'Design Under Review' },
-  { key: 'ReleasedAsPrototype', label: 'Released as Prototype' },
-  { key: 'ReleasedToProduction', label: 'Released to Production' },
-  { key: 'ObsoleteDesign', label: 'Obsolete Design' },
+  { key: 'design_draft', label: 'Design Draft' },
+  { key: 'design_under_review', label: 'Design Under Review' },
+  { key: 'released_as_prototype', label: 'Released as Prototype' },
+  { key: 'released_to_production', label: 'Released to Production' },
+  { key: 'obsolete_design', label: 'Obsolete Design' },
   // Order and Serialization
-  { key: 'PlannedScheduled', label: 'Planned Scheduled' },
-  { key: 'KittedAllocated', label: 'Kitted and Allocated' },
-  { key: 'SerializedForPreProduction', label: 'Serialized for Pre-production' },
+  { key: 'planned_scheduled', label: 'Planned Scheduled' },
+  { key: 'kitted_allocated', label: 'Kitted and Allocated' },
+  { key: 'serialized_for_pre_production', label: 'Serialized for Pre-production' },
   // Production
-  { key: 'QueuedForProduction', label: 'Queued for Production' },
-  { key: 'WorkInProgress', label: 'Work in Progress' },
-  { key: 'NonConformance', label: 'Non-conformance' },
-  { key: 'Rework', label: 'Rework' },
-  { key: 'QualityTests', label: 'Quality Tests' },
-  { key: 'Completed', label: 'Completed' },
+  { key: 'queued_for_production', label: 'Queued for Production' },
+  { key: 'work_in_progress', label: 'Work in Progress' },
+  { key: 'non_conformance', label: 'Non-conformance' },
+  { key: 'rework', label: 'Rework' },
+  { key: 'quality_tests', label: 'Quality Tests' },
+  { key: 'completed', label: 'Completed' },
 ];
 
 /// Filter statuses by category key (mirrors backend's statuses_for_category).
@@ -36,24 +36,24 @@ export function statusesForCategory(categoryKey: string): Array<{ key: string; l
 
   const categoryStatuses: Record<string, string[]> = {
     part_design: [
-      'DesignDraft',
-      'DesignUnderReview',
-      'ReleasedAsPrototype',
-      'ReleasedToProduction',
-      'ObsoleteDesign',
+      'design_draft',
+      'design_under_review',
+      'released_as_prototype',
+      'released_to_production',
+      'obsolete_design',
     ],
     order_serialization: [
-      'PlannedScheduled',
-      'KittedAllocated',
-      'SerializedForPreProduction',
+      'planned_scheduled',
+      'kitted_allocated',
+      'serialized_for_pre_production',
     ],
     production: [
-      'QueuedForProduction',
-      'WorkInProgress',
-      'NonConformance',
-      'Rework',
-      'QualityTests',
-      'Completed',
+      'queued_for_production',
+      'work_in_progress',
+      'non_conformance',
+      'rework',
+      'quality_tests',
+      'completed',
     ],
   };
 
@@ -62,3 +62,9 @@ export function statusesForCategory(categoryKey: string): Array<{ key: string; l
 
   return ASSET_STATUSES.filter(s => keys.includes(s.key));
 }
+
+export const PROCUREMENT_TYPES: Array<{ key: string; label: string }> = [
+  { key: 'buy', label: 'Buy (Off-the-shelf)' },
+  { key: 'make', label: 'Make (In-house)' },
+  { key: 'outsource', label: 'Outsource (Contract Manufacturer)' },
+];

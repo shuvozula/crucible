@@ -13,7 +13,7 @@ export interface Asset {
   status: string;
   statusKey?: string;
   description?: string;
-  procurementType?: 'Buy' | 'Make' | 'Outsource';
+  procurementType?: 'buy' | 'make' | 'outsource';
   vendorId?: number;
   vendorName?: string;
   versionId?: number;

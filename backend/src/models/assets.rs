@@ -130,6 +130,7 @@ pub struct UpdateAsset {
 /// Represents the lifecycle status of an asset in a manufacturing environment.
 /// These statuses track an asset from design through completion (or obsolescence).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, EnumIter, DeriveActiveEnum)]
+#[serde(rename_all = "snake_case")]
 #[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "asset_status_type")]
 pub enum AssetStatus {
     #[sea_orm(string_value = "design_draft")]
@@ -213,6 +214,7 @@ impl std::str::FromStr for AssetStatus {
 
 /// Represents how an asset is procured in the manufacturing process.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, EnumIter, DeriveActiveEnum)]
+#[serde(rename_all = "snake_case")]
 #[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "procurement_type_enum")]
 pub enum ProcurementType {
     #[sea_orm(string_value = "buy")]

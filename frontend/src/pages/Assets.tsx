@@ -4,7 +4,7 @@ import { useDialog } from '../components/dialog';
 import DataPage from './DataPage';
 import { CATEGORY_MAP } from '../constants/categoryMap';
 import { STATUS_COLORS } from '../constants/statusColors';
-import { ASSET_CATEGORIES, ASSET_STATUSES, statusesForCategory } from '../constants/assetOptions';
+import { ASSET_CATEGORIES, ASSET_STATUSES, statusesForCategory, PROCUREMENT_TYPES } from '../constants/assetOptions';
 
 import { AssetFull } from '../types';
 
@@ -32,7 +32,7 @@ const Assets: React.FC = () => {
     }
   }, [refreshKey]);
 
-  const columns = ['assetCode', 'category', 'name', 'procurement_type', 'status'];
+  const columns = ['assetCode', 'category', 'name', 'procurementType', 'status'];
 
   const handleBack = () => {
     setShowCreate(false);
@@ -133,17 +133,23 @@ const Assets: React.FC = () => {
       return <span>{strVal}</span>;
     }
     if (col === 'status' || col === 'Status') {
-      // statusKey now comes from the backend API response
       const statusKey = (item as any).statusKey;
       const color = statusKey ? STATUS_COLORS[statusKey as keyof typeof STATUS_COLORS] : null;
+      const label = ASSET_STATUSES.find(s => s.key === statusKey)?.label ?? strVal;
       if (color) {
         return (
           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold" style={{ color: color.text, backgroundColor: color.bg }}>
-            {strVal}
+            {label}
           </span>
         );
       }
-      return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-[#60a5fa] bg-[rgba(59,130,246,0.15)]">{strVal}</span>;
+      return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-[#60a5fa] bg-[rgba(59,130,246,0.15)]">{label}</span>;
+    }
+    // Procurement-type: look up the label from PROCUREMENT_TYPES
+    if (col === 'procurementType') {
+      const ptKey = (item as any).procurementType ?? '';
+      const ptLabel = PROCUREMENT_TYPES.find(pt => pt.key === ptKey)?.label ?? strVal;
+      return <span>{ptLabel}</span>;
     }
     // Sentinel: DataPage detects this and delegates to defaultRenderCell
     return { __delegate: true, col, item };
@@ -190,6 +196,7 @@ interface AssetFormFields {
   status: string;
   description: string;
   uomId: number;
+  procurementType: string;
   weight: string;
   dimensions: string;
 }
@@ -204,11 +211,19 @@ const AssetForm: React.FC<AssetFormProps> = ({ mode, asset, onBack }) => {
   const [categories, setCategories] = useState<Array<{ key: string; label: string }>>(ASSET_CATEGORIES);
   const [statuses, setStatuses] = useState<Array<{ key: string; label: string }>>([]);
   const [uoms, setUoms] = useState<Array<{ id: number; code: string; name: string }>>([]);
+  const [procurementTypes, setProcurementTypes] = useState<Array<{ key: string; label: string }>>(PROCUREMENT_TYPES);
 
   // Fetch available UOMs for the dropdown
   useEffect(() => {
     api.unitOfMeasures.getAll().then((data) => {
       setUoms(data.map((u: any) => ({ id: u.id, code: u.code, name: u.name })));
+    }).catch(() => {});
+  }, []);
+
+  // Fetch available procurement types for the dropdown
+  useEffect(() => {
+    api.assets.getProcurementTypes().then((data) => {
+      setProcurementTypes(data);
     }).catch(() => {});
   }, []);
   const isFormPopulating = React.useRef(false);
@@ -219,6 +234,7 @@ const AssetForm: React.FC<AssetFormProps> = ({ mode, asset, onBack }) => {
     status: '',
     description: '',
     uomId: 1,
+    procurementType: '',
     weight: '',
     dimensions: '',
   });
@@ -241,6 +257,7 @@ const AssetForm: React.FC<AssetFormProps> = ({ mode, asset, onBack }) => {
         status: asset.statusKey ?? '',
         description: asset.description ?? '',
         uomId: (asset as any).unitOfMeasureId ?? 1,
+        procurementType: ((asset as any).procurementType ?? '').toLowerCase(),
         weight: asset.weight != null ? String(asset.weight) : '',
         dimensions: asset.dimensions ?? '',
       });
@@ -255,7 +272,12 @@ const AssetForm: React.FC<AssetFormProps> = ({ mode, asset, onBack }) => {
   const handleCategoryChange = (category: string) => {
     setForm((prev) => ({ ...prev, category, status: '' })); // clear status when category changes
     if (!isFormPopulating.current) {
-      setStatuses(category ? statusesForCategory(category) : []);
+      const newStatuses = category ? statusesForCategory(category) : [];
+      setStatuses(newStatuses);
+      // Pre-select the first status so "Add Asset" never defaults to DesignDraft
+      if (newStatuses.length > 0) {
+        setForm((prev) => ({ ...prev, status: newStatuses[0].key }));
+      }
     }
   };
 
@@ -276,8 +298,10 @@ const AssetForm: React.FC<AssetFormProps> = ({ mode, asset, onBack }) => {
         status: form.status,
       };
 
+      if (form.status) payload.status = form.status;
       if (form.description.trim()) payload.description = form.description.trim();
-      payload.unitOfMeasureId = form.uomId;
+      if (form.uomId) payload.unitOfMeasureId = form.uomId;
+      if (form.procurementType) payload.procurementType = form.procurementType;
       if (form.weight.trim()) payload.weight = form.weight.trim();
       if (form.dimensions.trim()) payload.dimensions = form.dimensions.trim();
 
@@ -386,6 +410,21 @@ const AssetForm: React.FC<AssetFormProps> = ({ mode, asset, onBack }) => {
               <option value="">Select a category first...</option>
               {statuses.map(s => (
                 <option key={s.key} value={s.key}>{s.label}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Procurement Type */}
+          <div>
+            <label className={labelClass}>Procurement Type</label>
+            <select
+              value={form.procurementType}
+              onChange={(e) => handleChange('procurementType', e.target.value)}
+              className={inputClass}
+            >
+              <option value="">— Select —</option>
+              {procurementTypes.map(pt => (
+                <option key={pt.key} value={pt.key}>{pt.label}</option>
               ))}
             </select>
           </div>

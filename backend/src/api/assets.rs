@@ -1,7 +1,7 @@
 use actix_web::{web, HttpResponse, Result, HttpRequest};
 use chrono::Utc;
 use rust_decimal::Decimal;
-use sea_orm::{ActiveValue, DatabaseConnection};
+use sea_orm::{ActiveValue, DatabaseConnection, Iterable};
 use serde_json::json;
 use std::str::FromStr;
 use crate::models::assets::{ActiveModel, AssetStatus, ProcurementType};
@@ -9,6 +9,7 @@ use crate::models::assets::{ActiveModel, AssetStatus, ProcurementType};
 pub fn config(cfg: &mut web::ServiceConfig) {
     cfg.route("/api/assets", web::get().to(get_assets))
         .route("/api/assets", web::post().to(create_asset))
+        .route("/api/assets/procurement-types", web::get().to(list_procurement_types))
         .route("/api/assets/{id}", web::get().to(get_asset_by_id))
         .route("/api/assets/{id}", web::put().to(update_asset))
         .route("/api/assets/categories", web::get().to(list_categories))
@@ -39,6 +40,7 @@ async fn get_assets(db: web::Data<DatabaseConnection>) -> Result<HttpResponse> {
                         obj.remove("product_id");
                         // Map unit_of_measure_id to camelCase for the frontend dropdown
                         if let Some(val) = obj.remove("unit_of_measure_id") { obj.insert("unitOfMeasureId".to_string(), val); }
+                        if let Some(val) = obj.remove("procurement_type") { obj.insert("procurementType".to_string(), val); }
                     }
                 }
             }
@@ -67,6 +69,9 @@ async fn get_asset_by_id(db: web::Data<DatabaseConnection>, path: web::Path<i32>
                 if let Some(val) = obj.remove("updated_at") { obj.insert("updatedAt".to_string(), val); }
                 // Map unit_of_measure_id to camelCase for the frontend dropdown
                 if let Some(val) = obj.remove("unit_of_measure_id") { obj.insert("unitOfMeasureId".to_string(), val); }
+                if let Some(val) = obj.remove("procurement_type") { obj.insert("procurementType".to_string(), val); }
+                if let Some(val) = obj.remove("vendor_id") { obj.insert("vendorId".to_string(), val); }
+                if let Some(val) = obj.remove("version_id") { obj.insert("versionId".to_string(), val); }
             }
             Ok(HttpResponse::Ok().json(json!({"status": "success", "data": data})))
         }
@@ -153,6 +158,14 @@ async fn list_statuses(req: HttpRequest) -> HttpResponse {
     })
     .collect();
     HttpResponse::Ok().json(json!({ "status": "success", "data": statuses }))
+}
+
+/// GET /api/assets/procurement-types -- returns the 3 procurement types for the frontend dropdown.
+async fn list_procurement_types() -> HttpResponse {
+    let data: Vec<serde_json::Value> = ProcurementType::iter()
+        .map(|pt| json!({ "key": pt.to_string(), "label": pt.label() }))
+        .collect();
+    HttpResponse::Ok().json(json!({ "status": "success", "data": data }))
 }
 
 fn urldecode_str(s: &str) -> String {
@@ -245,6 +258,10 @@ async fn update_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>, b
                 if let Some(val) = obj.remove("category") { obj.insert("category".to_string(), val); }
                 if let Some(val) = obj.remove("created_at") { obj.insert("createdAt".to_string(), val); }
                 if let Some(val) = obj.remove("updated_at") { obj.insert("updatedAt".to_string(), val); }
+                if let Some(val) = obj.remove("unit_of_measure_id") { obj.insert("unitOfMeasureId".to_string(), val); }
+                if let Some(val) = obj.remove("procurement_type") { obj.insert("procurementType".to_string(), val); }
+                if let Some(val) = obj.remove("vendor_id") { obj.insert("vendorId".to_string(), val); }
+                if let Some(val) = obj.remove("version_id") { obj.insert("versionId".to_string(), val); }
             }
             Ok(HttpResponse::Ok().json(json!({"status": "success", "data": data})))
         }

@@ -105,6 +105,15 @@ pub async fn update_asset(db: &DatabaseConnection, id: i32, asset_data: &ActiveM
         if let ActiveValue::Set(status) = &asset_data.status {
             asset_model.status = ActiveValue::Set(status.clone());
         }
+        if let ActiveValue::Set(procurement_type) = &asset_data.procurement_type {
+            asset_model.procurement_type = ActiveValue::Set(procurement_type.clone());
+        }
+        if let ActiveValue::Set(vendor_id) = &asset_data.vendor_id {
+            asset_model.vendor_id = ActiveValue::Set(*vendor_id);
+        }
+        if let ActiveValue::Set(version_id) = &asset_data.version_id {
+            asset_model.version_id = ActiveValue::Set(*version_id);
+        }
         let now = chrono::Utc::now().naive_utc();
         asset_model.updated_at = ActiveValue::Set(now);
 
