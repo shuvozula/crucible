@@ -189,7 +189,7 @@ interface AssetFormFields {
   category: string;
   status: string;
   description: string;
-  unitOfMeasure: string;
+  uomId: number;
   weight: string;
   dimensions: string;
 }
@@ -203,6 +203,14 @@ interface AssetFormProps {
 const AssetForm: React.FC<AssetFormProps> = ({ mode, asset, onBack }) => {
   const [categories, setCategories] = useState<Array<{ key: string; label: string }>>(ASSET_CATEGORIES);
   const [statuses, setStatuses] = useState<Array<{ key: string; label: string }>>([]);
+  const [uoms, setUoms] = useState<Array<{ id: number; code: string; name: string }>>([]);
+
+  // Fetch available UOMs for the dropdown
+  useEffect(() => {
+    api.unitOfMeasures.getAll().then((data) => {
+      setUoms(data.map((u: any) => ({ id: u.id, code: u.code, name: u.name })));
+    }).catch(() => {});
+  }, []);
   const isFormPopulating = React.useRef(false);
   const [form, setForm] = useState<AssetFormFields>({
     assetCode: '',
@@ -210,7 +218,7 @@ const AssetForm: React.FC<AssetFormProps> = ({ mode, asset, onBack }) => {
     category: '',
     status: '',
     description: '',
-    unitOfMeasure: '',
+    uomId: 1,
     weight: '',
     dimensions: '',
   });
@@ -232,7 +240,7 @@ const AssetForm: React.FC<AssetFormProps> = ({ mode, asset, onBack }) => {
         category: cat,
         status: asset.statusKey ?? '',
         description: asset.description ?? '',
-        unitOfMeasure: asset.unitOfMeasure ?? '',
+        uomId: (asset as any).unitOfMeasureId ?? 1,
         weight: asset.weight != null ? String(asset.weight) : '',
         dimensions: asset.dimensions ?? '',
       });
@@ -269,7 +277,7 @@ const AssetForm: React.FC<AssetFormProps> = ({ mode, asset, onBack }) => {
       };
 
       if (form.description.trim()) payload.description = form.description.trim();
-      if (form.unitOfMeasure.trim()) payload.unitOfMeasure = form.unitOfMeasure.trim();
+      payload.unitOfMeasureId = form.uomId;
       if (form.weight.trim()) payload.weight = form.weight.trim();
       if (form.dimensions.trim()) payload.dimensions = form.dimensions.trim();
 
@@ -385,13 +393,19 @@ const AssetForm: React.FC<AssetFormProps> = ({ mode, asset, onBack }) => {
           {/* Unit of Measure */}
           <div>
             <label className={labelClass}>{requiredLabel('Unit of Measure')}</label>
-            <input
-              type="text"
-              value={form.unitOfMeasure}
-              onChange={(e) => handleChange('unitOfMeasure', e.target.value)}
-              placeholder="e.g. Each"
+            <select
+              value={form.uomId}
+              onChange={(e) => setForm((prev) => ({ ...prev, uomId: Number(e.target.value) }))}
               className={inputClass}
-            />
+              required
+            >
+              <option value="">Select a UOM...</option>
+              {uoms.map(u => (
+                <option key={u.id} value={u.id}>
+                  {u.code} — {u.name}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* Weight */}

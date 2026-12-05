@@ -20,7 +20,7 @@ export interface Asset {
 }
 
 export interface AssetFull extends Asset {
-  unitOfMeasure?: string;
+  unitOfMeasureId?: number;
   weight?: number;
   dimensions?: string;
   productId?: number;

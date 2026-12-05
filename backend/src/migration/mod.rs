@@ -6,9 +6,15 @@
 pub use sea_orm_migration::prelude::*;
 
 mod schema_util;
+
+// Schema migrations: create/alter tables, ENUMs, FK constraints, column changes.
 mod m20240101_001_consolidated_schema;
 mod m20250101_002_bom_prep_schema;
-mod m20250101_003_seed_data;
+mod m20250601_003_asset_uom_required;
+
+// Data migrations: seed/reference data inserts.
+// These ALWAYS run last, after all schema migrations have been applied.
+mod d20250101_001_db_seed_data;
 
 // Re-export plumbing at crate root so submodules can access it.
 pub use schema_util::exec_raw_sql;
@@ -18,10 +24,16 @@ pub struct Migrator;
 #[async_trait::async_trait]
 impl MigratorTrait for Migrator {
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![
-            Box::new(m20240101_001_consolidated_schema::Migration),
-            Box::new(m20250101_002_bom_prep_schema::Migration),
-            Box::new(m20250101_003_seed_data::Migration),
+        // Schema migrations first, then data migrations (always last).
+        [
+            // ── Schema migrations (tables, ENUMs, constraints, column changes) ──
+            Box::new(m20240101_001_consolidated_schema::Migration) as Box<dyn MigrationTrait>,
+            Box::new(m20250101_002_bom_prep_schema::Migration) as Box<dyn MigrationTrait>,
+            Box::new(m20250601_003_asset_uom_required::Migration) as Box<dyn MigrationTrait>,
+            // ── Data migrations (seed/reference data — always runs last) ──
+            Box::new(d20250101_001_db_seed_data::Migration) as Box<dyn MigrationTrait>,
         ]
+        .into_iter()
+        .collect()
     }
 }
