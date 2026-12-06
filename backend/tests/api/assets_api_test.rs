@@ -32,6 +32,10 @@ mod assets_api_tests {
             procurement_type: Default::default(),
             vendor_id: ActiveValue::NotSet,
             version_id: ActiveValue::NotSet,
+            cad_drawing: ActiveValue::NotSet,
+            cad_drawing_filename: ActiveValue::NotSet,
+            unit_cost: ActiveValue::NotSet,
+            product_url: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         }
@@ -63,6 +67,10 @@ mod assets_api_tests {
             procurement_type: Default::default(),
             vendor_id: ActiveValue::NotSet,
             version_id: ActiveValue::NotSet,
+            cad_drawing: ActiveValue::NotSet,
+            cad_drawing_filename: ActiveValue::NotSet,
+            unit_cost: ActiveValue::NotSet,
+            product_url: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -136,6 +144,10 @@ mod assets_api_tests {
             procurement_type: Default::default(),
             vendor_id: ActiveValue::NotSet,
             version_id: ActiveValue::NotSet,
+            cad_drawing: ActiveValue::NotSet,
+            cad_drawing_filename: ActiveValue::NotSet,
+            unit_cost: ActiveValue::NotSet,
+            product_url: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -174,6 +186,10 @@ mod assets_api_tests {
             procurement_type: Default::default(),
             vendor_id: ActiveValue::NotSet,
             version_id: ActiveValue::NotSet,
+            cad_drawing: ActiveValue::NotSet,
+            cad_drawing_filename: ActiveValue::NotSet,
+            unit_cost: ActiveValue::NotSet,
+            product_url: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -212,6 +228,10 @@ mod assets_api_tests {
             procurement_type: Default::default(),
             vendor_id: ActiveValue::NotSet,
             version_id: ActiveValue::NotSet,
+            cad_drawing: ActiveValue::NotSet,
+            cad_drawing_filename: ActiveValue::NotSet,
+            unit_cost: ActiveValue::NotSet,
+            product_url: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -250,6 +270,10 @@ mod assets_api_tests {
             procurement_type: Default::default(),
             vendor_id: ActiveValue::NotSet,
             version_id: ActiveValue::NotSet,
+            cad_drawing: ActiveValue::NotSet,
+            cad_drawing_filename: ActiveValue::NotSet,
+            unit_cost: ActiveValue::NotSet,
+            product_url: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -288,6 +312,10 @@ mod assets_api_tests {
             procurement_type: Default::default(),
             vendor_id: ActiveValue::NotSet,
             version_id: ActiveValue::NotSet,
+            cad_drawing: ActiveValue::NotSet,
+            cad_drawing_filename: ActiveValue::NotSet,
+            unit_cost: ActiveValue::NotSet,
+            product_url: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -380,6 +408,99 @@ mod assets_api_tests {
         let retrieved = retrieved.unwrap();
         assert_eq!(retrieved.asset_code, "GETID-001");
         assert_eq!(retrieved.name, "Asset For GetById");
+
+        let _ = assets_service::delete_asset(db, asset.id).await;
+    }
+
+    /// Add-Asset wizard (Make flow): CAD drawing blob round-trips through the
+    /// create + get_asset_drawing path, and the Buy-flow fields persist.
+    #[rstest]
+    #[tokio::test]
+    async fn test_create_asset_with_wizard_fields(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        let now = Utc::now().naive_utc();
+        let drawing_bytes: Vec<u8> = b"fake-cad-drawing-payload".to_vec();
+        let active_model = assets::ActiveModel {
+            id: ActiveValue::NotSet,
+            asset_code: ActiveValue::Set("WIZARD-001".to_string()),
+            name: ActiveValue::Set("Wizard Asset".to_string()),
+            product_id: ActiveValue::NotSet,
+            description: ActiveValue::NotSet,
+            category: ActiveValue::Set(Some("part_design".to_string())),
+            unit_of_measure_id: ActiveValue::Set(1),
+            weight: ActiveValue::Set(Some(rust_decimal::Decimal::from_str("2.5").unwrap())),
+            dimensions: ActiveValue::Set(Some("10x20x30mm".to_string())),
+            status: ActiveValue::Set(AssetStatus::DesignDraft),
+            procurement_type: ActiveValue::Set(assets::ProcurementType::Buy),
+            vendor_id: ActiveValue::NotSet,
+            version_id: ActiveValue::NotSet,
+            cad_drawing: ActiveValue::Set(Some(drawing_bytes.clone())),
+            cad_drawing_filename: ActiveValue::Set(Some("bracket.step".to_string())),
+            unit_cost: ActiveValue::Set(Some(rust_decimal::Decimal::from_str("12.99").unwrap())),
+            product_url: ActiveValue::Set(Some("https://www.mcmaster.com/91299A123".to_string())),
+            created_at: ActiveValue::Set(now),
+            updated_at: ActiveValue::Set(now),
+        };
+
+        let asset = assets_service::create_asset(db, &active_model)
+            .await
+            .expect("Failed to create asset with wizard fields");
+
+        assert_eq!(asset.cad_drawing_filename, Some("bracket.step".to_string()));
+        assert_eq!(
+            asset.unit_cost,
+            Some(rust_decimal::Decimal::from_str("12.99").unwrap())
+        );
+        assert_eq!(
+            asset.product_url,
+            Some("https://www.mcmaster.com/91299A123".to_string())
+        );
+
+        // The blob is retrievable through the dedicated drawing accessor.
+        let drawing = assets_service::get_asset_drawing(db, asset.id)
+            .await
+            .expect("Failed to fetch asset drawing");
+        assert!(drawing.is_some());
+        let (bytes, filename) = drawing.unwrap();
+        assert_eq!(bytes, drawing_bytes);
+        assert_eq!(filename, "bracket.step");
+
+        let _ = assets_service::delete_asset(db, asset.id).await;
+    }
+
+    /// An asset without a CAD drawing reports None from get_asset_drawing,
+    /// and a missing asset id also reports None (drives the 404 responses).
+    #[rstest]
+    #[tokio::test]
+    async fn test_get_asset_drawing_absent(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        let active_model = make_basic_active_model("NODRAW-001", "Asset Without Drawing");
+        let asset = assets_service::create_asset(db, &active_model)
+            .await
+            .expect("Failed to create asset");
+
+        let drawing = assets_service::get_asset_drawing(db, asset.id)
+            .await
+            .expect("Failed to fetch drawing for asset without one");
+        assert!(drawing.is_none());
+
+        // Non-existent id -> None as well.
+        let missing = assets_service::get_asset_drawing(db, 2_147_000_000)
+            .await
+            .expect("Query for missing asset should succeed");
+        assert!(missing.is_none());
 
         let _ = assets_service::delete_asset(db, asset.id).await;
     }

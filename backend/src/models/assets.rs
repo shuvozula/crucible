@@ -19,6 +19,17 @@ pub struct Model {
     pub procurement_type: ProcurementType,
     pub vendor_id: Option<i32>,
     pub version_id: Option<i32>,
+    /// CAD drawing binary uploaded via the Add-Asset wizard (Make flow).
+    /// Skipped during serialization so list/detail responses never carry the
+    /// blob; fetch it from GET /api/assets/{id}/drawing instead.
+    #[serde(skip_serializing)]
+    pub cad_drawing: Option<Vec<u8>>,
+    /// Original file name of the CAD drawing (for downloads and the UI).
+    pub cad_drawing_filename: Option<String>,
+    /// Purchased item cost captured in the Buy flow.
+    pub unit_cost: Option<rust_decimal::Decimal>,
+    /// Vendor product link pasted back into the wizard (Buy flow).
+    pub product_url: Option<String>,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
 }
@@ -106,6 +117,10 @@ pub struct CreateAsset {
     pub procurement_type: ProcurementType,
     pub vendor_id: Option<i32>,
     pub version_id: Option<i32>,
+    pub cad_drawing: Option<Vec<u8>>,
+    pub cad_drawing_filename: Option<String>,
+    pub unit_cost: Option<rust_decimal::Decimal>,
+    pub product_url: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -121,6 +136,10 @@ pub struct UpdateAsset {
     pub procurement_type: Option<ProcurementType>,
     pub vendor_id: Option<i32>,
     pub version_id: Option<i32>,
+    pub cad_drawing: Option<Vec<u8>>,
+    pub cad_drawing_filename: Option<String>,
+    pub unit_cost: Option<rust_decimal::Decimal>,
+    pub product_url: Option<String>,
 }
 
 // ========================================

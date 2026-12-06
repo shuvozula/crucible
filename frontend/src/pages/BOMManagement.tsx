@@ -24,12 +24,22 @@ const parseBomRoute = (): number | 'new' | null => {
   return /^\d+$/.test(segs[1]) ? Number(segs[1]) : null;
 };
 
-/** Create page for a new BOM (/boms/new). */
+/** Create page for a new BOM (/boms/new).
+ *  Accepts an optional `?asset_id=` query param: when present (the Add Asset
+ *  wizard hands off here after creating a Make asset), the new BOM is linked
+ *  to that asset and a banner explains why.
+ */
 const XBomCreateForm: React.FC<{ onBack: () => void; onCreated: () => void }> = ({ onBack, onCreated }) => {
   const [statuses, setStatuses] = useState<Array<{ key: string; label: string }>>([]);
   const [form, setForm] = useState({ version: '', description: '', status: 'draft' });
   const [saving, setSaving] = useState(false);
   const [formErrors, setFormErrors] = useState<string | null>(null);
+  // Asset this BOM will be linked to (set by the Add Asset wizard hand-off).
+  const linkedAssetId = React.useMemo(() => {
+    const raw = new URLSearchParams(window.location.search).get('asset_id');
+    const id = raw ? Number(raw) : NaN;
+    return Number.isInteger(id) && id > 0 ? id : null;
+  }, []);
 
   useEffect(() => {
     api.xboms.getStatuses().then(setStatuses).catch(() => {
@@ -42,7 +52,7 @@ const XBomCreateForm: React.FC<{ onBack: () => void; onCreated: () => void }> = 
     setFormErrors(null);
     setSaving(true);
     try {
-      await api.xboms.create(form);
+      await api.xboms.create(linkedAssetId ? { ...form, asset_id: linkedAssetId } : form);
       onCreated();
     } catch (err: unknown) {
       setFormErrors(err instanceof Error ? err.message : 'Failed to create BOM');
@@ -59,6 +69,12 @@ const XBomCreateForm: React.FC<{ onBack: () => void; onCreated: () => void }> = 
         </button>
         <h2 className="text-xl font-semibold text-[#fafafa]">New BOM</h2>
       </div>
+
+      {linkedAssetId !== null && (
+        <div className="p-4 border-l-2 border-violet-500 bg-violet-500/5 text-[#a1a1aa] rounded-lg text-sm mb-4">
+          This BOM will be linked to asset #{linkedAssetId}, created via the Add Asset wizard.
+        </div>
+      )}
 
       {formErrors && (
         <div className="p-4 border border-[#ef4444]/30 bg-[rgba(239,68,68,0.05)] text-[#f87171] rounded-lg text-sm mb-4">

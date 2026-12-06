@@ -1,4 +1,4 @@
-use actix_web::{web, HttpResponse, Result, HttpRequest};
+use actix_web::{web, HttpResponse, Result, HttpRequest, http::header};
 use chrono::Utc;
 use rust_decimal::Decimal;
 use sea_orm::{ActiveValue, DatabaseConnection, Iterable};
@@ -6,12 +6,29 @@ use serde_json::json;
 use std::str::FromStr;
 use crate::models::assets::{ActiveModel, AssetStatus, ProcurementType};
 
+/// Maximum accepted JSON body for asset create/update. The Add-Asset wizard
+/// uploads CAD drawings as base64 inside the JSON payload, so these routes
+/// need a far larger limit than actix's default 256 KiB. The wizard caps
+/// uploads at 10 MiB of binary, which inflates to ~13.7 MiB once base64
+/// (-encoded), so the body limit allows ~14 MiB.
+const MAX_ASSET_PAYLOAD: usize = 14 * 1024 * 1024; // 14 MiB
+
 pub fn config(cfg: &mut web::ServiceConfig) {
     cfg.route("/api/assets", web::get().to(get_assets))
-        .route("/api/assets", web::post().to(create_asset))
+        // POST/PUT carry base64 CAD drawings -> raise the JSON body limit.
+        .service(
+            web::resource("/api/assets")
+                .app_data(web::JsonConfig::default().limit(MAX_ASSET_PAYLOAD))
+                .route(web::post().to(create_asset)),
+        )
         .route("/api/assets/procurement-types", web::get().to(list_procurement_types))
         .route("/api/assets/{id}", web::get().to(get_asset_by_id))
-        .route("/api/assets/{id}", web::put().to(update_asset))
+        .service(
+            web::resource("/api/assets/{id}")
+                .app_data(web::JsonConfig::default().limit(MAX_ASSET_PAYLOAD))
+                .route(web::put().to(update_asset)),
+        )
+        .route("/api/assets/{id}/drawing", web::get().to(get_asset_drawing))
         .route("/api/assets/categories", web::get().to(list_categories))
         .route("/api/assets/statuses", web::get().to(list_statuses))
         .route("/api/assets/{id}", web::delete().to(delete_asset));
@@ -41,6 +58,10 @@ async fn get_assets(db: web::Data<DatabaseConnection>) -> Result<HttpResponse> {
                         // Map unit_of_measure_id to camelCase for the frontend dropdown
                         if let Some(val) = obj.remove("unit_of_measure_id") { obj.insert("unitOfMeasureId".to_string(), val); }
                         if let Some(val) = obj.remove("procurement_type") { obj.insert("procurementType".to_string(), val); }
+                        // Add-Asset wizard fields (cad_drawing itself is skipped at serialize time)
+                        if let Some(val) = obj.remove("cad_drawing_filename") { obj.insert("cadDrawingFilename".to_string(), val); }
+                        if let Some(val) = obj.remove("unit_cost") { obj.insert("unitCost".to_string(), val); }
+                        if let Some(val) = obj.remove("product_url") { obj.insert("productUrl".to_string(), val); }
                     }
                 }
             }
@@ -72,11 +93,89 @@ async fn get_asset_by_id(db: web::Data<DatabaseConnection>, path: web::Path<i32>
                 if let Some(val) = obj.remove("procurement_type") { obj.insert("procurementType".to_string(), val); }
                 if let Some(val) = obj.remove("vendor_id") { obj.insert("vendorId".to_string(), val); }
                 if let Some(val) = obj.remove("version_id") { obj.insert("versionId".to_string(), val); }
+                // Add-Asset wizard fields (cad_drawing itself is skipped at serialize time)
+                if let Some(val) = obj.remove("cad_drawing_filename") { obj.insert("cadDrawingFilename".to_string(), val); }
+                if let Some(val) = obj.remove("unit_cost") { obj.insert("unitCost".to_string(), val); }
+                if let Some(val) = obj.remove("product_url") { obj.insert("productUrl".to_string(), val); }
             }
             Ok(HttpResponse::Ok().json(json!({"status": "success", "data": data})))
         }
         Ok(None) => Ok(HttpResponse::NotFound().json(json!({"status": "error", "message": "Asset not found"}))),
         Err(e) => Ok(HttpResponse::InternalServerError().json(json!({"status": "error", "message": format!("Failed to fetch asset: {}", e)})))
+    }
+}
+
+/// GET /api/assets/{id}/drawing -- streams the stored CAD drawing binary.
+/// The blob is excluded from the regular JSON responses; this is the only way
+/// to download it. 404 when the asset or its drawing does not exist.
+async fn get_asset_drawing(db: web::Data<DatabaseConnection>, path: web::Path<i32>) -> Result<HttpResponse> {
+    match crate::services::assets_service::get_asset_drawing(&db, *path).await {
+        Ok(Some((bytes, filename))) => Ok(HttpResponse::Ok()
+            .content_type("application/octet-stream")
+            .append_header((header::CONTENT_DISPOSITION, format!("attachment; filename=\"{}\"", filename)))
+            .body(bytes)),
+        Ok(None) => Ok(HttpResponse::NotFound().json(json!({"status": "error", "message": "No drawing found for this asset"}))),
+        Err(e) => Ok(HttpResponse::InternalServerError().json(json!({"status": "error", "message": format!("Failed to fetch asset drawing: {}", e)}))),
+    }
+}
+
+/// Decodes a base64 CAD drawing payload. Accepts either bare base64 or a
+/// `data:...;base64,` data-URL (the frontend reads files with FileReader).
+/// Null/empty values decode to None so optional uploads stay optional.
+fn parse_cad_drawing(value: Option<&serde_json::Value>) -> Result<Option<Vec<u8>>, actix_web::Error> {
+    let s = match value.and_then(|v| v.as_str()) {
+        Some(s) => s,
+        None => return Ok(None),
+    };
+    if s.trim().is_empty() {
+        return Ok(None);
+    }
+    // Tolerate a full data URL by keeping only the part after the first comma.
+    let b64 = s.split_once(',').map(|(_, rest)| rest).unwrap_or(s);
+    use base64::Engine;
+    base64::engine::general_purpose::STANDARD
+        .decode(b64)
+        .map(Some)
+        .map_err(|_| actix_web::error::ErrorBadRequest("cadDrawing is not valid base64"))
+}
+
+/// Parses `unitCost` from a JSON number or numeric string (e.g. "12.99").
+fn parse_unit_cost(value: Option<&serde_json::Value>) -> Result<Option<Decimal>, actix_web::Error> {
+    match value {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(v) => {
+            if let Some(s) = v.as_str() {
+                let t = s.trim();
+                if t.is_empty() {
+                    return Ok(None);
+                }
+                Decimal::from_str(t)
+                    .map(Some)
+                    .map_err(|_| actix_web::error::ErrorBadRequest("unitCost is not a valid decimal"))
+            } else if let Some(f) = v.as_f64() {
+                Decimal::try_from(f)
+                    .map(Some)
+                    .map_err(|_| actix_web::error::ErrorBadRequest("unitCost is not a valid decimal"))
+            } else {
+                Err(actix_web::error::ErrorBadRequest("unitCost must be a number or numeric string"))
+            }
+        }
+    }
+}
+
+/// Validates the pasted vendor product link; empty values become None.
+fn parse_product_url(value: Option<&serde_json::Value>) -> Result<Option<String>, actix_web::Error> {
+    match value.and_then(|v| v.as_str()).map(str::trim) {
+        None | Some("") => Ok(None),
+        Some(u) => {
+            if u.starts_with("http://") || u.starts_with("https://") {
+                Ok(Some(u.to_string()))
+            } else {
+                Err(actix_web::error::ErrorBadRequest(
+                    "productUrl must start with http:// or https://",
+                ))
+            }
+        }
     }
 }
 
@@ -100,9 +199,27 @@ async fn create_asset(db: web::Data<DatabaseConnection>, body: web::Json<serde_j
     let vendor_id: ActiveValue<Option<i32>> = asset_data.get("vendor_id").or_else(|| asset_data.get("vendorId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
     let version_id: ActiveValue<Option<i32>> = asset_data.get("version_id").or_else(|| asset_data.get("versionId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
 
-    // Validate conditional: Buy/Outsource requires vendor_id
+    // Add-Asset wizard fields (Make: CAD drawing; Buy: cost + product link)
+    let cad_drawing: ActiveValue<Option<Vec<u8>>> = match parse_cad_drawing(asset_data.get("cadDrawing").or_else(|| asset_data.get("cad_drawing")))? {
+        Some(bytes) => ActiveValue::Set(Some(bytes)),
+        None => ActiveValue::NotSet,
+    };
+    let cad_drawing_filename: ActiveValue<Option<String>> = asset_data.get("cadDrawingFilename").or_else(|| asset_data.get("cad_drawing_filename")).and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
+    let unit_cost: ActiveValue<Option<Decimal>> = match parse_unit_cost(asset_data.get("unitCost").or_else(|| asset_data.get("unit_cost")))? {
+        Some(c) => ActiveValue::Set(Some(c)),
+        None => ActiveValue::NotSet,
+    };
+    let product_url: ActiveValue<Option<String>> = match parse_product_url(asset_data.get("productUrl").or_else(|| asset_data.get("product_url")))? {
+        Some(u) => ActiveValue::Set(Some(u)),
+        None => ActiveValue::NotSet,
+    };
+
+    // Validate conditional: Buy/Outsource requires vendor_id. A missing key
+    // parses to NotSet and an explicit null to Set(None) — both are violations
+    // on create (the old check only caught the explicit-null case).
     if matches!(&procurement_type, ActiveValue::Set(ref pt) if *pt == ProcurementType::Buy || *pt == ProcurementType::Outsource) {
-        if matches!(&vendor_id, ActiveValue::Set(None)) {
+        let vendor_missing = matches!(vendor_id, ActiveValue::NotSet) || matches!(vendor_id, ActiveValue::Set(None));
+        if vendor_missing {
             return Ok(HttpResponse::UnprocessableEntity().json(json!({"status": "error", "message": "vendor_id is required when procurement_type is Buy or Outsource"})));
         }
     }
@@ -121,6 +238,10 @@ async fn create_asset(db: web::Data<DatabaseConnection>, body: web::Json<serde_j
         procurement_type,
         vendor_id,
         version_id,
+        cad_drawing,
+        cad_drawing_filename,
+        unit_cost,
+        product_url,
         created_at: ActiveValue::Set(now),
         updated_at: ActiveValue::Set(now),
     };
@@ -216,6 +337,21 @@ async fn update_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>, b
     let vendor_id: ActiveValue<Option<i32>> = asset_data.get("vendor_id").or_else(|| asset_data.get("vendorId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
     let version_id: ActiveValue<Option<i32>> = asset_data.get("version_id").or_else(|| asset_data.get("versionId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
 
+    // Add-Asset wizard fields (Make: CAD drawing; Buy: cost + product link)
+    let cad_drawing: ActiveValue<Option<Vec<u8>>> = match parse_cad_drawing(asset_data.get("cadDrawing").or_else(|| asset_data.get("cad_drawing")))? {
+        Some(bytes) => ActiveValue::Set(Some(bytes)),
+        None => ActiveValue::NotSet,
+    };
+    let cad_drawing_filename: ActiveValue<Option<String>> = asset_data.get("cadDrawingFilename").or_else(|| asset_data.get("cad_drawing_filename")).and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
+    let unit_cost: ActiveValue<Option<Decimal>> = match parse_unit_cost(asset_data.get("unitCost").or_else(|| asset_data.get("unit_cost")))? {
+        Some(c) => ActiveValue::Set(Some(c)),
+        None => ActiveValue::NotSet,
+    };
+    let product_url: ActiveValue<Option<String>> = match parse_product_url(asset_data.get("productUrl").or_else(|| asset_data.get("product_url")))? {
+        Some(u) => ActiveValue::Set(Some(u)),
+        None => ActiveValue::NotSet,
+    };
+
     // Validate conditional: Buy/Outsource requires vendor_id
     if matches!(&procurement_type, ActiveValue::Set(ref pt) if *pt == ProcurementType::Buy || *pt == ProcurementType::Outsource) {
         if matches!(&vendor_id, ActiveValue::Set(None)) {
@@ -237,6 +373,10 @@ async fn update_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>, b
         procurement_type,
         vendor_id,
         version_id,
+        cad_drawing,
+        cad_drawing_filename,
+        unit_cost,
+        product_url,
         created_at: ActiveValue::NotSet,
         updated_at: ActiveValue::Set(now),
     };
@@ -262,6 +402,10 @@ async fn update_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>, b
                 if let Some(val) = obj.remove("procurement_type") { obj.insert("procurementType".to_string(), val); }
                 if let Some(val) = obj.remove("vendor_id") { obj.insert("vendorId".to_string(), val); }
                 if let Some(val) = obj.remove("version_id") { obj.insert("versionId".to_string(), val); }
+                // Add-Asset wizard fields (cad_drawing itself is skipped at serialize time)
+                if let Some(val) = obj.remove("cad_drawing_filename") { obj.insert("cadDrawingFilename".to_string(), val); }
+                if let Some(val) = obj.remove("unit_cost") { obj.insert("unitCost".to_string(), val); }
+                if let Some(val) = obj.remove("product_url") { obj.insert("productUrl".to_string(), val); }
             }
             Ok(HttpResponse::Ok().json(json!({"status": "success", "data": data})))
         }

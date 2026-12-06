@@ -24,6 +24,12 @@ export interface AssetFull extends Asset {
   weight?: number;
   dimensions?: string;
   productId?: number;
+  /** Purchased item cost captured by the Add-Asset wizard (Buy assets). */
+  unitCost?: number;
+  /** Vendor product link pasted into the wizard (Buy assets). */
+  productUrl?: string;
+  /** Original filename of the uploaded CAD drawing (Make assets). */
+  cadDrawingFilename?: string;
 }
 
 export interface BOMItem {

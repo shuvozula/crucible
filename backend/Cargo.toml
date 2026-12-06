@@ -19,6 +19,8 @@ thiserror = "2"
 anyhow = "1.0"
 js-sys = "0.3.64"
 rust_decimal = "1"
+# Base64 decoding for CAD drawing uploads in the Add-Asset wizard
+base64 = "0.22"
 # Database
 sea-orm = { version = "2.0.4", features = ["sqlx-postgres", "runtime-tokio-rustls", "macros", "with-chrono", "with-rust_decimal", "with-uuid"] }
 # Migration support (needed for the consolidated migration module)

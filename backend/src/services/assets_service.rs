@@ -114,6 +114,18 @@ pub async fn update_asset(db: &DatabaseConnection, id: i32, asset_data: &ActiveM
         if let ActiveValue::Set(version_id) = &asset_data.version_id {
             asset_model.version_id = ActiveValue::Set(*version_id);
         }
+        if let ActiveValue::Set(cad_drawing) = &asset_data.cad_drawing {
+            asset_model.cad_drawing = ActiveValue::Set(cad_drawing.clone());
+        }
+        if let ActiveValue::Set(cad_drawing_filename) = &asset_data.cad_drawing_filename {
+            asset_model.cad_drawing_filename = ActiveValue::Set(cad_drawing_filename.clone());
+        }
+        if let ActiveValue::Set(unit_cost) = &asset_data.unit_cost {
+            asset_model.unit_cost = ActiveValue::Set(*unit_cost);
+        }
+        if let ActiveValue::Set(product_url) = &asset_data.product_url {
+            asset_model.product_url = ActiveValue::Set(product_url.clone());
+        }
         let now = chrono::Utc::now().naive_utc();
         asset_model.updated_at = ActiveValue::Set(now);
 
@@ -122,6 +134,37 @@ pub async fn update_asset(db: &DatabaseConnection, id: i32, asset_data: &ActiveM
     } else {
         Ok(None)
     }
+}
+
+/**
+Retrieves the CAD drawing blob stored on an asset
+
+Used by `GET /api/assets/{id}/drawing` so the binary never travels inside the
+regular JSON asset responses.
+
+# Args
+* `db` - Database connection
+* `id` - Asset ID whose drawing to fetch
+
+# Returns
+* `Result<Option<(Vec<u8>, String)>>` - The drawing bytes and a filename
+  (the stored filename, or a generated fallback), None if the asset or the
+  drawing does not exist, or a database error
+
+# Errors
+* Returns DbErr if database query fails
+*/
+pub async fn get_asset_drawing(db: &DatabaseConnection, id: i32) -> Result<Option<(Vec<u8>, String)>, DbErr> {
+    let asset = Asset::find_by_id(id).one(db).await?;
+    Ok(asset.and_then(|a| {
+        a.cad_drawing.map(|bytes| {
+            let filename = a
+                .cad_drawing_filename
+                .clone()
+                .unwrap_or_else(|| format!("{}.cad-drawing", a.asset_code));
+            (bytes, filename)
+        })
+    }))
 }
 
 /**

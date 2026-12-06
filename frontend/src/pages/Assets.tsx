@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { useDialog } from '../components/dialog';
 import DataPage from './DataPage';
+import AddAssetWizard from './AddAssetWizard';
 import { CATEGORY_MAP } from '../constants/categoryMap';
 import { STATUS_COLORS } from '../constants/statusColors';
 import { ASSET_CATEGORIES, ASSET_STATUSES, statusesForCategory, PROCUREMENT_TYPES } from '../constants/assetOptions';
@@ -13,7 +14,7 @@ const Assets: React.FC = () => {
   const [items, setItems] = useState<Record<string, unknown>[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showCreate, setShowCreate] = useState(false);
+  const [showWizard, setShowWizard] = useState(false);
   const [editingAsset, setEditingAsset] = useState<AssetFull | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -36,7 +37,7 @@ const Assets: React.FC = () => {
   const columns = ['assetCode', 'category', 'name', 'procurementType', 'status'];
 
   const handleBack = () => {
-    setShowCreate(false);
+    setShowWizard(false);
     setEditingAsset(null);
     setRefreshKey(k => k + 1);
     setErrorMessage(null);
@@ -71,12 +72,14 @@ const Assets: React.FC = () => {
     }
   };
 
-  if (showCreate) {
-    return <AssetForm mode="create" onBack={handleBack} />;
+  // Creating assets goes through the Add Asset wizard (docs/add-asset-wizard.md);
+  // the flat form below is edit-only now.
+  if (showWizard) {
+    return <AddAssetWizard onBack={handleBack} />;
   }
 
   if (editingAsset) {
-    return <AssetForm mode="edit" asset={editingAsset} onBack={handleBack} />;
+    return <AssetForm asset={editingAsset} onBack={handleBack} />;
   }
 
   const renderAssetCell = (col: string, item: Record<string, unknown>) => {
@@ -129,7 +132,7 @@ const Assets: React.FC = () => {
     <DataPage
       title="Assets"
       addButtonLabel="New Asset"
-      onAddClick={() => setShowCreate(true)}
+      onAddClick={() => setShowWizard(true)}
       onRowClick={handleRowClick}
       loading={loading}
       error={error}
@@ -172,12 +175,15 @@ interface AssetFormFields {
 }
 
 interface AssetFormProps {
-  mode: 'create' | 'edit';
-  asset?: AssetFull;
+  asset: AssetFull;
   onBack: () => void;
 }
 
-const AssetForm: React.FC<AssetFormProps> = ({ mode, asset, onBack }) => {
+/**
+ * Edit-only form for an existing asset. Creating assets goes through
+ * AddAssetWizard instead (the old flat "New Asset" form was replaced).
+ */
+const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
   const [categories, setCategories] = useState<Array<{ key: string; label: string }>>(ASSET_CATEGORIES);
   const [statuses, setStatuses] = useState<Array<{ key: string; label: string }>>([]);
   const [uoms, setUoms] = useState<Array<{ id: number; code: string; name: string }>>([]);
@@ -214,9 +220,9 @@ const AssetForm: React.FC<AssetFormProps> = ({ mode, asset, onBack }) => {
 
   // Categories are pre-populated from constants; only fetch statuses if API succeeds.
 
-  // Initialize form from existing asset in edit mode
+  // Initialize form from the existing asset
   useEffect(() => {
-    if (mode === 'edit' && asset) {
+    if (asset) {
       // API returns category/status/statusKey in camelCase
       isFormPopulating.current = true;
       const cat = (asset as any).category ?? '';
@@ -237,7 +243,7 @@ const AssetForm: React.FC<AssetFormProps> = ({ mode, asset, onBack }) => {
         setStatuses(statusesForCategory(cat));
       }
     }
-  }, [mode, asset]);
+  }, [asset]);
 
   const handleCategoryChange = (category: string) => {
     setForm((prev) => ({ ...prev, category, status: '' })); // clear status when category changes
@@ -275,11 +281,7 @@ const AssetForm: React.FC<AssetFormProps> = ({ mode, asset, onBack }) => {
       if (form.weight.trim()) payload.weight = form.weight.trim();
       if (form.dimensions.trim()) payload.dimensions = form.dimensions.trim();
 
-      if (mode === 'edit' && asset) {
-        await api.assets.update(asset.id, payload);
-      } else {
-        await api.assets.create(payload);
-      }
+      await api.assets.update(asset.id, payload);
       setSuccess(true);
       setTimeout(() => { onBack(); }, 1500);
     } catch (err: unknown) {
@@ -306,13 +308,13 @@ const AssetForm: React.FC<AssetFormProps> = ({ mode, asset, onBack }) => {
           </svg>
           Back to Assets
         </button>
-        <h2 className="text-xl font-semibold text-[#fafafa]">{mode === 'edit' ? 'Edit Asset' : 'New Asset'}</h2>
+        <h2 className="text-xl font-semibold text-[#fafafa]">Edit Asset</h2>
       </div>
 
       {/* Success message */}
       {success && (
         <div className="p-4 border-l-2 border-[#10b981] bg-[rgba(16,185,129,0.06)] text-[#34d399] rounded-lg text-sm mb-4">
-          ✓ Asset {mode === 'edit' ? 'updated' : 'created'} successfully! Redirecting...
+          ✓ Asset updated successfully! Redirecting...
         </div>
       )}
 
@@ -465,10 +467,10 @@ const AssetForm: React.FC<AssetFormProps> = ({ mode, asset, onBack }) => {
             {submitting ? (
               <>
                 <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                {mode === 'edit' ? 'Updating...' : 'Creating...'}
+                Updating...
               </>
             ) : (
-              mode === 'edit' ? 'Update Asset' : 'Create Asset'
+              'Update Asset'
             )}
           </button>
         </div>
