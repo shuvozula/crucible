@@ -40,8 +40,8 @@ pub enum Relation {
     ManufacturingOrders,
     #[sea_orm(has_many = "super::purchase_order_items::Entity")]
     PurchaseOrderItems,
-    #[sea_orm(has_many = "super::mboms::Entity")]
-    Mboms,
+    #[sea_orm(has_many = "super::xboms::Entity")]
+    Xboms,
     #[sea_orm(has_many = "super::work_instructions::Entity")]
     WorkInstructions,
     #[sea_orm(has_many = "super::quality_control_records::Entity")]
@@ -83,9 +83,9 @@ impl Related<super::purchase_order_items::Entity> for Entity {
     }
 }
 
-impl Related<super::mboms::Entity> for Entity {
+impl Related<super::xboms::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::Mboms.def()
+        Relation::Xboms.def()
     }
 }
 

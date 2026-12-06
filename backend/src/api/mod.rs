@@ -7,8 +7,8 @@ pub mod work_orders;
 pub mod manufacturing_orders;
 pub mod purchase_orders;
 pub mod purchase_order_items;
-pub mod mboms;
-pub mod mbom_items;
+pub mod xboms;
+pub mod xbom_items;
 pub mod work_instructions;
 pub mod work_instruction_steps;
 pub mod production_runs;
@@ -26,8 +26,8 @@ pub fn config(cfg: &mut web::ServiceConfig) {
         .configure(manufacturing_orders::config)
         .configure(purchase_orders::config)
         .configure(purchase_order_items::config)
-        .configure(mboms::config)
-        .configure(mbom_items::config)
+        .configure(xboms::config)
+        .configure(xbom_items::config)
         .configure(work_instructions::config)
         .configure(work_instruction_steps::config)
         .configure(production_runs::config)

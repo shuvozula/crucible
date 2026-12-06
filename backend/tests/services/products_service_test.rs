@@ -10,7 +10,7 @@ use rstest::*;
 mod products_service_tests {
     use super::*;
     use crucible_backend::models::{
-        assets, manufacturing_orders, mboms, products, products::ProductStatus,
+        assets, manufacturing_orders, xboms, products, products::ProductStatus,
         purchase_order_items, quality_control_records, work_instructions, work_orders,
     };
     use crucible_backend::services::products_service;
@@ -88,7 +88,7 @@ mod products_service_tests {
         assert!(product.find_related(work_orders::Entity).all(db).await.unwrap().is_empty());
         assert!(product.find_related(manufacturing_orders::Entity).all(db).await.unwrap().is_empty());
         assert!(product.find_related(purchase_order_items::Entity).all(db).await.unwrap().is_empty());
-        assert!(product.find_related(mboms::Entity).all(db).await.unwrap().is_empty());
+        assert!(product.find_related(xboms::Entity).all(db).await.unwrap().is_empty());
         assert!(product.find_related(work_instructions::Entity).all(db).await.unwrap().is_empty());
         assert!(product.find_related(quality_control_records::Entity).all(db).await.unwrap().is_empty());
         assert!(product.find_linked(products::Entity).all(db).await.unwrap().is_empty());

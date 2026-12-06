@@ -42,11 +42,11 @@ impl std::str::FromStr for BOMLevel {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
-#[sea_orm(table_name = "mbom_items")]
+#[sea_orm(table_name = "xbom_items")]
 pub struct Model {
     #[sea_orm(primary_key)]
     pub id: i32,
-    pub mbom_id: i32,
+    pub xbom_id: i32,
     pub component_asset_id: Option<i32>,
     pub quantity: rust_decimal::Decimal,
     pub unit_of_measure_id: Option<i32>,
@@ -59,11 +59,11 @@ pub struct Model {
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
     #[sea_orm(
-        belongs_to = "super::mboms::Entity",
-        from = "Column::MbomId",
-        to = "super::mboms::Column::Id"
+        belongs_to = "super::xboms::Entity",
+        from = "Column::XbomId",
+        to = "super::xboms::Column::Id"
     )]
-    Mbom,
+    Xbom,
     #[sea_orm(
         belongs_to = "super::assets::Entity",
         from = "Column::ComponentAssetId",
@@ -84,9 +84,9 @@ pub enum Relation {
     ReferenceDesignator,
 }
 
-impl Related<super::mboms::Entity> for Entity {
+impl Related<super::xboms::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::Mbom.def()
+        Relation::Xbom.def()
     }
 }
 
@@ -111,8 +111,8 @@ impl Related<super::reference_designators::Entity> for Entity {
 impl ActiveModelBehavior for ActiveModel {}
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct CreateMbomItem {
-    pub mbom_id: i32,
+pub struct CreateXbomItem {
+    pub xbom_id: i32,
     pub component_asset_id: Option<i32>,
     pub quantity: rust_decimal::Decimal,
     pub unit_of_measure_id: Option<i32>,
@@ -123,8 +123,8 @@ pub struct CreateMbomItem {
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct UpdateMbomItem {
-    pub mbom_id: Option<i32>,
+pub struct UpdateXbomItem {
+    pub xbom_id: Option<i32>,
     pub component_asset_id: Option<i32>,
     pub quantity: Option<f64>,
     pub unit_of_measure_id: Option<i32>,

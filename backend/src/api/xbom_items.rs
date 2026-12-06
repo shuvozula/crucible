@@ -5,30 +5,30 @@ use serde_json::json;
 use std::str::FromStr;
 
 pub fn config(cfg: &mut web::ServiceConfig) {
-    cfg.route("/api/mbom-items", web::get().to(get_mbom_items))
-        .route("/api/mbom-items/{id}", web::get().to(get_mbom_item_by_id))
-        .route("/api/mbom-items", web::post().to(create_mbom_item))
-        .route("/api/mbom-items/{id}", web::put().to(update_mbom_item))
-        .route("/api/mbom-items/{id}", web::delete().to(delete_mbom_item));
+    cfg.route("/api/xbom-items", web::get().to(get_xbom_items))
+        .route("/api/xbom-items/{id}", web::get().to(get_xbom_item_by_id))
+        .route("/api/xbom-items", web::post().to(create_xbom_item))
+        .route("/api/xbom-items/{id}", web::put().to(update_xbom_item))
+        .route("/api/xbom-items/{id}", web::delete().to(delete_xbom_item));
 }
 
-async fn get_mbom_items(db: web::Data<DatabaseConnection>) -> Result<HttpResponse> {
-    match crate::services::mbom_items_service::get_all_mbom_items(&db).await {
+async fn get_xbom_items(db: web::Data<DatabaseConnection>) -> Result<HttpResponse> {
+    match crate::services::xbom_items_service::get_all_xbom_items(&db).await {
         Ok(items) => Ok(HttpResponse::Ok().json(json!({"status": "success", "data": items}))),
-        Err(e) => Ok(HttpResponse::InternalServerError().json(json!({"status": "error", "message": format!("Failed to fetch MBOM items: {}", e)})))
+        Err(e) => Ok(HttpResponse::InternalServerError().json(json!({"status": "error", "message": format!("Failed to fetch XBOM items: {}", e)})))
     }
 }
 
-async fn get_mbom_item_by_id(db: web::Data<DatabaseConnection>, path: web::Path<i32>) -> Result<HttpResponse> {
-    match crate::services::mbom_items_service::get_mbom_item_by_id(&db, *path).await {
+async fn get_xbom_item_by_id(db: web::Data<DatabaseConnection>, path: web::Path<i32>) -> Result<HttpResponse> {
+    match crate::services::xbom_items_service::get_xbom_item_by_id(&db, *path).await {
         Ok(Some(item)) => Ok(HttpResponse::Ok().json(json!({"status": "success", "data": item}))),
-        Ok(None) => Ok(HttpResponse::NotFound().json(json!({"status": "error", "message": "MBOM item not found"}))),
-        Err(e) => Ok(HttpResponse::InternalServerError().json(json!({"status": "error", "message": format!("Failed to fetch MBOM item: {}", e)})))
+        Ok(None) => Ok(HttpResponse::NotFound().json(json!({"status": "error", "message": "XBOM item not found"}))),
+        Err(e) => Ok(HttpResponse::InternalServerError().json(json!({"status": "error", "message": format!("Failed to fetch XBOM item: {}", e)})))
     }
 }
 
-async fn create_mbom_item(db: web::Data<DatabaseConnection>, body: web::Json<serde_json::Value>) -> Result<HttpResponse> {
-    use crate::models::mbom_items::{ActiveModel, BOMLevel};
+async fn create_xbom_item(db: web::Data<DatabaseConnection>, body: web::Json<serde_json::Value>) -> Result<HttpResponse> {
+    use crate::models::xbom_items::{ActiveModel, BOMLevel};
     let data = body.into_inner();
 
     let component_asset_id: ActiveValue<Option<i32>> = data.get("component_asset_id").and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
@@ -41,7 +41,7 @@ async fn create_mbom_item(db: web::Data<DatabaseConnection>, body: web::Json<ser
 
     let active_model = ActiveModel {
         id: ActiveValue::NotSet,
-        mbom_id: ActiveValue::Set(data["mbom_id"].as_i64().unwrap_or(0) as i32),
+        xbom_id: ActiveValue::Set(data["xbom_id"].as_i64().unwrap_or(0) as i32),
         component_asset_id,
         quantity,
         unit_of_measure_id,
@@ -51,14 +51,14 @@ async fn create_mbom_item(db: web::Data<DatabaseConnection>, body: web::Json<ser
         reference_designator_id,
     };
 
-    match crate::services::mbom_items_service::create_mbom_item(&db, &active_model).await {
+    match crate::services::xbom_items_service::create_xbom_item(&db, &active_model).await {
         Ok(item) => Ok(HttpResponse::Created().json(json!({"status": "success", "data": item}))),
-        Err(e) => Ok(HttpResponse::InternalServerError().json(json!({"status": "error", "message": format!("Failed to create MBOM item: {}", e)}))),
+        Err(e) => Ok(HttpResponse::InternalServerError().json(json!({"status": "error", "message": format!("Failed to create XBOM item: {}", e)}))),
     }
 }
 
-async fn update_mbom_item(db: web::Data<DatabaseConnection>, path: web::Path<i32>, body: web::Json<serde_json::Value>) -> Result<HttpResponse> {
-    use crate::models::mbom_items::{ActiveModel, BOMLevel};
+async fn update_xbom_item(db: web::Data<DatabaseConnection>, path: web::Path<i32>, body: web::Json<serde_json::Value>) -> Result<HttpResponse> {
+    use crate::models::xbom_items::{ActiveModel, BOMLevel};
     let id = *path;
     let data = body.into_inner();
 
@@ -72,7 +72,7 @@ async fn update_mbom_item(db: web::Data<DatabaseConnection>, path: web::Path<i32
 
     let active_model = ActiveModel {
         id: ActiveValue::Set(id),
-        mbom_id: ActiveValue::Set(data.get("mbom_id").and_then(|v| v.as_i64()).map(|v| v as i32).unwrap_or(0)),
+        xbom_id: ActiveValue::Set(data.get("xbom_id").and_then(|v| v.as_i64()).map(|v| v as i32).unwrap_or(0)),
         component_asset_id,
         quantity,
         unit_of_measure_id,
@@ -82,17 +82,17 @@ async fn update_mbom_item(db: web::Data<DatabaseConnection>, path: web::Path<i32
         reference_designator_id,
     };
 
-    match crate::services::mbom_items_service::update_mbom_item(&db, id, &active_model).await {
+    match crate::services::xbom_items_service::update_xbom_item(&db, id, &active_model).await {
         Ok(Some(item)) => Ok(HttpResponse::Ok().json(json!({"status": "success", "data": item}))),
-        Ok(None) => Ok(HttpResponse::NotFound().json(json!({"status": "error", "message": "MBOM item not found"}))),
-        Err(e) => Ok(HttpResponse::InternalServerError().json(json!({"status": "error", "message": format!("Failed to update MBOM item: {}", e)}))),
+        Ok(None) => Ok(HttpResponse::NotFound().json(json!({"status": "error", "message": "XBOM item not found"}))),
+        Err(e) => Ok(HttpResponse::InternalServerError().json(json!({"status": "error", "message": format!("Failed to update XBOM item: {}", e)}))),
     }
 }
 
-async fn delete_mbom_item(db: web::Data<DatabaseConnection>, path: web::Path<i32>) -> Result<HttpResponse> {
-    match crate::services::mbom_items_service::delete_mbom_item(&db, *path).await {
+async fn delete_xbom_item(db: web::Data<DatabaseConnection>, path: web::Path<i32>) -> Result<HttpResponse> {
+    match crate::services::xbom_items_service::delete_xbom_item(&db, *path).await {
         Ok(true) => Ok(HttpResponse::Ok().json(json!({"status": "success"}))),
-        Ok(false) => Ok(HttpResponse::NotFound().json(json!({"status": "error", "message": "MBOM item not found"}))),
-        Err(e) => Ok(HttpResponse::InternalServerError().json(json!({"status": "error", "message": format!("Failed to delete MBOM item: {}", e)}))),
+        Ok(false) => Ok(HttpResponse::NotFound().json(json!({"status": "error", "message": "XBOM item not found"}))),
+        Err(e) => Ok(HttpResponse::InternalServerError().json(json!({"status": "error", "message": format!("Failed to delete XBOM item: {}", e)}))),
     }
 }

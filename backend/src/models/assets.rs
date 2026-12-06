@@ -25,8 +25,8 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
-    #[sea_orm(has_many = "super::mboms::Entity")]
-    Mboms,
+    #[sea_orm(has_many = "super::xboms::Entity")]
+    Xboms,
     #[sea_orm(has_many = "super::work_orders::Entity")]
     WorkOrders,
     #[sea_orm(
@@ -55,9 +55,9 @@ pub enum Relation {
     AssetVersion,
 }
 
-impl Related<super::mboms::Entity> for Entity {
+impl Related<super::xboms::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::Mboms.def()
+        Relation::Xboms.def()
     }
 }
 

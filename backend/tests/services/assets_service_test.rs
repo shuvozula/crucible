@@ -10,7 +10,7 @@ use std::str::FromStr;
 #[cfg(test)]
 mod assets_service_tests {
     use super::*;
-    use crucible_backend::models::{assets, assets::{AssetStatus, ProcurementType}, mboms, products, work_orders};
+    use crucible_backend::models::{assets, assets::{AssetStatus, ProcurementType}, xboms, products, work_orders};
     use crucible_backend::services::assets_service;
     use sea_orm::{ActiveValue, IntoActiveModel, ModelTrait};
 
@@ -86,7 +86,7 @@ mod assets_service_tests {
         assert_eq!(asset.status, AssetStatus::DesignDraft);
 
         // 3. Exercise all 3 `Model` relations (covers `Related::to()` inside `models/assets.rs`)
-        assert!(asset.find_related(mboms::Entity).all(db).await.unwrap().is_empty());
+        assert!(asset.find_related(xboms::Entity).all(db).await.unwrap().is_empty());
         assert!(asset.find_related(work_orders::Entity).all(db).await.unwrap().is_empty());
         assert!(asset.find_related(products::Entity).all(db).await.unwrap().is_empty());
 

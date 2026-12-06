@@ -15,8 +15,8 @@ mod services {
     mod work_centers_service_test;
     mod work_orders_service_test;
     mod manufacturing_orders_service_test;
-    mod mboms_service_test;
-    mod mbom_items_service_test;
+    mod xboms_service_test;
+    mod xbom_items_service_test;
     mod production_runs_service_test;
     mod users_service_test;
     mod products_service_test;
