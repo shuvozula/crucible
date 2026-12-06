@@ -21,6 +21,11 @@ js-sys = "0.3.64"
 rust_decimal = "1"
 # Base64 decoding for CAD drawing uploads in the Add-Asset wizard
 base64 = "0.22"
+# McMaster-Carr Product Information API client (mTLS + JSON). rustls only —
+# no native-tls, keeps the deploy image free of OpenSSL.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+# URL parsing for part-number extraction from pasted product links
+url = "2"
 # Database
 sea-orm = { version = "2.0.4", features = ["sqlx-postgres", "runtime-tokio-rustls", "macros", "with-chrono", "with-rust_decimal", "with-uuid"] }
 # Migration support (needed for the consolidated migration module)

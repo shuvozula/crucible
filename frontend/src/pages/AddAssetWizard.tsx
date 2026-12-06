@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { api, moduleNavigator } from '../services/api';
+import { api, moduleNavigator, McMasterProductInfo } from '../services/api';
 import { COTS_VENDORS, normalizeVendorName } from '../constants/vendorSites';
 
 // ============================================
@@ -70,6 +70,14 @@ const infoBoxClass =
 
 const isHttpUrl = (s: string) => /^https?:\/\//i.test(s);
 
+/** Extracts a leading numeric value from strings like "2.5 lb" or "12 g"
+ *  (McMaster weight specs may carry units; the wizard's weight field is numeric). */
+const parseLeadingNumber = (s?: string | null): number | null => {
+  if (!s) return null;
+  const m = s.trim().match(/^(-?\d+(?:\.\d+)?)/);
+  return m ? Number(m[1]) : null;
+};
+
 const formatBytes = (n: number) => {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KiB`;
@@ -104,6 +112,10 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // McMaster auto-fetch (Buy flow) — docs/mcmaster-api-research-brief.md
+  const [mcmasterFetching, setMcmasterFetching] = useState(false);
+  const [mcmasterInfo, setMcmasterInfo] = useState<McMasterProductInfo | null>(null);
+  const [mcmasterError, setMcmasterError] = useState<string | null>(null);
 
   // Fetch UOMs; default the selection to "EA" (Each) per the seed data.
   useEffect(() => {
@@ -177,6 +189,44 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
   }, [vendorQuery]);
 
   const selectedVendor = COTS_VENDORS.find((v) => v.key === form.vendorKey) ?? null;
+
+  // ── McMaster auto-fetch (Buy flow) ────────────────────────────────
+  // Pulls name/cost/dimensions/weight/UOM from the official McMaster-Carr
+  // Product Information API via our backend proxy. Values pre-fill the form
+  // but everything stays editable; manual entry is always the fallback.
+  const isMcmaster = form.vendorKey === 'mcmaster';
+  const canFetchMcmaster = isMcmaster && isHttpUrl(form.productUrl.trim());
+
+  const handleMcmasterFetch = async () => {
+    if (mcmasterFetching || !canFetchMcmaster) return;
+    setMcmasterError(null);
+    setMcmasterFetching(true);
+    try {
+      const info = await api.mcmaster.product(form.productUrl.trim());
+      setMcmasterInfo(info);
+      setForm((p) => {
+        const uom = info.uomCode
+          ? uoms.find((u) => u.code.toUpperCase() === info.uomCode!.toUpperCase())
+          : undefined;
+        const weightNum = parseLeadingNumber(info.weight);
+        return {
+          ...p,
+          // Name is only filled when empty; fetched values overwrite
+          // cost/dims/weight/UOM because fetching was an explicit action.
+          name: p.name.trim() ? p.name : info.name,
+          unitCost: info.unitCost != null && info.unitCost !== '' ? String(info.unitCost) : p.unitCost,
+          dimensions: info.dimensions && info.dimensions.trim() ? info.dimensions : p.dimensions,
+          weight: weightNum != null ? String(weightNum) : p.weight,
+          uomId: uom ? uom.id : p.uomId,
+        };
+      });
+    } catch (e) {
+      setMcmasterInfo(null);
+      setMcmasterError(e instanceof Error ? e.message : 'Could not fetch product details.');
+    } finally {
+      setMcmasterFetching(false);
+    }
+  };
 
   // ── Per-step validation ────────────────────────────────────────────
   const validateStep = (): string | null => {
@@ -336,6 +386,14 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
       ) : '—'],
       ['Unit cost', form.unitCost.trim() ? `$${form.unitCost.trim()}` : '—'],
     );
+    if (mcmasterInfo) {
+      reviewRows.push([
+        'McMaster part',
+        `${mcmasterInfo.partNumber} — fetched via McMaster-Carr API${
+          mcmasterInfo.discontinued ? ' (discontinued)' : ''
+        }`,
+      ]);
+    }
   }
   reviewRows.push(
     ['Weight', form.weight.trim() || '—'],
@@ -630,7 +688,11 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
                 type="radio"
                 name="vendor"
                 checked={selected}
-                onChange={() => set('vendorKey', v.key)}
+                onChange={() => {
+                  set('vendorKey', v.key);
+                  setMcmasterInfo(null);
+                  setMcmasterError(null);
+                }}
                 className="accent-violet-500"
               />
               <div>
@@ -670,15 +732,82 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
             <input
               type="url"
               value={form.productUrl}
-              onChange={(e) => set('productUrl', e.target.value)}
+              onChange={(e) => {
+                set('productUrl', e.target.value);
+                setMcmasterInfo(null);
+                setMcmasterError(null);
+              }}
               placeholder={`Paste the ${selectedVendor.name} product URL here...`}
               className={inputClass}
             />
-            <p className="text-xs text-[#71717a] mt-1.5">
-              Shop around on the vendor site, then paste the product link back here. Automatically pulling
-              dimensions/cost from vendor feeds is a roadmap item — for now the link is captured and the
-              item details are entered on the next step.
-            </p>
+            {isMcmaster ? (
+              <div className="space-y-2 mt-2">
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleMcmasterFetch}
+                    disabled={!canFetchMcmaster || mcmasterFetching}
+                    className="inline-flex items-center gap-2 px-3 py-1.5 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-md text-sm font-medium text-white transition-colors duration-150"
+                  >
+                    {mcmasterFetching ? 'Fetching…' : 'Fetch details'}
+                  </button>
+                  <span className="text-xs text-[#71717a]">
+                    Auto-fills name, cost, dimensions, weight &amp; UOM from the McMaster-Carr API —
+                    everything stays editable on the next step.
+                  </span>
+                </div>
+                {mcmasterError && <p className="text-xs text-red-400">{mcmasterError}</p>}
+                {mcmasterInfo && (
+                  <div className="flex items-center gap-3 p-2 rounded-md border border-[#3f3f46] bg-[#27272a]">
+                    {mcmasterInfo.imagePath && (
+                      <img
+                        src={api.mcmaster.imageUrl(mcmasterInfo.imagePath)}
+                        alt=""
+                        className="w-10 h-10 object-contain rounded bg-white shrink-0"
+                      />
+                    )}
+                    <div className="text-xs text-[#a1a1aa]">
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-300 font-medium mr-2">
+                        via McMaster API
+                      </span>
+                      Part {mcmasterInfo.partNumber}
+                      {mcmasterInfo.productStatus && (
+                        <span className={mcmasterInfo.discontinued ? 'text-amber-400' : 'text-emerald-400'}>
+                          {' '}· {mcmasterInfo.productStatus}
+                        </span>
+                      )}
+                      {mcmasterInfo.unitCost != null && mcmasterInfo.unitCost !== '' && (
+                        <span> · ${mcmasterInfo.unitCost}</span>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {mcmasterInfo?.discontinued && (
+                  <p className="text-xs text-amber-400">
+                    ⚠ This part is discontinued at McMaster-Carr.
+                    {mcmasterInfo.suggestedProductUrl && (
+                      <>
+                        {' '}Suggested replacement:{' '}
+                        <a
+                          href={mcmasterInfo.suggestedProductUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline hover:text-amber-300"
+                        >
+                          part {mcmasterInfo.suggestedPartNumber ?? '(see link)'}
+                        </a>
+                      </>
+                    )}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-[#71717a] mt-1.5">
+                Shop around on the vendor site, then paste the product link back here. McMaster-Carr links can
+                be auto-filled from their official API; Amazon and NewEgg have no public product API yet, so
+                their details are entered manually on the next step.
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -688,8 +817,9 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
   const renderBuyDetailsStep = () => (
     <div className="space-y-4">
       <div className={infoBoxClass}>
-        Unit of measure will eventually auto-fill from the purchased item's data; for now, pick it
-        manually. Cost and dimensions come from the product page you linked.
+        {mcmasterInfo
+          ? 'Cost, dimensions, weight and unit of measure were pre-filled from the McMaster-Carr API — verify and adjust as needed.'
+          : 'Pick the unit of measure, and enter cost/dimensions from the product page you linked. (McMaster-Carr links can be auto-filled on the previous step.)'}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

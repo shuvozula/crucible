@@ -19,3 +19,4 @@ pub mod unit_of_measures_service;
 pub mod vendors_service;
 pub mod reference_designators_service;
 pub mod asset_versions_service;
+pub mod mcmaster_service;

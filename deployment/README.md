@@ -66,6 +66,30 @@ kubectl kustomize deployment/overlays/dev > generated-manifests.yaml
 - Waits for PostgreSQL to be ready before running migrations
 - Uses the `crucible-db-migration` image built from `Dockerfile.db.migration`
 
+### McMaster-Carr API Credentials (optional)
+
+The backend's Add-Asset wizard can fetch real product details from the official
+[McMaster-Carr Product Information API](https://www.mcmaster.com/help/api/), which is
+gated by an mTLS client certificate plus username/password issued to approved
+customers. Until credentials exist, the feature stays disabled (backend answers 503,
+wizard falls back to manual entry).
+
+To enable it, create the secret out-of-band — never commit credential material:
+
+```bash
+kubectl -n <namespace> create secret generic mcmaster-api \
+  --from-literal=username='<issued username>' \
+  --from-literal=password='<issued password>' \
+  --from-file=client-cert=<path to client cert PEM, or a cert+key bundle> \
+  --from-file=client-key=<path to private key PEM>
+```
+
+`backend-deployment.yaml` references it with `optional: true`, so rollouts succeed
+without the secret. After creating or updating it, restart the backend
+(`kubectl rollout restart deployment crucible-backend`) — env is read once at startup.
+See `docs/mcmaster-api-research-brief.md` for the API write-up and the subscription
+policy (subscriptions are deleted after each fetch by default).
+
 ## Development Environment
 
 The dev overlay includes:
