@@ -17,6 +17,7 @@ pub mod unit_of_measures;
 pub mod vendors;
 pub mod reference_designators;
 pub mod asset_versions;
+pub mod mcmaster;
 
 pub fn config(cfg: &mut web::ServiceConfig) {
     cfg.configure(users::config)
@@ -35,5 +36,6 @@ pub fn config(cfg: &mut web::ServiceConfig) {
         .configure(unit_of_measures::config)
         .configure(vendors::config)
         .configure(reference_designators::config)
-        .configure(asset_versions::config);
+        .configure(asset_versions::config)
+        .configure(mcmaster::config);
 }

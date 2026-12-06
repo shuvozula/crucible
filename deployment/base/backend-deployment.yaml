@@ -24,6 +24,47 @@ spec:
           value: "8080"
         - name: RUST_LOG
           value: "info"
+        # ── McMaster-Carr Product Information API (optional) ─────────────
+        # Feature stays disabled (backend answers 503, wizard falls back to
+        # manual entry) until the `mcmaster-api` secret exists. Create it
+        # out-of-band — never commit credential material:
+        #   kubectl -n <ns> create secret generic mcmaster-api \
+        #     --from-literal=username='<issued user>' \
+        #     --from-literal=password='<issued password>' \
+        #     --from-file=client-cert=<client cert PEM (or cert+key bundle)> \
+        #     --from-file=client-key=<private key PEM>
+        # Docs: https://www.mcmaster.com/help/api/ and
+        # docs/mcmaster-api-research-brief.md
+        - name: MCMASTER_API_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: mcmaster-api
+              key: username
+              optional: true
+        - name: MCMASTER_API_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mcmaster-api
+              key: password
+              optional: true
+        - name: MCMASTER_CLIENT_CERT_PEM
+          valueFrom:
+            secretKeyRef:
+              name: mcmaster-api
+              key: client-cert
+              optional: true
+        - name: MCMASTER_CLIENT_KEY_PEM
+          valueFrom:
+            secretKeyRef:
+              name: mcmaster-api
+              key: client-key
+              optional: true
+        # Default: delete each product subscription right after fetching so
+        # testing doesn't grind against the account's total-subscription cap
+        # (caps live on McMaster's side, per API account). Set "true" only if
+        # we later add spec-sync (their subscription model exists for that).
+        - name: MCMASTER_KEEP_SUBSCRIPTIONS
+          value: "false"
         resources:
           requests:
             memory: "128Mi"

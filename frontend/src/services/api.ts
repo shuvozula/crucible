@@ -11,6 +11,42 @@ async function jsonResponse<T>(res: Response): Promise<T> {
   return (raw as any).data ?? raw; // unwrap { status, data } wrapper
 }
 
+// Normalized product record from the McMaster-Carr Product Information API
+// (via our backend proxy — the API is mTLS-gated, so the browser can't call
+// it directly). See docs/mcmaster-api-research-brief.md.
+export interface McMasterSpec {
+  attribute: string;
+  values: string[];
+}
+
+export interface McMasterCadLink {
+  format: string;
+  path: string;
+}
+
+export interface McMasterProductInfo {
+  partNumber: string;
+  name: string;
+  familyDescription?: string | null;
+  productStatus?: string | null;
+  discontinued: boolean;
+  /** Decimal string, e.g. "3.46" (qty-1 or lowest tier). */
+  unitCost?: string | null;
+  unitCostMinimumQuantity?: number | null;
+  unitOfMeasure?: string | null;
+  /** Mapped unit_of_measures code (EA, BX, …) when recognized. */
+  uomCode?: string | null;
+  dimensions?: string | null;
+  /** Raw API weight spec, may carry units (e.g. "2.5 lb"). */
+  weight?: string | null;
+  specifications: McMasterSpec[];
+  imagePath?: string | null;
+  cadLinks: McMasterCadLink[];
+  datasheetPath?: string | null;
+  suggestedProductUrl?: string | null;
+  suggestedPartNumber?: string | null;
+}
+
 export const api = {
   assets: {
     getAll: () => fetch('/api/assets').then(r => jsonResponse<any[]>(r)),
@@ -113,6 +149,17 @@ export const api = {
       }).then(r => jsonResponse<any>(r)),
     delete: (id: number) =>
       fetch(`/api/vendors/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
+  },
+  mcmaster: {
+    /** Fetch normalized product details for a pasted McMaster-Carr URL
+     *  (or bare part number). Used by the Add-Asset wizard's Buy flow. */
+    product: (url: string) =>
+      fetch(`/api/vendors/mcmaster/product?url=${encodeURIComponent(url)}`).then(r =>
+        jsonResponse<McMasterProductInfo>(r),
+      ),
+    /** Builds the backend-proxied image URL for a product (relative
+     *  /v1/images/… path from `imagePath`). */
+    imageUrl: (path: string) => `/api/vendors/mcmaster/image?path=${encodeURIComponent(path)}`,
   },
   referenceDesignators: {
     getAll: () => fetch('/api/reference-designators').then(r => jsonResponse<any[]>(r)),
