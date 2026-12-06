@@ -41,41 +41,43 @@ export const api = {
   users: { getAll: () => fetch('/api/users').then(r => jsonResponse<any[]>(r)) },
   workOrders: { getAll: () => fetch('/api/work-orders').then(r => jsonResponse<any[]>(r)) },
   purchaseOrders: { getAll: () => fetch('/api/purchase-orders').then(r => jsonResponse<any[]>(r)) },
-  mboms: {
-    getAll: () => fetch('/api/mboms').then(r => jsonResponse<any[]>(r)),
-    getById: (id: number) => fetch(`/api/mboms/${id}`).then(r => jsonResponse<any>(r)),
+  xboms: {
+    getAll: () => fetch('/api/xboms').then(r => jsonResponse<any[]>(r)),
+    getById: (id: number) => fetch(`/api/xboms/${id}`).then(r => jsonResponse<any>(r)),
+    getStatuses: () =>
+      fetch('/api/xboms/statuses').then(r => jsonResponse<Array<{ key: string; label: string }>>(r)),
     create: (data: Record<string, unknown>) =>
-      fetch('/api/mboms', {
+      fetch('/api/xboms', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       }).then(r => jsonResponse<any>(r)),
     update: (id: number, data: Record<string, unknown>) =>
-      fetch(`/api/mboms/${id}`, {
+      fetch(`/api/xboms/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       }).then(r => jsonResponse<any>(r)),
     delete: (id: number) =>
-      fetch(`/api/mboms/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
+      fetch(`/api/xboms/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
   },
-  mbomItems: {
-    getAll: () => fetch('/api/mbom-items').then(r => jsonResponse<any[]>(r)),
-    getById: (id: number) => fetch(`/api/mbom-items/${id}`).then(r => jsonResponse<any>(r)),
+  xbomItems: {
+    getAll: () => fetch('/api/xbom-items').then(r => jsonResponse<any[]>(r)),
+    getById: (id: number) => fetch(`/api/xbom-items/${id}`).then(r => jsonResponse<any>(r)),
     create: (data: Record<string, unknown>) =>
-      fetch('/api/mbom-items', {
+      fetch('/api/xbom-items', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       }).then(r => jsonResponse<any>(r)),
     update: (id: number, data: Record<string, unknown>) =>
-      fetch(`/api/mbom-items/${id}`, {
+      fetch(`/api/xbom-items/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       }).then(r => jsonResponse<any>(r)),
     delete: (id: number) =>
-      fetch(`/api/mbom-items/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
+      fetch(`/api/xbom-items/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
   },
   productionRuns: { getAll: () => fetch('/api/production-runs').then(r => jsonResponse<any[]>(r)) },
   qualityRecords: { getAll: () => fetch('/api/quality-control-records').then(r => jsonResponse<any[]>(r)) },
@@ -135,7 +137,7 @@ export const api = {
 // Stat-configured modules: maps frontend module IDs to backend endpoints
 const STAT_MODULES: Array<{ id: string; url: string; label: string; path: string }> = [
   { id: 'asset', url: '/api/assets', label: 'Total Assets', path: '/asset' },
-  { id: 'bom', url: '/api/mboms', label: 'BOM Items', path: '/bom' },
+  { id: 'bom', url: '/api/xboms', label: 'BOMs', path: '/bom' },
   { id: 'non-conformances', url: '/api/quality-control-records', label: 'Non-Conformances', path: '/non-conformances' },
   { id: 'work-orders', url: '/api/work-orders', label: 'Work Orders', path: '/work-orders' },
   { id: 'purchase-orders', url: '/api/manufacturing-orders', label: 'Purchase Orders', path: '/purchase-orders' },
@@ -185,7 +187,19 @@ export function buildStatCards(counts: Record<string, number>): Array<{
   }));
 };
 
-// Module navigation dispatcher — handles URL changes + cross-component sync
+// Module navigation dispatcher — handles URL changes + cross-component sync.
+// Internal module ids can differ from their URL slug (id 'bom' ↔ slug 'boms').
+// Sub-paths carry extra segments beyond the slug, e.g. /boms/{id}/items/new.
+const MODULE_SLUGS: Record<string, string> = { bom: 'boms' };
+const SLUG_MODULES: Record<string, string> = { boms: 'bom' };
+
+// The first path segment is the module; map the slug back to its module id.
+const moduleFromPath = (path: string): string => {
+  const seg = path.split('/').filter(Boolean)[0] ?? '';
+  if (!seg || seg === 'home') return 'home';
+  return SLUG_MODULES[seg] ?? seg;
+};
+
 export const moduleNavigator = {
   listeners: new Set<(moduleId: string) => void>(),
 
@@ -194,23 +208,28 @@ export const moduleNavigator = {
     return () => { this.listeners.delete(fn); };
   },
 
+  // Push an arbitrary path, then notify with its module so subscribers that
+  // re-read window.location observe the new path.
+  navigateTo(path: string) {
+    const moduleId = moduleFromPath(path);
+    if (window.location.pathname !== path) {
+      window.history.pushState({ path }, '', path);
+    }
+    this.listeners.forEach(fn => fn(moduleId));
+  },
+
   navigate(moduleId: string) {
     // Always navigate to '/' for home
-    const url = moduleId === 'home' ? '/' : `/${moduleId}`;
+    const slug = MODULE_SLUGS[moduleId] ?? moduleId;
+    this.navigateTo(moduleId === 'home' ? '/' : `/${slug}`);
+  },
 
-    // Notify subscribers immediately (even if URL unchanged)
-    this.listeners.forEach(fn => fn(moduleId));
-
-    // Push to history (only if different from current)
-    if (window.location.pathname !== url) {
-      window.history.pushState({ module: moduleId }, '', url);
-    }
+  getCurrentPath(): string {
+    return window.location.pathname;
   },
 
   // Get the current module from the URL — always returns 'home' for root
   getCurrentModule(): string {
-    const path = window.location.pathname;
-    if (path === '/' || path === '' || path === '/home') return 'home';
-    return path.replace(/^\//, '');
+    return moduleFromPath(window.location.pathname);
   },
 };

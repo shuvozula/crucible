@@ -1,14 +1,25 @@
 use actix_web::{web, HttpResponse, Result};
-use sea_orm::{ActiveValue, DatabaseConnection};
+use sea_orm::{ActiveValue, DatabaseConnection, Iterable};
 use serde_json::json;
 use chrono::Utc;
 
 pub fn config(cfg: &mut web::ServiceConfig) {
     cfg.route("/api/xboms", web::get().to(get_xboms))
+        // Before /api/xboms/{id}, so the literal path is not swallowed by the i32 param.
+        .route("/api/xboms/statuses", web::get().to(list_statuses))
         .route("/api/xboms/{id}", web::get().to(get_xbom_by_id))
         .route("/api/xboms", web::post().to(create_xbom))
         .route("/api/xboms/{id}", web::put().to(update_xbom))
         .route("/api/xboms/{id}", web::delete().to(delete_xbom));
+}
+
+/// GET /api/xboms/statuses -- returns the BOM status enum for the frontend dropdown.
+async fn list_statuses() -> HttpResponse {
+    use crate::models::xboms::XbomStatus;
+    let data: Vec<serde_json::Value> = XbomStatus::iter()
+        .map(|s| json!({ "key": s.to_string(), "label": s.label() }))
+        .collect();
+    HttpResponse::Ok().json(json!({ "status": "success", "data": data }))
 }
 
 async fn get_xboms(db: web::Data<DatabaseConnection>) -> Result<HttpResponse> {

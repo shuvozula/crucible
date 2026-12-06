@@ -115,3 +115,15 @@ impl std::str::FromStr for XbomStatus {
         }
     }
 }
+
+/// Display label for dropdowns. The `key` sent alongside it stays the DB
+/// spelling, because `FromStr` above only accepts that.
+impl XbomStatus {
+    pub fn label(&self) -> &'static str {
+        match self {
+            XbomStatus::Draft => "Draft",
+            XbomStatus::Approved => "Approved",
+            XbomStatus::Active => "Active",
+        }
+    }
+}

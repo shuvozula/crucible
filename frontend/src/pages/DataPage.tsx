@@ -10,6 +10,8 @@ interface DataPageProps {
   error: string | null;
   emptyMessage: string;
   columns: string[];
+  /** Optional header text per column key; defaults to the key with `_` spaced out. */
+  columnLabels?: Record<string, string>;
   items: any[];
   renderCell?: (col: string, item: any) => unknown;
   headerAction?: React.ReactNode;
@@ -31,6 +33,7 @@ const DataPage: React.FC<DataPageProps> = ({
   error,
   emptyMessage,
   columns,
+  columnLabels,
   items,
   renderCell,
   headerAction,
@@ -43,9 +46,11 @@ const DataPage: React.FC<DataPageProps> = ({
   extraColumns,
 }) => {
   const renderBadge = (status: string) => {
-    const isSuccess = status === 'active' || status === 'completed' || status === 'approved';
-    const isWarning = status === 'pending' || status === 'in-progress';
-    const isError = status === 'error' || status === 'failed' || status === 'reject';
+    // Case-insensitive: some endpoints serialise enum variants as "Active".
+    const key = status.toLowerCase();
+    const isSuccess = key === 'active' || key === 'completed' || key === 'approved';
+    const isWarning = key === 'pending' || key === 'in-progress';
+    const isError = key === 'error' || key === 'failed' || key === 'reject';
 
     if (isSuccess) {
       return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-[#34d399] bg-[rgba(16,185,129,0.15)]">{status}</span>;
@@ -159,7 +164,7 @@ const DataPage: React.FC<DataPageProps> = ({
               <tr>
                 {columns.map((col) => (
                   <th key={col} className="text-left text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider border-b border-[#27272a] py-3 px-4">
-                    {col.replace(/_/g, ' ')}
+                    {columnLabels?.[col] ?? col.replace(/_/g, ' ')}
                   </th>
                 ))}
                 {extraColumns && Object.keys(extraColumns).map(

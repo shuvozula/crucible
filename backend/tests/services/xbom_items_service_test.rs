@@ -74,7 +74,8 @@ mod xbom_items_service_tests {
         assert_eq!(item.unit_of_measure_id, Some(1));
 
         // Exercise both `Related` implementations in `models/xbom_items.rs`
-        assert!(item.find_related(xboms::Entity).all(db).await.unwrap().is_empty());
+        // The item's xbom_id: 1 matches the first seeded BOM (version '1.0').
+        assert!(item.find_related(xboms::Entity).all(db).await.unwrap().len() == 1);
         // The xbom item model has component_asset_id: Some(1), matching seed asset ASSET-001 (id=1).
         assert!(item.find_related(assets::Entity).all(db).await.unwrap().len() == 1);
 

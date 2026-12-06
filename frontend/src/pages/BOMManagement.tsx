@@ -1,311 +1,231 @@
 import React, { useState, useEffect } from 'react';
-import { api } from '../services/api';
+import { api, moduleNavigator } from '../services/api';
 import DataPage from './DataPage';
-import { BOMItem, Vendor, ReferenceDesignator, AssetVersion, AssetFull } from '../types';
+import XBomItem, { inputClass, labelClass, backButtonClass, backArrow } from './XBomItem';
+import { formatAuditTimestamp } from '../utils/relativeTime';
+import { useDialog } from '../components/dialog';
 
-interface BOMFormFields {
-  mbomId: number;
-  componentAssetId?: number;
-  quantity: number;
-  unitOfMeasureId?: number;
-  bomLevel: 'FinalProduct' | 'SubAssembly' | 'Part';
-  sequenceNumber?: number;
-  notes: string;
-  referenceDesignatorId?: number;
+interface XbomRow {
+  id: number;
+  version: string;
+  description: string | null;
+  status: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
-const INITIAL_FORM: BOMFormFields = {
-  mbomId: 0,
-  componentAssetId: undefined,
-  quantity: 0,
-  unitOfMeasureId: undefined,
-  bomLevel: 'SubAssembly',
-  sequenceNumber: undefined,
-  notes: '',
-  referenceDesignatorId: undefined,
+const columns = ['version', 'description', 'status'];
+
+// /boms/{id}[/...] -> id; /boms/new -> 'new' (create form); anything else -> null (the list).
+const parseBomRoute = (): number | 'new' | null => {
+  const segs = window.location.pathname.split('/').filter(Boolean);
+  if (segs[0] !== 'boms' || !segs[1]) return null;
+  if (segs[1] === 'new') return 'new';
+  return /^\d+$/.test(segs[1]) ? Number(segs[1]) : null;
 };
 
-const BOMManagement: React.FC = () => {
-  const [items, setItems] = useState<BOMItem[]>([]);
-  const [bomItems, setBomItems] = useState<BOMItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<'mboms' | 'items'>('mboms');
-  const [showForm, setShowForm] = useState(false);
-  const [editingItem, setEditingItem] = useState<BOMItem | null>(null);
-  const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [refDesignators, setRefDesignators] = useState<ReferenceDesignator[]>([]);
-  const [assetVersions, setAssetVersions] = useState<AssetVersion[]>([]);
-  const [assets, setAssets] = useState<AssetFull[]>([]);
+/** Create page for a new BOM (/boms/new). */
+const XBomCreateForm: React.FC<{ onBack: () => void; onCreated: () => void }> = ({ onBack, onCreated }) => {
+  const [statuses, setStatuses] = useState<Array<{ key: string; label: string }>>([]);
+  const [form, setForm] = useState({ version: '', description: '', status: 'draft' });
+  const [saving, setSaving] = useState(false);
   const [formErrors, setFormErrors] = useState<string | null>(null);
 
-  // Form state — typed interface so .notes/.sequenceNumber are string/number, not `unknown`
-  const [formData, setFormData] = useState<BOMFormFields>(INITIAL_FORM);
-
   useEffect(() => {
-    Promise.all([
-      api.mboms.getAll().catch(() => []),
-      api.mbomItems.getAll().catch(() => []),
-      api.vendors.getAll().catch(() => []),
-      api.referenceDesignators.getAll().catch(() => []),
-      api.assetVersions.getAll().catch(() => []),
-      api.assets.getAll().catch(() => []),
-    ]).then(([mboms, items, vendors, refDesignators, assetVersions, assets]) => {
-      setItems(Array.isArray(mboms) ? mboms : []);
-      setBomItems(Array.isArray(items) ? items : []);
-      setVendors(Array.isArray(vendors) ? vendors : []);
-      setRefDesignators(Array.isArray(refDesignators) ? refDesignators : []);
-      setAssetVersions(Array.isArray(assetVersions) ? assetVersions : []);
-      setAssets(Array.isArray(assets) ? assets : []);
-      setLoading(false);
-    }).catch((err) => {
-      setError(err.message);
-      setLoading(false);
+    api.xboms.getStatuses().then(setStatuses).catch(() => {
+      /* Dropdown stays empty rather than blocking the page. */
     });
   }, []);
 
-  const resetForm = () => {
-    setFormData(INITIAL_FORM);
-    setEditingItem(null);
-    setShowForm(false);
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     setFormErrors(null);
-  };
-
-  const handleEdit = (item: BOMItem) => {
-    setEditingItem(item);
-    setFormData({
-      mbomId: item.mbomId,
-      componentAssetId: item.componentAssetId,
-      quantity: item.quantity,
-      unitOfMeasureId: item.unitOfMeasureId,
-      bomLevel: item.bomLevel,
-      sequenceNumber: item.sequenceNumber,
-      notes: item.notes || '',
-      referenceDesignatorId: item.referenceDesignatorId,
-    });
-    setShowForm(true);
-    setFormErrors(null);
-  };
-
-  const handleSubmit = async () => {
-    setFormErrors(null);
-    const payload: Record<string, unknown> = {
-      mbom_id: formData.mbomId,
-      component_asset_id: formData.componentAssetId,
-      quantity: formData.quantity,
-      unit_of_measure_id: formData.unitOfMeasureId,
-      bom_level: formData.bomLevel,
-      sequence_number: formData.sequenceNumber,
-      notes: formData.notes,
-      reference_designator_id: formData.referenceDesignatorId,
-    };
-
+    setSaving(true);
     try {
-      if (editingItem) {
-        await api.mbomItems.update(editingItem.id, payload);
-      } else {
-        await api.mbomItems.create(payload);
-      }
-      resetForm();
-      // Refresh items
-      const refreshed = await api.mbomItems.getAll();
-      setBomItems(Array.isArray(refreshed) ? refreshed : []);
+      await api.xboms.create(form);
+      onCreated();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to save';
-      // Handle 422 validation errors
-      if (message.includes('vendor_id')) {
-        setFormErrors(message);
-      } else {
-        setError(message);
-      }
+      setFormErrors(err instanceof Error ? err.message : 'Failed to create BOM');
+      setSaving(false);
     }
   };
-
-  const handleDelete = async (id: number) => {
-    if (!confirm('Delete this BOM item?')) return;
-    try {
-      await api.mbomItems.delete(id);
-      setBomItems(prev => prev.filter(i => i.id !== id));
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to delete');
-    }
-  };
-
-  const bomLevelLabels: Record<string, string> = {
-    FinalProduct: 'Final Product',
-    SubAssembly: 'Sub-Assembly',
-    Part: 'Part',
-  };
-
-  const columns = bomItems.length > 0 ? Object.keys(bomItems[0]) : [];
 
   return (
-    <div style={{ padding: 24 }}>
-      <div style={{ display: 'flex', gap: 12, marginBottom: 16 }}>
-        <button
-          style={{ padding: '8px 16px', cursor: 'pointer' }}
-          onClick={() => { setView('mboms'); setShowForm(false); }}
-        >
-          BOMs
+    <div className="p-6">
+      <div className="flex items-center gap-4 mb-4">
+        <button onClick={onBack} className={backButtonClass}>
+          {backArrow}
+          Back to BOMs
         </button>
-        <button
-          style={{
-            padding: '8px 16px',
-            cursor: 'pointer',
-            fontWeight: view === 'items' ? 'bold' : 'normal',
-          }}
-          onClick={() => { setView('items'); setShowForm(false); }}
-        >
-          BOM Items
-        </button>
+        <h2 className="text-xl font-semibold text-[#fafafa]">New BOM</h2>
       </div>
 
-      {view === 'mboms' && (
-        <DataPage
-          title="BOM Management"
-          addButtonLabel="New BOM"
-          onAddClick={() => alert('Create BOM')}
-          loading={loading}
-          error={error}
-          emptyMessage="No BOM records found. Click 'New BOM' to add one."
-          columns={columns}
-          items={items}
-        />
-      )}
-
-      {view === 'items' && (
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-            <h2>BOM Items</h2>
-            <button
-              style={{ padding: '8px 16px', cursor: 'pointer' }}
-              onClick={() => { resetForm(); setShowForm(true); }}
-            >
-              Add Item
-            </button>
-          </div>
-
-          {error && <div style={{ color: 'red', marginBottom: 12 }}>{error}</div>}
-
-          {showForm && (
-            <div style={{ border: '1px solid #ccc', padding: 16, marginBottom: 16 }}>
-              <h3>{editingItem ? 'Edit Item' : 'New Item'}</h3>
-              {formErrors && <div style={{ color: 'red', marginBottom: 8 }}>{formErrors}</div>}
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                <label>
-                  MBOM ID
-                  <input
-                    type="number"
-                    value={formData.mbomId || 0}
-                    onChange={e => setFormData(prev => ({ ...prev, mbomId: Number(e.target.value) }))}
-                    style={{ width: '100%', padding: 4 }}
-                  />
-                </label>
-
-                <label>
-                  Component Asset
-                  <select
-                    value={formData.componentAssetId ?? ''}
-                    onChange={e => setFormData(prev => ({ ...prev, componentAssetId: e.target.value ? Number(e.target.value) : undefined }))}
-                    style={{ width: '100%', padding: 4 }}
-                  >
-                    <option value="">— Select Asset —</option>
-                    {assets.map(a => (
-                      <option key={a.id} value={a.id}>{a.assetCode} — {a.name}</option>
-                    ))}
-                  </select>
-                </label>
-
-                <label>
-                  Quantity
-                  <input
-                    type="number"
-                    value={formData.quantity || 0}
-                    onChange={e => setFormData(prev => ({ ...prev, quantity: Number(e.target.value) }))}
-                    style={{ width: '100%', padding: 4 }}
-                  />
-                </label>
-
-                <label>
-                  BOM Level
-                  <select
-                    value={formData.bomLevel || 'SubAssembly'}
-                    onChange={e => setFormData(prev => ({ ...prev, bomLevel: e.target.value as 'FinalProduct' | 'SubAssembly' | 'Part' }))}
-                    style={{ width: '100%', padding: 4 }}
-                  >
-                    <option value="FinalProduct">Final Product</option>
-                    <option value="SubAssembly">Sub-Assembly</option>
-                    <option value="Part">Part</option>
-                  </select>
-                </label>
-
-                <label>
-                  Reference Designator
-                  <select
-                    value={formData.referenceDesignatorId ?? ''}
-                    onChange={e => setFormData(prev => ({ ...prev, referenceDesignatorId: e.target.value ? Number(e.target.value) : undefined }))}
-                    style={{ width: '100%', padding: 4 }}
-                  >
-                    <option value="">— None —</option>
-                    {refDesignators.map(rd => (
-                      <option key={rd.id} value={rd.id}>{rd.designatorCode} ({rd.category})</option>
-                    ))}
-                  </select>
-                </label>
-
-                <label>
-                  Sequence Number
-                  <input
-                    type="number"
-                    value={formData.sequenceNumber || ''}
-                    onChange={e => setFormData(prev => ({ ...prev, sequenceNumber: e.target.value ? Number(e.target.value) : undefined }))}
-                    style={{ width: '100%', padding: 4 }}
-                  />
-                </label>
-
-                <label style={{ gridColumn: '1 / -1' }}>
-                  Notes
-                  <input
-                    type="text"
-                    value={formData.notes}
-                    onChange={e => setFormData(prev => ({ ...prev, notes: e.target.value }))}
-                    style={{ width: '100%', padding: 4 }}
-                  />
-                </label>
-              </div>
-
-              <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
-                <button
-                  style={{ padding: '6px 12px', cursor: 'pointer' }}
-                  onClick={handleSubmit}
-                >
-                  {editingItem ? 'Update' : 'Create'}
-                </button>
-                <button
-                  style={{ padding: '6px 12px', cursor: 'pointer' }}
-                  onClick={resetForm}
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
-
-          <DataPage
-            title=""
-            loading={loading}
-            error={null}
-            emptyMessage="No BOM items found. Click 'Add Item' to add one."
-            columns={columns}
-            items={bomItems}
-            onDelete={handleDelete}
-            onEdit={handleEdit}
-            extraColumns={{ bomLevelLabel: 'Level' }}
-          />
+      {formErrors && (
+        <div className="p-4 border border-[#ef4444]/30 bg-[rgba(239,68,68,0.05)] text-[#f87171] rounded-lg text-sm mb-4">
+          {formErrors}
         </div>
       )}
+
+      <form onSubmit={handleSubmit} className="max-w-3xl">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className={labelClass}>Version</label>
+            <input
+              type="text"
+              value={form.version}
+              onChange={(e) => setForm((p) => ({ ...p, version: e.target.value }))}
+              className={inputClass}
+              required
+            />
+          </div>
+
+          <div>
+            <label className={labelClass}>Status</label>
+            <select
+              value={form.status}
+              onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))}
+              className={inputClass}
+            >
+              {statuses.map((s) => (
+                <option key={s.key} value={s.key}>{s.label}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-2">
+            <label className={labelClass}>Description</label>
+            <input
+              type="text"
+              value={form.description}
+              onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
+              className={inputClass}
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 mt-4">
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center gap-2 px-6 py-2 bg-violet-600 text-white rounded-md text-sm font-medium hover:bg-violet-700 transition-all duration-200 disabled:opacity-50"
+          >
+            {saving ? 'Creating…' : 'Create BOM'}
+          </button>
+          <button
+            type="button"
+            onClick={onBack}
+            className="px-4 py-2 text-sm text-[#a1a1aa] hover:text-[#fafafa] transition-colors duration-150"
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
     </div>
+  );
+};
+
+const BOMManagement: React.FC = () => {
+  const [items, setItems] = useState<XbomRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+  // Route state from the URL: a BOM id, 'new' (create form), or null (the list).
+  const [bomRoute, setBomRoute] = useState<number | 'new' | null>(parseBomRoute());
+  const [fetchedBom, setFetchedBom] = useState<XbomRow | null>(null);
+  const { confirm: showConfirm } = useDialog();
+
+  useEffect(() => {
+    api.xboms.getAll()
+      .then((data) => { setError(null); setItems(Array.isArray(data) ? data : []); setLoading(false); })
+      .catch((err) => { setError(err.message); setLoading(false); });
+  }, [refreshKey]);
+
+  // Keep the route state in sync with the URL (back/forward + sidebar nav).
+  useEffect(() => {
+    const sync = () => setBomRoute(parseBomRoute());
+    window.addEventListener('popstate', sync);
+    const unsub = moduleNavigator.subscribe(sync);
+    return () => { window.removeEventListener('popstate', sync); unsub(); };
+  }, []);
+
+  // Deep-link to /boms/{id} before the list has loaded: fetch just that BOM.
+  useEffect(() => {
+    if (typeof bomRoute === 'number' && !items.some((i) => i.id === bomRoute)) {
+      api.xboms.getById(bomRoute).then(setFetchedBom).catch(() => setFetchedBom(null));
+    }
+  }, [bomRoute, items]);
+
+  const selectedBom: XbomRow | null =
+    typeof bomRoute !== 'number'
+      ? null
+      : items.find((i) => i.id === bomRoute) ?? (fetchedBom?.id === bomRoute ? fetchedBom : null);
+
+  const handleDelete = async (id: number) => {
+    try {
+      await showConfirm({
+        title: 'Delete BOM',
+        message: 'Are you sure you want to delete this BOM?',
+        infoMessage: 'This action cannot be undone.',
+        confirmLabel: 'Delete',
+        confirmVariant: 'red',
+        icon: 'warning',
+      });
+    } catch {
+      return; // User cancelled
+    }
+    try {
+      await api.xboms.delete(id);
+      setRefreshKey(k => k + 1);
+    } catch (err: unknown) {
+      // Real API failures (e.g. an FK violation while the BOM still has items)
+      // must surface instead of looking like a silent cancel.
+      setError(err instanceof Error ? err.message : 'Failed to delete BOM');
+    }
+  };
+
+  if (bomRoute === 'new') {
+    return (
+      <XBomCreateForm
+        onBack={() => moduleNavigator.navigateTo('/boms')}
+        onCreated={() => { setRefreshKey(k => k + 1); moduleNavigator.navigateTo('/boms'); }}
+      />
+    );
+  }
+
+  if (selectedBom) {
+    return <XBomItem bom={selectedBom} onBack={() => moduleNavigator.navigateTo('/boms')} />;
+  }
+
+  return (
+    <DataPage
+      title="BOMs"
+      addButtonLabel="New BOM"
+      onAddClick={() => moduleNavigator.navigateTo('/boms/new')}
+      loading={loading}
+      error={error}
+      emptyMessage="No BOMs found."
+      columns={columns}
+      items={items}
+      onRowClick={(item) => moduleNavigator.navigateTo(`/boms/${(item as XbomRow).id}`)}
+      // Delete-only action column, same shape as Assets: row click owns edit.
+      onRowAction={(item) => (
+        <button
+          className="inline-flex items-center justify-center w-7 h-7 rounded opacity-0 group-hover:opacity-100 transition-all duration-150 hover:bg-red-500/20 text-red-400 hover:text-red-500"
+          onClick={(e: React.MouseEvent) => { e.stopPropagation(); handleDelete((item as XbomRow).id); }}
+          title="Delete"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6" /><path d="M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2" /></svg>
+        </button>
+      )}
+      // Without this DataPage renders nothing: cellRenderer falls through to
+      // `undefined` unless a consumer opts in via the __delegate sentinel.
+      renderCell={() => ({ __delegate: true })}
+      extraColumns={{
+        audit: (item) => (
+          <span>{formatAuditTimestamp(item.created_at, item.updated_at) ?? '—'}</span>
+        ),
+      }}
+    />
   );
 };
 

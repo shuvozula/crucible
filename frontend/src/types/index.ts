@@ -28,7 +28,7 @@ export interface AssetFull extends Asset {
 
 export interface BOMItem {
   id: number;
-  mbomId: number;
+  xbomId: number;
   componentAssetId?: number;
   quantity: number;
   unitOfMeasureId?: number;

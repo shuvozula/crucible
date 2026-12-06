@@ -5,6 +5,7 @@ import DataPage from './DataPage';
 import { CATEGORY_MAP } from '../constants/categoryMap';
 import { STATUS_COLORS } from '../constants/statusColors';
 import { ASSET_CATEGORIES, ASSET_STATUSES, statusesForCategory, PROCUREMENT_TYPES } from '../constants/assetOptions';
+import { formatAuditTimestamp } from '../utils/relativeTime';
 
 import { AssetFull } from '../types';
 
@@ -83,42 +84,11 @@ const Assets: React.FC = () => {
     if (col === 'id' || col === 'statusKey') return null;
     // Audit column: shows "Created X ago" or "Updated X ago" based on the most recent timestamp
     if (col === 'audit') {
-      const createdRaw = (item as any).created_at ?? (item as any).createdAt;
-      const updatedRaw = (item as any).updated_at ?? (item as any).updatedAt;
-
-      const parseDate = (raw: unknown): Date | null => {
-        if (!raw) return null;
-        const utcString = (typeof raw === 'string' && !/Z|[+-]\d{2}:\d{2}$/.test(raw))
-          ? (raw as string).replace(' ', 'T') + 'Z'
-          : (raw as string);
-        const date = new Date(utcString);
-        return !isNaN(date.getTime()) ? date : null;
-      };
-
-      const createDt = parseDate(createdRaw);
-      const updateDt = parseDate(updatedRaw);
-
-      if (!createDt && !updateDt) {
-        return { __delegate: true, col, item };
-      }
-
-      const formatRelative = (date: Date) => {
-        const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
-        if (diffSec < 0) return 'just now';
-        if (diffSec < 60) return `${diffSec}s ago`;
-        const diffMin = Math.floor(diffSec / 60);
-        if (diffMin < 60) return `${diffMin}m ago`;
-        const diffHr = Math.floor(diffMin / 60);
-        if (diffHr < 24) return `${diffHr}h ago`;
-        const diffDay = Math.floor(diffHr / 24);
-        if (diffDay < 365) return `${diffDay}d ago`;
-        return `${Math.floor(diffDay / 365)}y ago`;
-      };
-
-      const latest = (createDt && updateDt) ? (createDt >= updateDt ? createDt : updateDt)
-        : (createDt || updateDt)!;
-      const label = (createDt && updateDt && createDt >= updateDt) ? 'Created' : 'Updated';
-      return <span>{label} {formatRelative(latest)}</span>;
+      const label = formatAuditTimestamp(
+        (item as any).created_at ?? (item as any).createdAt,
+        (item as any).updated_at ?? (item as any).updatedAt,
+      );
+      return label ? <span>{label}</span> : { __delegate: true, col, item };
     }
     const strVal = String(value ?? '—');
     // Category column: per-category colors from CATEGORY_MAP, use the human-readable label

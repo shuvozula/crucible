@@ -12,10 +12,12 @@ mod m20240101_001_consolidated_schema;
 mod m20250101_002_bom_prep_schema;
 mod m20250601_003_asset_uom_required;
 mod m20250602_004_rename_mbom_to_xbom;
+mod m20250602_006_xbom_items_fk;
 
 // Data migrations: seed/reference data inserts.
 // These ALWAYS run last, after all schema migrations have been applied.
 mod d20250101_001_db_seed_data;
+mod d20250602_005_bom_seed_data;
 
 // Re-export plumbing at crate root so submodules can access it.
 pub use schema_util::exec_raw_sql;
@@ -32,8 +34,10 @@ impl MigratorTrait for Migrator {
             Box::new(m20250101_002_bom_prep_schema::Migration) as Box<dyn MigrationTrait>,
             Box::new(m20250601_003_asset_uom_required::Migration) as Box<dyn MigrationTrait>,
             Box::new(m20250602_004_rename_mbom_to_xbom::Migration) as Box<dyn MigrationTrait>,
+            Box::new(m20250602_006_xbom_items_fk::Migration) as Box<dyn MigrationTrait>,
             // ── Data migrations (seed/reference data — always runs last) ──
             Box::new(d20250101_001_db_seed_data::Migration) as Box<dyn MigrationTrait>,
+            Box::new(d20250602_005_bom_seed_data::Migration) as Box<dyn MigrationTrait>,
         ]
         .into_iter()
         .collect()
