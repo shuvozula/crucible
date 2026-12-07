@@ -22,16 +22,24 @@ pub fn config(cfg: &mut web::ServiceConfig) {
                 .route(web::post().to(create_asset)),
         )
         .route("/api/assets/procurement-types", web::get().to(list_procurement_types))
-        .route("/api/assets/{id}", web::get().to(get_asset_by_id))
+        // Static segments MUST be registered before the "{id}" wildcard: actix matches
+        // routes in registration order, so a later "/api/assets/categories" is shadowed
+        // by the earlier "{id}" and the extractor fails with
+        // `can not parse "categories" to a i32`.
+        .route("/api/assets/categories", web::get().to(list_categories))
+        .route("/api/assets/statuses", web::get().to(list_statuses))
+        .route("/api/assets/{id}/drawing", web::get().to(get_asset_drawing))
+        // GET/PUT/DELETE share ONE resource. Registering the same path more than once
+        // (e.g. `.route("{id}", get)` plus `.service(resource("{id}").route(put))`)
+        // leaves only the first registrations reachable, so a later DELETE on the same
+        // path silently 405s with `allow: GET, PUT`.
         .service(
             web::resource("/api/assets/{id}")
                 .app_data(web::JsonConfig::default().limit(MAX_ASSET_PAYLOAD))
-                .route(web::put().to(update_asset)),
-        )
-        .route("/api/assets/{id}/drawing", web::get().to(get_asset_drawing))
-        .route("/api/assets/categories", web::get().to(list_categories))
-        .route("/api/assets/statuses", web::get().to(list_statuses))
-        .route("/api/assets/{id}", web::delete().to(delete_asset));
+                .route(web::get().to(get_asset_by_id))
+                .route(web::put().to(update_asset))
+                .route(web::delete().to(delete_asset)),
+        );
 }
 
 async fn get_assets(db: web::Data<DatabaseConnection>) -> Result<HttpResponse> {

@@ -527,4 +527,96 @@ mod assets_api_tests {
         let labels: Vec<&str> = statuses.iter().map(|(_, l)| l.as_str()).collect();
         assert!(labels.iter().all(|l| !l.is_empty()));
     }
+
+    /// Regression test for `DELETE /api/assets/{id}`.
+    ///
+    /// The route used to be registered a *third* time on the same
+    /// `/api/assets/{id}` path — after `.route("{id}", get)` and
+    /// `.service(resource("{id}").route(put))`. actix only kept the first
+    /// registrations reachable, so a DELETE fell through to the resource's
+    /// default handler and was answered with `405 Method Not Allowed`
+    /// (`allow: GET, PUT`). The service-level tests below call
+    /// `assets_service::delete_asset` directly, so they never exercised the
+    /// route and the breakage went unnoticed.
+    #[rstest]
+    #[tokio::test]
+    async fn test_delete_asset_http_route(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        let asset = assets_service::create_asset(db, &make_basic_active_model("DEL-ROUTE-001", "Delete Route Asset"))
+            .await
+            .expect("Failed to create asset for delete-route test");
+
+        let app = actix_web::test::init_service(
+            actix_web::App::new()
+                .app_data(actix_web::web::Data::new(db.clone()))
+                .configure(crucible_backend::api::assets::config),
+        )
+        .await;
+
+        // DELETE on an existing asset succeeds ...
+        let req = actix_web::test::TestRequest::delete()
+            .uri(&format!("/api/assets/{}", asset.id))
+            .to_request();
+        let resp = actix_web::test::call_service(&app, req).await;
+        assert_eq!(resp.status(), actix_web::http::StatusCode::OK);
+
+        // ... and the row is really gone.
+        let still_there = assets_service::get_asset_by_id(db, asset.id)
+            .await
+            .expect("Query for deleted asset failed");
+        assert!(still_there.is_none(), "asset should have been removed from the database");
+
+        // DELETE on an unknown id is a 404, never a 405.
+        let req = actix_web::test::TestRequest::delete()
+            .uri("/api/assets/2147000000")
+            .to_request();
+        let resp = actix_web::test::call_service(&app, req).await;
+        assert_eq!(
+            resp.status(),
+            actix_web::http::StatusCode::NOT_FOUND,
+            "unknown asset id must 404, not 405"
+        );
+    }
+
+    /// Regression test for static asset routes being shadowed by `/api/assets/{id}`.
+    ///
+    /// actix matches routes in registration order, so registering
+    /// `/api/assets/categories` *after* `/api/assets/{id}` let the wildcard win:
+    /// the `i32` extractor rejected the literal with
+    /// `can not parse "categories" to a i32` and the lookup endpoints 404'd.
+    #[rstest]
+    #[tokio::test]
+    async fn test_static_asset_routes_are_not_shadowed_by_id(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let app = actix_web::test::init_service(
+            actix_web::App::new()
+                .app_data(actix_web::web::Data::new(test_db.db.clone()))
+                .configure(crucible_backend::api::assets::config),
+        )
+        .await;
+
+        for path in [
+            "/api/assets/categories",
+            "/api/assets/statuses",
+            "/api/assets/procurement-types",
+        ] {
+            let req = actix_web::test::TestRequest::get().uri(path).to_request();
+            let resp = actix_web::test::call_service(&app, req).await;
+            assert_eq!(
+                resp.status(),
+                actix_web::http::StatusCode::OK,
+                "{path} must not be shadowed by the /api/assets/{{id}} wildcard"
+            );
+        }
+    }
 }
