@@ -9,6 +9,7 @@ pub struct Model {
     pub vendor_name: String,
     pub description: Option<String>,
     pub approved_vendor: bool,
+    pub website_url: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -30,6 +31,7 @@ pub struct CreateVendor {
     pub vendor_name: String,
     pub description: Option<String>,
     pub approved_vendor: bool,
+    pub website_url: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -37,4 +39,5 @@ pub struct UpdateVendor {
     pub vendor_name: Option<String>,
     pub description: Option<String>,
     pub approved_vendor: Option<bool>,
+    pub website_url: Option<String>,
 }

@@ -34,6 +34,7 @@ async fn create_vendor(db: web::Data<DatabaseConnection>, body: web::Json<serde_
         vendor_name: ActiveValue::Set(vendor_data["vendor_name"].as_str().unwrap_or("").to_string()),
         description: ActiveValue::Set(vendor_data["description"].as_str().map(String::from)),
         approved_vendor: ActiveValue::Set(vendor_data["approved_vendor"].as_bool().unwrap_or(false)),
+        website_url: ActiveValue::Set(vendor_data["website_url"].as_str().map(String::from)),
     };
     match crate::services::vendors_service::create_vendor(&db, &active_model).await {
         Ok(vendor) => Ok(HttpResponse::Created().json(json!({ "status": "success", "data": vendor }))),
@@ -51,6 +52,7 @@ async fn update_vendor(db: web::Data<DatabaseConnection>, path: web::Path<i32>, 
         vendor_name: ActiveValue::Set(vendor_data["vendor_name"].as_str().unwrap_or("").to_string()),
         description: ActiveValue::Set(vendor_data["description"].as_str().map(String::from)),
         approved_vendor: ActiveValue::Set(vendor_data["approved_vendor"].as_bool().unwrap_or(false)),
+        website_url: ActiveValue::Set(vendor_data["website_url"].as_str().map(String::from)),
     };
     match crate::services::vendors_service::update_vendor(&db, id, &active_model).await {
         Ok(Some(vendor)) => Ok(HttpResponse::Ok().json(json!({ "status": "success", "data": vendor }))),

@@ -29,6 +29,7 @@ pub async fn update_vendor(db: &DatabaseConnection, id: i32, vendor_data: &Activ
         active.vendor_name = vendor_data.vendor_name.clone();
         active.description = vendor_data.description.clone();
         active.approved_vendor = vendor_data.approved_vendor.clone();
+        active.website_url = vendor_data.website_url.clone();
         let updated = active.update(db).await?;
         Ok(Some(updated))
     } else {

@@ -22,6 +22,7 @@ mod services {
     mod products_service_test;
     mod suppliers_service_test;
     mod unit_of_measures_service_test;
+    mod vendors_service_test;
 }
 
 // Import API tests

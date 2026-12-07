@@ -162,6 +162,12 @@ const Assets: React.FC = () => {
   );
 };
 
+interface CadDrawingFile {
+  name: string;
+  size: number;
+  base64: string;
+}
+
 interface AssetFormFields {
   assetCode: string;
   name: string;
@@ -172,7 +178,16 @@ interface AssetFormFields {
   procurementType: string;
   weight: string;
   dimensions: string;
+  vendorId?: number;
+  unitCost: string;
+  productUrl: string;
+  /** Newly staged replacement drawing; sent on submit, null keeps the stored one. */
+  cadDrawing: CadDrawingFile | null;
 }
+
+// Matches AddAssetWizard: the backend allows a ~14 MiB JSON body for asset
+// writes, which comfortably fits a 10 MiB file after base64 encoding.
+const MAX_DRAWING_BYTES = 10 * 1024 * 1024;
 
 interface AssetFormProps {
   asset: AssetFull;
@@ -188,6 +203,10 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
   const [statuses, setStatuses] = useState<Array<{ key: string; label: string }>>([]);
   const [uoms, setUoms] = useState<Array<{ id: number; code: string; name: string }>>([]);
   const [procurementTypes, setProcurementTypes] = useState<Array<{ key: string; label: string }>>(PROCUREMENT_TYPES);
+  const [vendors, setVendors] = useState<Array<{ id: number; name: string }>>([]);
+  const [versions, setVersions] = useState<Array<{ id: number; label: string }>>([]);
+  const drawingFileRef = React.useRef<HTMLInputElement>(null);
+  const [drawingError, setDrawingError] = useState<string | null>(null);
 
   // Fetch available UOMs for the dropdown
   useEffect(() => {
@@ -202,6 +221,21 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
       setProcurementTypes(data);
     }).catch(() => {});
   }, []);
+
+  // Fetch vendor + asset-version options (both endpoints serialize snake_case:
+  // vendors carry vendor_name; asset versions carry version_string/format_type)
+  useEffect(() => {
+    api.vendors.getAll().then((data) => {
+      setVendors(data.map((v: any) => ({ id: v.id, name: v.vendor_name })));
+    }).catch(() => {});
+    api.assetVersions.getAll().then((data) => {
+      setVersions(data.map((av: any) => ({
+        id: av.id,
+        label: av.format_type ? `${av.version_string} (${av.format_type})` : String(av.version_string),
+      })));
+    }).catch(() => {});
+  }, []);
+
   const isFormPopulating = React.useRef(false);
   const [form, setForm] = useState<AssetFormFields>({
     assetCode: '',
@@ -213,6 +247,10 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
     procurementType: '',
     weight: '',
     dimensions: '',
+    vendorId: undefined,
+    unitCost: '',
+    productUrl: '',
+    cadDrawing: null,
   });
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -236,6 +274,10 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
         procurementType: ((asset as any).procurementType ?? '').toLowerCase(),
         weight: asset.weight != null ? String(asset.weight) : '',
         dimensions: asset.dimensions ?? '',
+        vendorId: asset.vendorId,
+        unitCost: asset.unitCost != null ? String(asset.unitCost) : '',
+        productUrl: asset.productUrl ?? '',
+        cadDrawing: null,
       });
       isFormPopulating.current = false;
       // Use hardcoded statuses filtered by category (matches backend behavior).
@@ -261,6 +303,30 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
+  // ── CAD drawing replacement (same base64 flow as AddAssetWizard) ──
+  const handleDrawingFile = (file: File | undefined) => {
+    setDrawingError(null);
+    if (!file) return;
+    if (file.size > MAX_DRAWING_BYTES) {
+      setDrawingError(`File is too large. Maximum is ${MAX_DRAWING_BYTES / (1024 * 1024)} MiB.`);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result ?? '');
+      const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+      setForm((p) => ({ ...p, cadDrawing: { name: file.name, size: file.size, base64 } }));
+    };
+    reader.onerror = () => setDrawingError('Failed to read the selected file.');
+    reader.readAsDataURL(file);
+  };
+
+  const clearDrawing = () => {
+    setForm((p) => ({ ...p, cadDrawing: null }));
+    setDrawingError(null);
+    if (drawingFileRef.current) drawingFileRef.current.value = '';
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -280,6 +346,21 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
       if (form.procurementType) payload.procurementType = form.procurementType;
       if (form.weight.trim()) payload.weight = form.weight.trim();
       if (form.dimensions.trim()) payload.dimensions = form.dimensions.trim();
+      // The PUT handler treats a missing key as "unchanged", so optional fields
+      // are only sent when they have a value (the API cannot clear them).
+      if (form.unitCost.trim()) payload.unitCost = form.unitCost.trim();
+      if (form.productUrl.trim()) payload.productUrl = form.productUrl.trim();
+      if (form.vendorId != null) payload.vendorId = form.vendorId;
+      if (form.cadDrawing) {
+        payload.cadDrawing = form.cadDrawing.base64;
+        payload.cadDrawingFilename = form.cadDrawing.name;
+      }
+
+      // PUT's vendor guard only catches explicit nulls; enforce Buy here (Outsource's vendor field is hidden).
+      if (form.procurementType === 'buy' && (form.vendorId ?? asset.vendorId) == null) {
+        setError('Vendor is required when procurement type is Buy.');
+        return;
+      }
 
       await api.assets.update(asset.id, payload);
       setSuccess(true);
@@ -443,6 +524,63 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
               className={inputClass}
             />
           </div>
+
+          {/* Buy-only fields — adjacent in DOM order so the 2-column grid
+              renders them side by side on one row */}
+          {form.procurementType === 'buy' && (
+            <>
+              <div>
+                <label className={labelClass}>Vendor</label>
+                <select
+                  value={form.vendorId ?? ''}
+                  onChange={(e) => setForm((prev) => ({ ...prev, vendorId: e.target.value ? Number(e.target.value) : undefined }))}
+                  className={inputClass}
+                >
+                  <option value="">{asset.vendorId == null ? '— None —' : '— Keep current —'}</option>
+                  {vendors.map((v) => (
+                    <option key={v.id} value={v.id}>{v.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelClass}>Product URL</label>
+                <input
+                  type="url"
+                  value={form.productUrl}
+                  onChange={(e) => handleChange('productUrl', e.target.value)}
+                  placeholder="https://www.mcmaster.com/96659A116/"
+                  className={inputClass}
+                />
+              </div>
+            </>
+          )}
+
+          {/* Unit Cost — step="any": stored DECIMAL(20,10) costs can exceed 2 decimals,
+              and a step-mismatched input silently blocks the whole form's submit */}
+          <div>
+            <label className={labelClass}>Unit Cost (USD)</label>
+            <input
+              type="number"
+              step="any"
+              min="0"
+              value={form.unitCost}
+              onChange={(e) => handleChange('unitCost', e.target.value)}
+              placeholder="e.g. 12.99"
+              className={inputClass}
+            />
+          </div>
+
+          {/* Asset Version — frozen textbox for now; gets its own UI later */}
+          <div>
+            <label className={labelClass}>Asset Version</label>
+            <input
+              type="text"
+              value={versions.find((v) => v.id === asset.versionId)?.label ?? ''}
+              placeholder={asset.versionId == null ? '— None —' : ''}
+              disabled
+              className={`${inputClass} opacity-60 cursor-not-allowed`}
+            />
+          </div>
         </div>
 
         {/* Description */}
@@ -456,6 +594,64 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
             className={`${inputClass} resize-y`}
           />
         </div>
+
+        {/* CAD drawing — Make assets only; shows the stored file, or stages a replacement */}
+        {form.procurementType === 'make' && <div className="mt-4">
+          <label className={labelClass}>CAD Drawing</label>
+          <input
+            ref={drawingFileRef}
+            type="file"
+            className="hidden"
+            onChange={(e) => handleDrawingFile(e.target.files?.[0])}
+          />
+          {form.cadDrawing ? (
+            <div className="flex items-center justify-between gap-3 p-3 rounded-md border border-[#3f3f46] bg-[#27272a]">
+              <div className="min-w-0">
+                <div className="text-sm text-[#fafafa] truncate">{form.cadDrawing.name}</div>
+                <div className="text-xs text-[#71717a]">
+                  {asset.cadDrawingFilename
+                    ? `New file — replaces "${asset.cadDrawingFilename}" when you save`
+                    : 'New file — saved with the asset'}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={clearDrawing}
+                className="shrink-0 px-3 py-1.5 rounded-md border border-[#3f3f46] text-sm text-[#a1a1aa] hover:text-[#f87171] hover:border-[#f87171]/50 transition-colors duration-150"
+              >
+                Undo
+              </button>
+            </div>
+          ) : asset.cadDrawingFilename ? (
+            <div className="flex items-center justify-between gap-3 p-3 rounded-md border border-[#3f3f46] bg-[#27272a]">
+              <div className="min-w-0">
+                <div className="text-sm text-[#fafafa] truncate">{asset.cadDrawingFilename}</div>
+                <a
+                  href={`/api/assets/${asset.id}/drawing`}
+                  className="text-xs text-violet-400 hover:text-violet-300"
+                >
+                  Download current drawing
+                </a>
+              </div>
+              <button
+                type="button"
+                onClick={() => drawingFileRef.current?.click()}
+                className="shrink-0 px-3 py-1.5 rounded-md border border-[#3f3f46] text-sm text-[#a1a1aa] hover:text-violet-400 hover:border-violet-500 transition-colors duration-150"
+              >
+                Replace…
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => drawingFileRef.current?.click()}
+              className="w-full px-3 py-2 rounded-md border border-dashed border-[#3f3f46] text-sm text-[#a1a1aa] hover:text-violet-400 hover:border-violet-500 transition-colors duration-150"
+            >
+              Upload CAD drawing (max 10 MiB)
+            </button>
+          )}
+          {drawingError && <p className="mt-1 text-xs text-[#f87171]">{drawingError}</p>}
+        </div>}
 
         {/* Actions */}
         <div className="flex items-center gap-3 mt-6">

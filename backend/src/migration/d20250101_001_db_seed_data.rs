@@ -21,6 +21,9 @@ impl MigrationTrait for Migration {
                 vendor_name: ActiveValue::Set(ToString::to_string(&vendor.0)),
                 description: ActiveValue::Set(vendor.1.map(String::from)),
                 approved_vendor: ActiveValue::Set(vendor.2),
+                // website_url postdates this migration (m20261206_009);
+                // NotSet keeps the seeded column NULL as before.
+                website_url: ActiveValue::NotSet,
             };
             active_model.insert(manager.get_connection()).await?;
         }

@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { api, moduleNavigator, McMasterProductInfo } from '../services/api';
-import { COTS_VENDORS, normalizeVendorName } from '../constants/vendorSites';
 
 // ============================================
 // Add Asset Wizard (spec: docs/add-asset-wizard.md)
@@ -9,7 +8,7 @@ import { COTS_VENDORS, normalizeVendorName } from '../constants/vendorSites';
 // Step-based capture for new assets:
 //   1. Pick asset type (Make / Buy; Outsource is planned but disabled)
 //   2a. Make -> asset details + CAD drawing upload, then a BOM step
-//   2b. Buy  -> vendor picker (Amazon / NewEgg / McMaster-Carr) + product
+//   2b. Buy  -> vendor picker (every row of the `vendors` table) + product
 //              link pasted back from the vendor site, then item details
 //   3. Review summary -> POST /api/assets (+ BOM link/create follow-up)
 
@@ -37,7 +36,7 @@ interface WizardForm {
   bomChoice: BomChoice;
   existingBomId: number | '';
   // Buy flow
-  vendorKey: string | null;
+  vendorId: number | null;
   productUrl: string;
   unitCost: string;
 }
@@ -53,7 +52,7 @@ const INITIAL_FORM: WizardForm = {
   cadDrawing: null,
   bomChoice: 'skip',
   existingBomId: '',
-  vendorKey: null,
+  vendorId: null,
   productUrl: '',
   unitCost: '',
 };
@@ -70,6 +69,15 @@ const infoBoxClass =
 
 const isHttpUrl = (s: string) => /^https?:\/\//i.test(s);
 
+/** McMaster-Carr rows get the product-API auto-fetch; matched on the
+ *  normalized name so "McMaster-Carr", "McMaster Carr" and "mcmaster" all hit. */
+const isMcmasterVendor = (name: string) =>
+  name.toLowerCase().replace(/[^a-z0-9]/g, '').includes('mcmaster');
+
+/** Fallback storefront link for vendors with no website_url on file. */
+const webSearchUrl = (name: string) =>
+  `https://www.google.com/search?q=${encodeURIComponent(name)}`;
+
 /** Extracts a leading numeric value from strings like "2.5 lb" or "12 g"
  *  (McMaster weight specs may carry units; the wizard's weight field is numeric). */
 const parseLeadingNumber = (s?: string | null): number | null => {
@@ -83,6 +91,14 @@ const formatBytes = (n: number) => {
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KiB`;
   return `${(n / (1024 * 1024)).toFixed(1)} MiB`;
 };
+
+interface DbVendor {
+  id: number;
+  name: string;
+  description: string | null;
+  /** Storefront URL from the vendors table; null → wizard falls back to a web search. */
+  websiteUrl: string | null;
+}
 
 interface UomOption {
   id: number;
@@ -105,7 +121,11 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
   const [step, setStep] = useState(0);
   const [uoms, setUoms] = useState<UomOption[]>([]);
   const [boms, setBoms] = useState<BomOption[]>([]);
+  const [vendors, setVendors] = useState<DbVendor[]>([]);
+  const [vendorsError, setVendorsError] = useState<string | null>(null);
   const [vendorQuery, setVendorQuery] = useState('');
+  // Load-more clicks: 0 → first 3 rows, 1 → +3 more, 2 → everything.
+  const [vendorClicks, setVendorClicks] = useState(0);
   const [drawingError, setDrawingError] = useState<string | null>(null);
   const [stepError, setStepError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -141,6 +161,26 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
         setBoms(rows.map((b) => ({ id: b.id, version: b.version, description: b.description ?? null })));
       })
       .catch(() => {});
+  }, []);
+
+  // Fetch every vendor for the Buy flow's picker — the list is built from the
+  // `vendors` table (no hardcoded COTS trio). Endpoints serialize snake_case.
+  useEffect(() => {
+    api.vendors
+      .getAll()
+      .then((rows: any[]) =>
+        setVendors(
+          rows.map((v) => ({
+            id: Number(v.id),
+            name: v.vendor_name,
+            description: v.description ?? null,
+            websiteUrl: v.website_url ?? null,
+          })),
+        ),
+      )
+      .catch((e) =>
+        setVendorsError(e instanceof Error ? e.message : 'Failed to load vendors.'),
+      );
   }, []);
 
   const steps = useMemo(
@@ -184,17 +224,24 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
   // ── Vendor filtering ───────────────────────────────────────────────
   const visibleVendors = useMemo(() => {
     const q = vendorQuery.trim().toLowerCase();
-    if (!q) return COTS_VENDORS;
-    return COTS_VENDORS.filter((v) => v.name.toLowerCase().includes(q) || v.blurb.toLowerCase().includes(q));
-  }, [vendorQuery]);
+    if (!q) return vendors;
+    return vendors.filter(
+      (v) => v.name.toLowerCase().includes(q) || (v.description ?? '').toLowerCase().includes(q),
+    );
+  }, [vendorQuery, vendors]);
 
-  const selectedVendor = COTS_VENDORS.find((v) => v.key === form.vendorKey) ?? null;
+  // Page the (filtered) list: 3 rows on load, first "load more" adds 3 more,
+  // second shows everything. Searching usually narrows it below the limit.
+  const shownVendors =
+    vendorClicks >= 2 ? visibleVendors : visibleVendors.slice(0, (vendorClicks + 1) * 3);
+
+  const selectedVendor = vendors.find((v) => v.id === form.vendorId) ?? null;
 
   // ── McMaster auto-fetch (Buy flow) ────────────────────────────────
   // Pulls name/cost/dimensions/weight/UOM from the official McMaster-Carr
   // Product Information API via our backend proxy. Values pre-fill the form
   // but everything stays editable; manual entry is always the fallback.
-  const isMcmaster = form.vendorKey === 'mcmaster';
+  const isMcmaster = selectedVendor != null && isMcmasterVendor(selectedVendor.name);
   const canFetchMcmaster = isMcmaster && isHttpUrl(form.productUrl.trim());
 
   const handleMcmasterFetch = async () => {
@@ -242,7 +289,7 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
         return null;
       }
       // Buy: vendor & product step
-      if (!form.vendorKey) return 'Select a vendor to continue.';
+      if (form.vendorId == null) return 'Select a vendor to continue.';
       if (!isHttpUrl(form.productUrl.trim())) {
         return 'Paste the product link from the vendor site (it must start with http:// or https://).';
       }
@@ -284,19 +331,11 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
     setStep((s) => Math.max(0, s - 1));
   };
 
-  // ── Vendor resolution: match the COTS name against the vendors table,
-  //    creating the row on first use so vendor_id is always valid. ────
-  const resolveVendorId = async (vendorName: string): Promise<number> => {
-    const rows: any[] = await api.vendors.getAll();
-    const want = normalizeVendorName(vendorName);
-    const match = rows.find((v) => normalizeVendorName(v.vendorName ?? v.vendor_name ?? '') === want);
-    if (match) return Number(match.id);
-    const created: any = await api.vendors.create({
-      vendor_name: vendorName,
-      description: 'COTS marketplace vendor',
-      approved_vendor: true,
-    });
-    return Number(created.id);
+  // The type pick is step 0's only decision — choosing a panel (mouse click
+  // or keyboard) selects it and advances immediately.
+  const chooseAssetType = (key: AssetType) => {
+    set('assetType', key);
+    setStep(1);
   };
 
   // ── Final submit ───────────────────────────────────────────────────
@@ -322,8 +361,9 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
           payload.cadDrawing = form.cadDrawing.base64;
           payload.cadDrawingFilename = form.cadDrawing.name;
         }
-      } else if (form.assetType === 'buy' && selectedVendor) {
-        payload.vendorId = await resolveVendorId(selectedVendor.name);
+      } else if (form.assetType === 'buy') {
+        // The picker lists `vendors` table rows, so vendorId is a valid FK.
+        payload.vendorId = form.vendorId;
         payload.unitCost = form.unitCost.trim();
         payload.productUrl = form.productUrl.trim();
       }
@@ -424,7 +464,7 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
             key: 'buy' as const,
             title: 'Buy',
             subtitle: 'Purchased from a vendor / COTS',
-            desc: 'Pick a vendor (Amazon, NewEgg, McMaster-Carr), shop their site, and paste the product link back here along with cost and dimensions.',
+            desc: 'Pick a vendor from the vendors list, shop their site, and paste the product link back here along with cost and dimensions.',
             disabled: false,
           },
           {
@@ -440,6 +480,10 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
         return (
           <label
             key={opt.key}
+            onClick={() => {
+              // Clicking anywhere on an enabled panel picks the type and advances.
+              if (!opt.disabled) chooseAssetType(opt.key as AssetType);
+            }}
             className={`flex items-start gap-4 p-4 rounded-lg border transition-all duration-150 ${
               opt.disabled
                 ? 'border-[#27272a] bg-[#1c1c1f] opacity-50 cursor-not-allowed'
@@ -454,7 +498,10 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
               value={opt.key}
               checked={selected}
               disabled={opt.disabled}
-              onChange={() => set('assetType', opt.key === 'outsource' ? null : (opt.key as AssetType))}
+              onChange={() => {
+                // Keyboard selection (arrows/space) advances too.
+                if (!opt.disabled) chooseAssetType(opt.key as AssetType);
+              }}
               className="mt-1 accent-violet-500"
             />
             <div>
@@ -673,144 +720,166 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
         />
       </div>
 
-      {/* Vendor list (spec §3.b) */}
+      {/* Vendor list — every row of the `vendors` table (spec §3.b) */}
       <div className="space-y-2">
-        {visibleVendors.map((v) => {
-          const selected = form.vendorKey === v.key;
+        {shownVendors.map((v) => {
+          const selected = form.vendorId === v.id;
           return (
-            <label
-              key={v.key}
-              className={`flex items-center gap-4 p-3 rounded-lg border transition-all duration-150 cursor-pointer ${
-                selected ? 'border-violet-500 bg-violet-500/10' : 'border-[#3f3f46] bg-[#1c1c1f] hover:border-[#52525b]'
-              }`}
-            >
-              <input
-                type="radio"
-                name="vendor"
-                checked={selected}
-                onChange={() => {
-                  set('vendorKey', v.key);
-                  setMcmasterInfo(null);
-                  setMcmasterError(null);
-                }}
-                className="accent-violet-500"
-              />
-              <div>
-                <div className="text-sm font-semibold text-[#fafafa]">{v.name}</div>
-                <div className="text-xs text-[#a1a1aa]">{v.blurb}</div>
-              </div>
-            </label>
+            <div key={v.id}>
+              <label
+                className={`flex items-center gap-4 p-3 rounded-lg border transition-all duration-150 cursor-pointer ${
+                  selected ? 'border-violet-500 bg-violet-500/10' : 'border-[#3f3f46] bg-[#1c1c1f] hover:border-[#52525b]'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="vendor"
+                  checked={selected}
+                  onChange={() => {
+                    set('vendorId', v.id);
+                    setMcmasterInfo(null);
+                    setMcmasterError(null);
+                  }}
+                  className="accent-violet-500"
+                />
+                <div>
+                  <div className="text-sm font-semibold text-[#fafafa]">{v.name}</div>
+                  {v.description && <div className="text-xs text-[#a1a1aa]">{v.description}</div>}
+                </div>
+              </label>
+              {/* Once a vendor is picked: jump to their site + paste the link back (spec §3.c) */}
+              {selected && (
+                <div className="mt-2 p-4 rounded-lg border border-violet-500/40 bg-[#1c1c1f] space-y-3">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="text-sm text-[#a1a1aa]">Shopping at</span>
+                    <span className="text-sm font-semibold text-[#fafafa]">{v.name}</span>
+                    <a
+                      href={v.websiteUrl ?? webSearchUrl(v.name)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-sm text-violet-400 hover:text-violet-300 underline underline-offset-2 break-all"
+                    >
+                      {v.websiteUrl ?? webSearchUrl(v.name)}
+                      <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                        <polyline points="15 3 21 3 21 9" />
+                        <line x1="10" y1="14" x2="21" y2="3" />
+                      </svg>
+                    </a>
+                  </div>
+                  {!v.websiteUrl && (
+                    <p className="text-xs text-[#71717a]">
+                      No website on file for this vendor — the link opens a web search for its name.
+                    </p>
+                  )}
+                  <div>
+                    <label className={labelClass}>Product link *</label>
+                    <input
+                      type="url"
+                      value={form.productUrl}
+                      onChange={(e) => {
+                        set('productUrl', e.target.value);
+                        setMcmasterInfo(null);
+                        setMcmasterError(null);
+                      }}
+                      placeholder={`Paste the ${v.name} product URL here...`}
+                      className={inputClass}
+                    />
+                    {isMcmaster ? (
+                      <div className="space-y-2 mt-2">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={handleMcmasterFetch}
+                            disabled={!canFetchMcmaster || mcmasterFetching}
+                            className="inline-flex items-center gap-2 px-3 py-1.5 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-md text-sm font-medium text-white transition-colors duration-150"
+                          >
+                            {mcmasterFetching ? 'Fetching…' : 'Fetch details'}
+                          </button>
+                          <span className="text-xs text-[#71717a]">
+                            Auto-fills name, cost, dimensions, weight &amp; UOM from the McMaster-Carr API —
+                            everything stays editable on the next step.
+                          </span>
+                        </div>
+                        {mcmasterError && <p className="text-xs text-red-400">{mcmasterError}</p>}
+                        {mcmasterInfo && (
+                          <div className="flex items-center gap-3 p-2 rounded-md border border-[#3f3f46] bg-[#27272a]">
+                            {mcmasterInfo.imagePath && (
+                              <img
+                                src={api.mcmaster.imageUrl(mcmasterInfo.imagePath)}
+                                alt=""
+                                className="w-10 h-10 object-contain rounded bg-white shrink-0"
+                              />
+                            )}
+                            <div className="text-xs text-[#a1a1aa]">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-300 font-medium mr-2">
+                                via McMaster API
+                              </span>
+                              Part {mcmasterInfo.partNumber}
+                              {mcmasterInfo.productStatus && (
+                                <span className={mcmasterInfo.discontinued ? 'text-amber-400' : 'text-emerald-400'}>
+                                  {' '}· {mcmasterInfo.productStatus}
+                                </span>
+                              )}
+                              {mcmasterInfo.unitCost != null && mcmasterInfo.unitCost !== '' && (
+                                <span> · ${mcmasterInfo.unitCost}</span>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                        {mcmasterInfo?.discontinued && (
+                          <p className="text-xs text-amber-400">
+                            ⚠ This part is discontinued at McMaster-Carr.
+                            {mcmasterInfo.suggestedProductUrl && (
+                              <>
+                                {' '}Suggested replacement:{' '}
+                                <a
+                                  href={mcmasterInfo.suggestedProductUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="underline hover:text-amber-300"
+                                >
+                                  part {mcmasterInfo.suggestedPartNumber ?? '(see link)'}
+                                </a>
+                              </>
+                            )}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[#71717a] mt-1.5">
+                        Shop around on the vendor site, then paste the product link back here. McMaster-Carr links can
+                        be auto-filled from their official API; the other vendors have no public product API yet, so
+                        their details are entered manually on the next step.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           );
         })}
         {visibleVendors.length === 0 && (
-          <p className="text-sm text-[#71717a] py-2">No vendors match “{vendorQuery}”.</p>
+          vendorsError ? (
+            <p className="text-sm text-[#f87171] py-2">{vendorsError}</p>
+          ) : vendors.length === 0 ? (
+            <p className="text-sm text-[#71717a] py-2">The vendors table is empty — nothing to buy from yet.</p>
+          ) : (
+            <p className="text-sm text-[#71717a] py-2">No vendors match “{vendorQuery}”.</p>
+          )
+        )}
+        {shownVendors.length < visibleVendors.length && (
+          <button
+            type="button"
+            onClick={() => setVendorClicks((c) => c + 1)}
+            className="w-full py-2 rounded-lg border border-[#3f3f46] bg-[#1c1c1f] text-sm text-[#a1a1aa] hover:border-[#52525b] hover:text-[#fafafa] transition-colors duration-150"
+          >
+            {vendorClicks === 0
+              ? `Load more (${visibleVendors.length - shownVendors.length} more)`
+              : `Show all (${visibleVendors.length - shownVendors.length} more)`}
+          </button>
         )}
       </div>
-
-      {/* Once a vendor is picked: jump to their site + paste the link back (spec §3.c) */}
-      {selectedVendor && (
-        <div className="p-4 rounded-lg border border-[#3f3f46] bg-[#1c1c1f] space-y-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm text-[#a1a1aa]">Shopping at</span>
-            <span className="text-sm font-semibold text-[#fafafa]">{selectedVendor.name}</span>
-            <a
-              href={vendorQuery.trim() ? selectedVendor.searchUrl(vendorQuery.trim()) : selectedVendor.siteUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#27272a] border border-[#3f3f46] rounded-md text-sm text-violet-400 hover:text-violet-300 hover:border-violet-500 transition-colors duration-150"
-            >
-              Open {selectedVendor.name}
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                <polyline points="15 3 21 3 21 9" />
-                <line x1="10" y1="14" x2="21" y2="3" />
-              </svg>
-            </a>
-          </div>
-          <div>
-            <label className={labelClass}>Product link *</label>
-            <input
-              type="url"
-              value={form.productUrl}
-              onChange={(e) => {
-                set('productUrl', e.target.value);
-                setMcmasterInfo(null);
-                setMcmasterError(null);
-              }}
-              placeholder={`Paste the ${selectedVendor.name} product URL here...`}
-              className={inputClass}
-            />
-            {isMcmaster ? (
-              <div className="space-y-2 mt-2">
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={handleMcmasterFetch}
-                    disabled={!canFetchMcmaster || mcmasterFetching}
-                    className="inline-flex items-center gap-2 px-3 py-1.5 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-md text-sm font-medium text-white transition-colors duration-150"
-                  >
-                    {mcmasterFetching ? 'Fetching…' : 'Fetch details'}
-                  </button>
-                  <span className="text-xs text-[#71717a]">
-                    Auto-fills name, cost, dimensions, weight &amp; UOM from the McMaster-Carr API —
-                    everything stays editable on the next step.
-                  </span>
-                </div>
-                {mcmasterError && <p className="text-xs text-red-400">{mcmasterError}</p>}
-                {mcmasterInfo && (
-                  <div className="flex items-center gap-3 p-2 rounded-md border border-[#3f3f46] bg-[#27272a]">
-                    {mcmasterInfo.imagePath && (
-                      <img
-                        src={api.mcmaster.imageUrl(mcmasterInfo.imagePath)}
-                        alt=""
-                        className="w-10 h-10 object-contain rounded bg-white shrink-0"
-                      />
-                    )}
-                    <div className="text-xs text-[#a1a1aa]">
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-300 font-medium mr-2">
-                        via McMaster API
-                      </span>
-                      Part {mcmasterInfo.partNumber}
-                      {mcmasterInfo.productStatus && (
-                        <span className={mcmasterInfo.discontinued ? 'text-amber-400' : 'text-emerald-400'}>
-                          {' '}· {mcmasterInfo.productStatus}
-                        </span>
-                      )}
-                      {mcmasterInfo.unitCost != null && mcmasterInfo.unitCost !== '' && (
-                        <span> · ${mcmasterInfo.unitCost}</span>
-                      )}
-                    </div>
-                  </div>
-                )}
-                {mcmasterInfo?.discontinued && (
-                  <p className="text-xs text-amber-400">
-                    ⚠ This part is discontinued at McMaster-Carr.
-                    {mcmasterInfo.suggestedProductUrl && (
-                      <>
-                        {' '}Suggested replacement:{' '}
-                        <a
-                          href={mcmasterInfo.suggestedProductUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="underline hover:text-amber-300"
-                        >
-                          part {mcmasterInfo.suggestedPartNumber ?? '(see link)'}
-                        </a>
-                      </>
-                    )}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <p className="text-xs text-[#71717a] mt-1.5">
-                Shop around on the vendor site, then paste the product link back here. McMaster-Carr links can
-                be auto-filled from their official API; Amazon and NewEgg have no public product API yet, so
-                their details are entered manually on the next step.
-              </p>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 
