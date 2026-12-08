@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { api, moduleNavigator } from '../services/api';
 import { useDialog } from '../components/dialog';
+import SearchSelect from '../components/SearchSelect';
 import DataPage from './DataPage';
 
 interface XBomItemProps {
-  bom: { id: number; version: string; description?: string | null; status?: string };
+  bom: { id: number; name?: string; version: string; description?: string | null; status?: string; asset_id?: number | null };
   onBack: () => void;
 }
 
@@ -94,6 +95,15 @@ const XBomItemForm: React.FC<{
       .catch(() => setLoading(false));
   }, []);
 
+  // Label shown above the picker. Falls back to the id until the asset list
+  // lands, so an item being edited never looks unselected.
+  const selectedAsset = assets.find((a) => a.id === form.componentAssetId);
+  const selectedAssetLabel = form.componentAssetId == null
+    ? null
+    : selectedAsset
+      ? `${selectedAsset.assetCode} — ${selectedAsset.name}`
+      : `Asset #${form.componentAssetId}`;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormErrors(null);
@@ -153,16 +163,22 @@ const XBomItemForm: React.FC<{
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className={labelClass}>Component Asset</label>
-            <select
-              value={form.componentAssetId ?? ''}
-              onChange={(e) => setForm((p) => ({ ...p, componentAssetId: e.target.value ? Number(e.target.value) : undefined }))}
-              className={inputClass}
-            >
-              <option value="">— Select Asset —</option>
-              {assets.map((a) => (
-                <option key={a.id} value={a.id}>{a.assetCode} — {a.name}</option>
-              ))}
-            </select>
+            <SearchSelect
+              selectedLabel={selectedAssetLabel}
+              onClear={() => setForm((p) => ({ ...p, componentAssetId: undefined }))}
+              fetchQuery={(q) => api.assets.getAll(q).then((data) =>
+                (Array.isArray(data) ? data : []).slice(0, 20).map((a: any) => ({
+                  id: a.id as number,
+                  label: `${a.assetCode} — ${a.name}`,
+                })),
+              )}
+              onSelect={(o) => setForm((p) => ({ ...p, componentAssetId: o.id }))}
+              // shortcut: the wizard isn't routable, so this lands on the Assets
+              // list — add a ?new=1 route there when Assets gains query routing.
+              onCreate={() => moduleNavigator.navigateTo('/asset')}
+              createLabel="Create Asset"
+              placeholder="Search assets…"
+            />
           </div>
 
           <div>
@@ -270,15 +286,26 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
 
   const [statuses, setStatuses] = useState<Array<{ key: string; label: string }>>([]);
   const [bomForm, setBomForm] = useState({
+    name: bom.name ?? '',
     version: bom.version,
     description: bom.description ?? '',
     // The list endpoint serialises the enum by variant name ("Active"); the
     // dropdown keys are the DB spelling ("active").
     status: (bom.status ?? '').toLowerCase(),
+    // The asset this BOM belongs to. An asset owns at most one BOM, so this is
+    // a single slot rather than a list.
+    assetId: bom.asset_id ?? null,
   });
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [bomErrors, setBomErrors] = useState<string | null>(null);
+
+  // Resolved from the asset list `load()` already fetches; falls back to the id
+  // until that lands.
+  const subjectAsset = assets.find((a: any) => a.id === bomForm.assetId);
+  const subjectAssetLabel = bomForm.assetId == null
+    ? null
+    : subjectAsset ? `${subjectAsset.assetCode} — ${subjectAsset.name}` : `Asset #${bomForm.assetId}`;
 
   // Item editor route key ('new' or an item id) from the URL; null = items list.
   const [itemKey, setItemKey] = useState<string | null>(parseItemKey());
@@ -359,10 +386,14 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
     setSaving(true);
     try {
       await api.xboms.update(bom.id, {
+        name: bomForm.name,
         version: bomForm.version,
         description: bomForm.description,
         // FromStr only accepts the DB spelling.
         status: bomForm.status,
+        // Always sent: the backend reads an explicit `null` as "detach", and
+        // exempts this BOM from its own ownership check.
+        asset_id: bomForm.assetId,
       });
       setSaved(true);
       setTimeout(onBack, 1200);
@@ -467,6 +498,35 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
 
       <form id="xbom-fields" onSubmit={handleUpdateBom} className="max-w-3xl">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="md:col-span-2">
+            <label className={labelClass}>Subject Asset</label>
+            <SearchSelect
+              selectedLabel={subjectAssetLabel}
+              onClear={() => setBomForm((p) => ({ ...p, assetId: null }))}
+              // One BOM per asset: only assets no BOM has claimed are offered.
+              // Clearing detaches this one and frees its asset back to the pool.
+              fetchQuery={(q) => api.assets.getAvailable(q).then((data) =>
+                (Array.isArray(data) ? data : []).slice(0, 20).map((a: any) => ({
+                  id: a.id as number,
+                  label: `${a.assetCode} — ${a.name}`,
+                })),
+              )}
+              onSelect={(o) => setBomForm((p) => ({ ...p, assetId: o.id }))}
+              placeholder={subjectAssetLabel ? 'Move to another unclaimed asset…' : 'Search unclaimed assets…'}
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <label className={labelClass}>Name *</label>
+            <input
+              type="text"
+              value={bomForm.name}
+              onChange={(e) => setBomForm((p) => ({ ...p, name: e.target.value }))}
+              className={inputClass}
+              required
+            />
+          </div>
+
           <div>
             <label className={labelClass}>Version</label>
             <input

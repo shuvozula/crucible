@@ -11,7 +11,7 @@ mod xboms_service_tests {
     use super::*;
     use crucible_backend::models::{assets, xbom_items, xboms, products};
     use crucible_backend::models::xboms::XbomStatus;
-    use crucible_backend::services::xboms_service;
+    use crucible_backend::services::{assets_service, xboms_service};
     use sea_orm::{ActiveValue, IntoActiveModel, ModelTrait};
 
     #[rstest]
@@ -58,6 +58,7 @@ mod xboms_service_tests {
             asset_id: None,
             product_id: None,
             version: "1.0".to_string(),
+            name: "Test XBOM".to_string(),
             description: Some("Test XBOM".to_string()),
             effective_date: None,
             status: XbomStatus::Active,
@@ -134,5 +135,78 @@ mod xboms_service_tests {
             .await
             .expect("Failed to delete XBOM");
         assert!(deleted);
+    }
+
+    /**
+    An asset owns at most one BOM. `uq_xboms_asset_id` is the enforcement;
+    this covers the constraint and the two service reads that back the
+    pickers built on top of it.
+    */
+    #[rstest]
+    #[tokio::test]
+    async fn test_one_bom_per_asset(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+        let now = Utc::now().naive_utc();
+
+        // An asset the seed BOMs have not claimed, so the first insert below is
+        // free to take it.
+        let claimed: Vec<i32> = xboms_service::get_all_xboms(db)
+            .await
+            .expect("Failed to read XBOMs")
+            .into_iter()
+            .filter_map(|b| b.asset_id)
+            .collect();
+        let asset = assets_service::get_all_assets(db)
+            .await
+            .expect("Failed to read assets")
+            .into_iter()
+            .find(|a| !claimed.contains(&a.id))
+            .expect("Seed data should leave at least one unclaimed asset");
+
+        let claiming = |name: &str| {
+            let model = xboms::Model {
+                id: 0,
+                asset_id: Some(asset.id),
+                product_id: None,
+                version: "1.0".to_string(),
+                name: name.to_string(),
+                description: None,
+                effective_date: None,
+                status: XbomStatus::Draft,
+                created_by: None,
+                created_at: now,
+                updated_at: now,
+            };
+            let mut active = model.into_active_model();
+            active.id = ActiveValue::NotSet;
+            active.created_at = ActiveValue::NotSet;
+            active.updated_at = ActiveValue::NotSet;
+            active
+        };
+
+        xboms_service::create_xbom(db, &claiming("First claim"))
+            .await
+            .expect("First claim on a free asset should succeed");
+
+        // The second claim is the theft this constraint exists to prevent.
+        assert!(
+            xboms_service::create_xbom(db, &claiming("Second claim")).await.is_err(),
+            "uq_xboms_asset_id should reject a second BOM on the same asset"
+        );
+
+        assert!(
+            xboms_service::find_xbom_for_asset(db, asset.id).await.expect("Failed to look up owner").is_some(),
+            "The owning BOM should be findable by asset"
+        );
+
+        // The available pool is exactly the unclaimed rows.
+        let available = xboms_service::get_available_xboms(db).await.expect("Failed to read available XBOMs");
+        assert!(!available.is_empty(), "Unclaimed BOMs should remain in the pool");
+        assert!(available.iter().all(|b| b.asset_id.is_none()));
     }
 }

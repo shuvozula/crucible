@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { api } from '../services/api';
+import { ListTree } from 'lucide-react';
+import { api, moduleNavigator } from '../services/api';
 import { useDialog } from '../components/dialog';
+import SearchSelect from '../components/SearchSelect';
+import Tooltip from '../components/Tooltip';
 import DataPage from './DataPage';
 import AddAssetWizard from './AddAssetWizard';
 import { CATEGORY_MAP } from '../constants/categoryMap';
@@ -10,6 +13,16 @@ import { formatAuditTimestamp } from '../utils/relativeTime';
 
 import { AssetFull } from '../types';
 
+// /asset/{id} — a real route, so row clicks, the BOM list's tooltip and
+// Back/Forward all agree on what is open. Mirrors parseBomRoute in BOMManagement:
+// the first segment has to BE the module, or '/boms/9' parses as asset 9.
+const readAssetId = (): number | null => {
+  const segs = window.location.pathname.split('/').filter(Boolean);
+  if (segs[0] !== 'asset') return null;
+  const id = segs[1] ? Number(segs[1]) : NaN;
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
+
 const Assets: React.FC = () => {
   const [items, setItems] = useState<Record<string, unknown>[]>([]);
   const [loading, setLoading] = useState(true);
@@ -18,21 +31,47 @@ const Assets: React.FC = () => {
   const [editingAsset, setEditingAsset] = useState<AssetFull | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [searchQ, setSearchQ] = useState('');
+  // /asset/{id} opens straight on that asset's edit form.
+  const [deepLinkId, setDeepLinkId] = useState<number | null>(readAssetId);
 
+  // Keep the route in sync with the URL (back/forward + moduleNavigator).
   useEffect(() => {
-    api.assets.getAll()
-      .then((data) => { setItems(Array.isArray(data) ? data : []); setLoading(false); })
-      .catch((err) => { setError(err.message); setLoading(false); });
+    const sync = () => {
+      const id = readAssetId();
+      setDeepLinkId(id);
+      // The route is authoritative: leaving /asset/{id} closes the form.
+      if (id == null) setEditingAsset(null);
+    };
+    window.addEventListener('popstate', sync);
+    const unsub = moduleNavigator.subscribe(sync);
+    return () => { window.removeEventListener('popstate', sync); unsub(); };
   }, []);
 
-  // Re-fetch when returning from the create or edit form
+  // Open the deep-linked asset's edit form, without waiting for the list.
+  // Cancellation is XBomItem's deep-link pattern: a resolve that lands after
+  // Back — or after a newer row click — must not open a stale form.
   useEffect(() => {
-    if (refreshKey > 0) {
-      api.assets.getAll()
-        .then((data) => { setItems(Array.isArray(data) ? data : []); })
-        .catch(() => {});
-    }
-  }, [refreshKey]);
+    if (deepLinkId == null || editingAsset) return;
+    let cancelled = false;
+    api.assets.getById(deepLinkId)
+      .then((data) => { if (!cancelled) setEditingAsset(data as AssetFull); })
+      .catch((err) => {
+        if (cancelled) return;
+        setErrorMessage(`Failed to load asset: ${err.message}`);
+        // Leave the failed route, so re-clicking the row is a real pathname
+        // change that re-fires this effect; a same-path notify would no-op.
+        moduleNavigator.navigateTo('/asset');
+      });
+    return () => { cancelled = true; };
+  }, [deepLinkId, editingAsset]);
+
+  // Re-fetches on search and when returning from the create or edit form.
+  useEffect(() => {
+    api.assets.getAll(searchQ)
+      .then((data) => { setItems(Array.isArray(data) ? data : []); setLoading(false); })
+      .catch((err) => { setError(err.message); setLoading(false); });
+  }, [searchQ, refreshKey]);
 
   const columns = ['assetCode', 'category', 'name', 'procurementType', 'status'];
 
@@ -41,15 +80,17 @@ const Assets: React.FC = () => {
     setEditingAsset(null);
     setRefreshKey(k => k + 1);
     setErrorMessage(null);
+    // Leave /asset/{id} or the route effect above would immediately reopen it.
+    if (readAssetId() !== null) moduleNavigator.navigateTo('/asset');
   };
 
   const handleRowClick = (item: Record<string, unknown>) => {
     setErrorMessage(null);
     const assetId = (item as any).id as number | undefined;
     if (!assetId) { setErrorMessage('Row missing id'); return; }
-    api.assets.getById(assetId)
-      .then((data) => { setEditingAsset(data as AssetFull); })
-      .catch((err) => { setErrorMessage(`Failed to load asset: ${err.message}`); });
+    // Push the route and let the effect above fetch + open the form, so the URL
+    // and the browser's Back carry the edit instead of invisible component state.
+    moduleNavigator.navigateTo(`/asset/${assetId}`);
   };
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -91,9 +132,50 @@ const Assets: React.FC = () => {
         (item as any).created_at ?? (item as any).createdAt,
         (item as any).updated_at ?? (item as any).updatedAt,
       );
-      return label ? <span>{label}</span> : { __delegate: true, col, item };
+      // Grey: the audit trail should read quieter than the data columns.
+      return label ? <span className="text-[#a1a1aa]">{label}</span> : { __delegate: true, col, item };
     }
     const strVal = String(value ?? '—');
+    // Names run long enough to shove the rest of the row out of view.
+    if (col === 'name') {
+      return <span title={strVal}>{strVal.length > 35 ? `${strVal.slice(0, 35)}...` : strVal}</span>;
+    }
+    // A violet file-tree marks assets that are some BOM's subject. Hover — or a
+    // tap/Tab, which focus it — reveals the BOM's name and the link to it; the
+    // marker itself carries no navigation action.
+    if (col === 'assetCode') {
+      const bomId = (item as any).bomId as number | null | undefined;
+      const bomName = (item as any).bomName as string | null | undefined;
+      if (!(item as any).hasBom || bomId == null) return <span>{strVal}</span>;
+      const bomLabel = bomName ?? `BOM #${bomId}`;
+      return (
+        <span className="inline-flex items-center gap-1.5">
+          <span>{strVal}</span>
+          <Tooltip
+            content={
+              <button
+                type="button"
+                onClick={(e: React.MouseEvent) => { e.stopPropagation(); moduleNavigator.navigateTo(`/boms/${bomId}`); }}
+                className="rounded text-violet-400 hover:text-violet-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38bdf8]"
+              >
+                {bomLabel}
+              </button>
+            }
+          >
+            {/* Stopping propagation keeps the row's own click (edit) from firing
+                when the marker is tapped to reveal the tooltip. */}
+            <button
+              type="button"
+              aria-label={`Subject BOM: ${bomLabel}`}
+              onClick={(e: React.MouseEvent) => { e.stopPropagation(); }}
+              className="text-violet-400"
+            >
+              <ListTree className="w-3.5 h-3.5" />
+            </button>
+          </Tooltip>
+        </span>
+      );
+    }
     // Category column: per-category colors from CATEGORY_MAP, use the human-readable label
     if (col === 'category' || col === 'Category') {
       const catKey = strVal.toLowerCase().replace(/[\s_-]+/g, '_');
@@ -136,7 +218,9 @@ const Assets: React.FC = () => {
       onRowClick={handleRowClick}
       loading={loading}
       error={error}
-      emptyMessage="No assets found. Click 'New Asset' to add one."
+      emptyMessage={searchQ ? 'No assets match your search.' : "No assets found. Click 'New Asset' to add one."}
+      onSearch={setSearchQ}
+      searchPlaceholder="Search by asset code or name…"
       columns={columns}
       items={items}
       renderCell={renderAssetCell}
@@ -188,6 +272,128 @@ interface AssetFormFields {
 // Matches AddAssetWizard: the backend allows a ~14 MiB JSON body for asset
 // writes, which comfortably fits a 10 MiB file after base64 encoding.
 const MAX_DRAWING_BYTES = 10 * 1024 * 1024;
+
+// A Buy asset is pinned to this category/status pair — the backend answers 422
+// for anything else, so Edit-Asset locks both fields instead of letting the
+// user walk into that rejection. Make and Outsource stay free.
+const BUY_CATEGORY = 'order_serialization';
+const BUY_STATUS = 'planned_scheduled';
+
+interface BomPanelProps {
+  asset: AssetFull;
+}
+
+/**
+ * Right-hand panel on Edit-Asset: the one BOM this asset is the subject of.
+ * An asset owns at most one BOM (`uq_xboms_asset_id`), so the picker greys out
+ * once one is attached and only offers BOMs no asset has claimed. Unlinking
+ * clears `xboms.asset_id` — the BOM itself stays, free to be claimed again.
+ */
+const BomPanel: React.FC<BomPanelProps> = ({ asset }) => {
+  const [boms, setBoms] = useState<Array<{ id: number; name: string; version: string; status: string; item_count?: number }>>([]);
+  const [loading, setLoading] = useState(true);
+  const [panelError, setPanelError] = useState<string | null>(null);
+  const { confirm: showConfirm } = useDialog();
+
+  const load = React.useCallback(() => {
+    api.xboms.getAll()
+      .then((data) => {
+        setBoms((Array.isArray(data) ? data : []).filter((b: any) => b.asset_id === asset.id));
+        setLoading(false);
+      })
+      .catch((err) => { setPanelError(err instanceof Error ? err.message : 'Failed to load BOMs'); setLoading(false); });
+  }, [asset.id]);
+
+  useEffect(() => { load(); }, [load]);
+
+  /** Links or unlinks by sending the whole desired `asset_id` state. */
+  const setLink = async (bomId: number, assetId: number | null) => {
+    setPanelError(null);
+    try {
+      await api.xboms.update(bomId, { asset_id: assetId });
+      load();
+    } catch (err: unknown) {
+      setPanelError(err instanceof Error ? err.message : 'Failed to update the BOM link');
+    }
+  };
+
+  const handleUnlink = async (bom: { id: number; name: string }) => {
+    try {
+      await showConfirm({
+        title: 'Unlink BOM',
+        message: `Unlink "${bom.name}" from ${asset.assetCode}?`,
+        infoMessage: 'The BOM is kept — only this asset link is removed.',
+        confirmLabel: 'Unlink',
+        confirmVariant: 'red',
+        icon: 'warning',
+      });
+    } catch {
+      return; // User cancelled
+    }
+    await setLink(bom.id, null);
+  };
+
+  return (
+    <aside className="w-full min-w-0 rounded-lg border border-[#27272a] bg-[#1c1c1f] p-4">
+      <h3 className="text-sm font-semibold text-[#e4e4e7]">BOM</h3>
+      <p className="text-xs text-[#71717a] mt-1 mb-3">
+        The one BOM this asset is the subject of — an asset owns at most one.
+        Required before the asset leaves Draft/Design.
+      </p>
+
+      {panelError && <p className="mb-3 text-xs text-[#f87171]">{panelError}</p>}
+
+      {loading ? (
+        <p className="text-xs text-[#71717a] mb-3">Loading…</p>
+      ) : boms.length === 0 ? (
+        <p className="text-xs text-[#71717a] mb-3">No BOM linked yet.</p>
+      ) : (
+        <ul className="space-y-2 mb-3">
+          {boms.map((b) => (
+            <li key={b.id} className="flex items-start justify-between gap-2 rounded-md border border-[#3f3f46] bg-[#27272a] px-3 py-2">
+              {/* The linked BOM is one click from its edit page; Unlink is a
+                  sibling, so it never triggers this. */}
+              <button
+                type="button"
+                onClick={() => moduleNavigator.navigateTo(`/boms/${b.id}`)}
+                title={`Edit ${b.name}`}
+                className="group/bom min-w-0 cursor-pointer text-left"
+              >
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="min-w-0 truncate text-sm text-[#fafafa] group-hover/bom:text-violet-400" title={b.name}>{b.name}</span>
+                  <span className="shrink-0 text-xs text-[#a1a1aa]">{b.item_count ?? 0} items</span>
+                </span>
+                <span className="block text-xs text-[#71717a]">v{b.version} · {b.status}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleUnlink(b)}
+                className="shrink-0 text-xs text-[#a1a1aa] hover:text-[#f87171] transition-colors duration-150"
+              >
+                Unlink
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <SearchSelect
+        // One BOM per asset: the picker is dead once one is attached, and the
+        // server already narrows the pool to BOMs no asset has claimed.
+        disabled={boms.length > 0}
+        fetchQuery={(q) => api.xboms.getAvailable(q).then((data) =>
+          (Array.isArray(data) ? data : [])
+            .slice(0, 20)
+            .map((b: any) => ({ id: b.id as number, label: String(b.name), sublabel: `v${b.version}`, meta: `${b.item_count ?? 0} items` })),
+        )}
+        onSelect={(o) => setLink(o.id, asset.id)}
+        onCreate={() => moduleNavigator.navigateTo(`/boms/new?asset_id=${asset.id}`)}
+        createLabel="Create BOM"
+        placeholder={boms.length > 0 ? 'This asset already has a BOM' : 'Search unclaimed BOMs…'}
+      />
+    </aside>
+  );
+};
 
 interface AssetFormProps {
   asset: AssetFull;
@@ -263,12 +469,14 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
     if (asset) {
       // API returns category/status/statusKey in camelCase
       isFormPopulating.current = true;
-      const cat = (asset as any).category ?? '';
+      // A Buy asset's pair is forced, overriding whatever the row holds.
+      const isBuy = ((asset as any).procurementType ?? '').toLowerCase() === 'buy';
+      const cat = isBuy ? BUY_CATEGORY : ((asset as any).category ?? '');
       setForm({
         assetCode: asset.assetCode,
         name: asset.name,
         category: cat,
-        status: asset.statusKey ?? '',
+        status: isBuy ? BUY_STATUS : (asset.statusKey ?? ''),
         description: asset.description ?? '',
         uomId: (asset as any).unitOfMeasureId ?? 1,
         procurementType: ((asset as any).procurementType ?? '').toLowerCase(),
@@ -301,6 +509,17 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
 
   const handleChange = (field: keyof AssetFormFields, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  // Switching to Buy pins the category/status pair. Switching away leaves the
+  // current values in place so Make/Outsource stay free to choose.
+  const handleProcurementTypeChange = (pt: string) => {
+    if (pt !== 'buy') {
+      setForm((prev) => ({ ...prev, procurementType: pt }));
+      return;
+    }
+    setForm((prev) => ({ ...prev, procurementType: pt, category: BUY_CATEGORY, status: BUY_STATUS }));
+    setStatuses(statusesForCategory(BUY_CATEGORY));
   };
 
   // ── CAD drawing replacement (same base64 flow as AddAssetWizard) ──
@@ -406,8 +625,9 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
         </div>
       )}
 
-      {/* Form */}
-      <form onSubmit={handleSubmit} className="max-w-2xl">
+      {/* Form fields left, linked BOM right — equal halves at lg */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:items-start">
+      <form onSubmit={handleSubmit} className="min-w-0">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Asset Code */}
           <div>
@@ -441,7 +661,9 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
             <select
               value={form.category}
               onChange={(e) => handleCategoryChange(e.target.value)}
-              className={inputClass}
+              className={`${inputClass} ${form.procurementType === 'buy' ? 'opacity-60 cursor-not-allowed' : ''}`}
+              disabled={form.procurementType === 'buy'}
+              title={form.procurementType === 'buy' ? 'Fixed for Buy assets.' : undefined}
               required
             >
               <option value="">Select a category...</option>
@@ -457,8 +679,9 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
             <select
               value={form.status}
               onChange={(e) => handleChange('status', e.target.value)}
-              className={inputClass}
-              disabled={!form.category}
+              className={`${inputClass} ${form.procurementType === 'buy' ? 'opacity-60 cursor-not-allowed' : ''}`}
+              disabled={!form.category || form.procurementType === 'buy'}
+              title={form.procurementType === 'buy' ? 'Fixed for Buy assets.' : undefined}
             >
               <option value="">Select a category first...</option>
               {statuses.map(s => (
@@ -472,7 +695,7 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
             <label className={labelClass}>Procurement Type</label>
             <select
               value={form.procurementType}
-              onChange={(e) => handleChange('procurementType', e.target.value)}
+              onChange={(e) => handleProcurementTypeChange(e.target.value)}
               className={inputClass}
             >
               <option value="">— Select —</option>
@@ -548,7 +771,7 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
                   type="url"
                   value={form.productUrl}
                   onChange={(e) => handleChange('productUrl', e.target.value)}
-                  placeholder="https://www.mcmaster.com/96659A116/"
+                  placeholder="Vendor product link"
                   className={inputClass}
                 />
               </div>
@@ -671,6 +894,8 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
           </button>
         </div>
       </form>
+      <BomPanel asset={asset} />
+      </div>
     </div>
   );
 };

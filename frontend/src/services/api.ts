@@ -49,7 +49,9 @@ export interface McMasterProductInfo {
 
 export const api = {
   assets: {
-    getAll: () => fetch('/api/assets').then(r => jsonResponse<any[]>(r)),
+    getAll: (q?: string) => fetch(q ? `/api/assets?q=${encodeURIComponent(q)}` : '/api/assets').then(r => jsonResponse<any[]>(r)),
+    /** Assets no BOM has claimed — the pool the BOM edit page's subject picker offers. */
+    getAvailable: (q?: string) => fetch(q ? `/api/assets?available=1&q=${encodeURIComponent(q)}` : '/api/assets?available=1').then(r => jsonResponse<any[]>(r)),
     getById: (id: number) => fetch(`/api/assets/${id}`).then(r => jsonResponse<any>(r)),
     update: (id: number, data: Record<string, unknown>) =>
       fetch(`/api/assets/${id}`, {
@@ -78,7 +80,9 @@ export const api = {
   workOrders: { getAll: () => fetch('/api/work-orders').then(r => jsonResponse<any[]>(r)) },
   purchaseOrders: { getAll: () => fetch('/api/purchase-orders').then(r => jsonResponse<any[]>(r)) },
   xboms: {
-    getAll: () => fetch('/api/xboms').then(r => jsonResponse<any[]>(r)),
+    getAll: (q?: string) => fetch(q ? `/api/xboms?q=${encodeURIComponent(q)}` : '/api/xboms').then(r => jsonResponse<any[]>(r)),
+    /** BOMs no asset has claimed — the pool every "attach a BOM" picker offers. */
+    getAvailable: (q?: string) => fetch(q ? `/api/xboms?available=1&q=${encodeURIComponent(q)}` : '/api/xboms?available=1').then(r => jsonResponse<any[]>(r)),
     getById: (id: number) => fetch(`/api/xboms/${id}`).then(r => jsonResponse<any>(r)),
     getStatuses: () =>
       fetch('/api/xboms/statuses').then(r => jsonResponse<Array<{ key: string; label: string }>>(r)),
@@ -241,8 +245,10 @@ const MODULE_SLUGS: Record<string, string> = { bom: 'boms' };
 const SLUG_MODULES: Record<string, string> = { boms: 'bom' };
 
 // The first path segment is the module; map the slug back to its module id.
+// The query string is stripped first, so '/boms?asset_id=4' still resolves to
+// the 'bom' module instead of becoming its own module name.
 const moduleFromPath = (path: string): string => {
-  const seg = path.split('/').filter(Boolean)[0] ?? '';
+  const seg = path.split('?')[0].split('/').filter(Boolean)[0] ?? '';
   if (!seg || seg === 'home') return 'home';
   return SLUG_MODULES[seg] ?? seg;
 };

@@ -22,6 +22,9 @@ interface DataPageProps {
   onDelete?: (id: number) => void;
   onEdit?: (item: any) => void;
   extraColumns?: Record<string, string | ((item: any) => React.ReactNode)>;
+  /** Enables the search box; keystrokes are debounced before this fires. */
+  onSearch?: (q: string) => void;
+  searchPlaceholder?: string;
 }
 
 const DataPage: React.FC<DataPageProps> = ({
@@ -44,7 +47,25 @@ const DataPage: React.FC<DataPageProps> = ({
   onDelete,
   onEdit,
   extraColumns,
+  onSearch,
+  searchPlaceholder,
 }) => {
+  const [searchText, setSearchText] = React.useState('');
+
+  // Held in a ref so a parent's inline arrow doesn't re-fire the effect on
+  // every render and turn the debounce into a fetch loop.
+  const searchRef = React.useRef(onSearch);
+  searchRef.current = onSearch;
+  const skipFirstRun = React.useRef(true);
+  React.useEffect(() => {
+    if (!onSearch) return;
+    // Skip mount: the page has already fetched the unfiltered list.
+    if (skipFirstRun.current) { skipFirstRun.current = false; return; }
+    const timer = setTimeout(() => searchRef.current?.(searchText.trim()), 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchText]);
+
   const renderBadge = (status: string) => {
     // Case-insensitive: some endpoints serialise enum variants as "Active".
     const key = status.toLowerCase();
@@ -116,6 +137,19 @@ const DataPage: React.FC<DataPageProps> = ({
           )}
         </div>
       </div>
+
+      {/* Search */}
+      {onSearch && (
+        <div className="mb-4 max-w-sm">
+          <input
+            type="text"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            placeholder={searchPlaceholder ?? 'Search…'}
+            className="w-full px-3 py-2 bg-[#27272a] border border-[#3f3f46] rounded-md text-[#fafafa] text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent placeholder:text-[#71717a]"
+          />
+        </div>
+      )}
 
       {/* Row-click error feedback */}
       {feedbackMessage && (

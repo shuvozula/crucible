@@ -22,23 +22,58 @@ pub struct Migration;
 impl MigrationTrait for Migration {
     async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
         // ── 1. BOMs ──────────────────────────────────────────────────────
-        // BOM 1.0 is never updated (created_at == updated_at), so it renders
-        // "Created 2s ago". BOM 2.0 was touched after creation, so it renders
-        // "Updated 4m ago". BOM 0.9 is untouched and old, so "Created 5d ago".
+        // 13 BOMs. Seven carry an `asset_id` — those are the assets the Assets
+        // list marks with the "is a BOM subject" icon, which keys off
+        // `xboms.asset_id` alone. The other six are standalone, so both the
+        // marked and unmarked states are visible on first load.
+        //
+        // Versions are unique because the line-item inserts below look BOMs up
+        // by version. Timestamps are staggered across seconds / minutes / days
+        // so the relative "Created/Updated ... ago" column shows varied labels.
         exec_raw_sql(
             manager,
             r#"
-            INSERT INTO xboms (asset_id, product_id, version, description, effective_date, status, created_by, created_at, updated_at)
+            INSERT INTO xboms (asset_id, product_id, version, name, description, effective_date, status, created_by, created_at, updated_at)
             VALUES
-              ((SELECT id FROM assets WHERE asset_code = 'ASSET-004'), NULL, '1.0',
+              ((SELECT id FROM assets WHERE asset_code = 'ASSET-004'), NULL, '1.0', 'Main Controller Assembly',
                'Main controller assembly - rev A', NULL, 'active'::xbom_status_type, NULL,
                NOW() - INTERVAL '2 seconds', NOW() - INTERVAL '2 seconds'),
-              ((SELECT id FROM assets WHERE asset_code = 'ASSET-006'), NULL, '2.0',
+              ((SELECT id FROM assets WHERE asset_code = 'ASSET-006'), NULL, '2.0', 'Power Supply Sub-Assembly',
                'Power supply sub-assembly', NULL, 'approved'::xbom_status_type, NULL,
                NOW() - INTERVAL '1 day', NOW() - INTERVAL '4 minutes'),
-              ((SELECT id FROM assets WHERE asset_code = 'ASSET-003'), NULL, '0.9',
+              ((SELECT id FROM assets WHERE asset_code = 'ASSET-003'), NULL, '0.9', 'Sensor Harness',
                'Sensor harness - draft', NULL, 'draft'::xbom_status_type, NULL,
-               NOW() - INTERVAL '5 days', NOW() - INTERVAL '5 days');
+               NOW() - INTERVAL '5 days', NOW() - INTERVAL '5 days'),
+              ((SELECT id FROM assets WHERE asset_code = 'ASSET-001'), NULL, '1.1', 'Part Design Template BOM',
+               'Template bill of materials for new part designs', NULL, 'draft'::xbom_status_type, NULL,
+               NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days'),
+              ((SELECT id FROM assets WHERE asset_code = 'ASSET-002'), NULL, '2.1', 'Engineering Review Model BOM',
+               'Bill of materials still under engineering review', NULL, 'draft'::xbom_status_type, NULL,
+               NOW() - INTERVAL '6 days', NOW() - INTERVAL '2 hours'),
+              ((SELECT id FROM assets WHERE asset_code = 'ASSET-005'), NULL, '4.0', 'Legacy Component BOM',
+               'Discontinued component - retained for service orders', NULL, 'approved'::xbom_status_type, NULL,
+               NOW() - INTERVAL '12 days', NOW() - INTERVAL '12 days'),
+              ((SELECT id FROM assets WHERE asset_code = 'ASSET-007'), NULL, '5.0', 'Kit Order 1542 BOM',
+               'Kitted components allocated to order 1542', NULL, 'active'::xbom_status_type, NULL,
+               NOW() - INTERVAL '16 days', NOW() - INTERVAL '1 day'),
+              (NULL, NULL, '3.0', 'Enclosure Assembly',
+               'Sheet metal enclosure weldment', NULL, 'active'::xbom_status_type, NULL,
+               NOW() - INTERVAL '8 days', NOW() - INTERVAL '8 days'),
+              (NULL, NULL, '3.1', 'Wiring Harness Rev B',
+               'Updated harness routing for rev B panels', NULL, 'active'::xbom_status_type, NULL,
+               NOW() - INTERVAL '9 days', NOW() - INTERVAL '9 days'),
+              (NULL, NULL, '4.1', 'Control Panel Sub-Assembly',
+               'Front panel with indicator lamps and switches', NULL, 'draft'::xbom_status_type, NULL,
+               NOW() - INTERVAL '14 days', NOW() - INTERVAL '14 days'),
+              (NULL, NULL, '5.1', 'Sensor Mounting Bracket',
+               'Machined bracket for the primary sensor mount', NULL, 'active'::xbom_status_type, NULL,
+               NOW() - INTERVAL '18 days', NOW() - INTERVAL '18 days'),
+              (NULL, NULL, '6.0', 'Thermal Management Assembly',
+               'Heatsink and fan assembly for the power stage', NULL, 'approved'::xbom_status_type, NULL,
+               NOW() - INTERVAL '21 days', NOW() - INTERVAL '21 days'),
+              (NULL, NULL, '0.8', 'Early Harness Concept',
+               'Superseded by the 0.9 sensor harness', NULL, 'draft'::xbom_status_type, NULL,
+               NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days');
             "#,
         )
         .await?;
@@ -66,7 +101,13 @@ impl MigrationTrait for Migration {
               ((SELECT id FROM xboms WHERE version = '0.9' ORDER BY id LIMIT 1), (SELECT id FROM assets WHERE asset_code = 'ASSET-011'), 3,  (SELECT id FROM unit_of_measures WHERE code = 'EA'), 'part'::bom_level_type, 1, 'Sensor connector', (SELECT id FROM reference_designators WHERE designator_code = 'J1')),
               ((SELECT id FROM xboms WHERE version = '0.9' ORDER BY id LIMIT 1), (SELECT id FROM assets WHERE asset_code = 'ASSET-012'), 2,  (SELECT id FROM unit_of_measures WHERE code = 'IN'), 'part'::bom_level_type,         2, 'Conduit run', (SELECT id FROM reference_designators WHERE designator_code = 'EL-1')),
               ((SELECT id FROM xboms WHERE version = '0.9' ORDER BY id LIMIT 1), (SELECT id FROM assets WHERE asset_code = 'ASSET-013'), 5,  (SELECT id FROM unit_of_measures WHERE code = 'EA'), 'part'::bom_level_type,         3, 'Shielded cable', (SELECT id FROM reference_designators WHERE designator_code = 'PV-1')),
-              ((SELECT id FROM xboms WHERE version = '0.9' ORDER BY id LIMIT 1), (SELECT id FROM assets WHERE asset_code = 'ASSET-014'), 4,  (SELECT id FROM unit_of_measures WHERE code = 'EA'), 'part'::bom_level_type,         4, 'Panel switches', (SELECT id FROM reference_designators WHERE designator_code = 'SW1'));
+              ((SELECT id FROM xboms WHERE version = '0.9' ORDER BY id LIMIT 1), (SELECT id FROM assets WHERE asset_code = 'ASSET-014'), 4,  (SELECT id FROM unit_of_measures WHERE code = 'EA'), 'part'::bom_level_type,         4, 'Panel switches', (SELECT id FROM reference_designators WHERE designator_code = 'SW1')),
+              -- BOM 3.0: enclosure assembly (standalone — no asset_id)
+              ((SELECT id FROM xboms WHERE version = '3.0' ORDER BY id LIMIT 1), (SELECT id FROM assets WHERE asset_code = 'ASSET-009'), 1,  (SELECT id FROM unit_of_measures WHERE code = 'EA'), 'sub_assembly'::bom_level_type, 1, 'Main weldment', (SELECT id FROM reference_designators WHERE designator_code = 'BM-1')),
+              ((SELECT id FROM xboms WHERE version = '3.0' ORDER BY id LIMIT 1), (SELECT id FROM assets WHERE asset_code = 'ASSET-012'), 2,  (SELECT id FROM unit_of_measures WHERE code = 'EA'), 'part'::bom_level_type,         2, 'Access panels', (SELECT id FROM reference_designators WHERE designator_code = 'PV-1')),
+              -- BOM 6.0: thermal management (standalone — no asset_id)
+              ((SELECT id FROM xboms WHERE version = '6.0' ORDER BY id LIMIT 1), (SELECT id FROM assets WHERE asset_code = 'ASSET-013'), 1,  (SELECT id FROM unit_of_measures WHERE code = 'EA'), 'sub_assembly'::bom_level_type, 1, 'Heatsink assembly', (SELECT id FROM reference_designators WHERE designator_code = 'BM-2')),
+              ((SELECT id FROM xboms WHERE version = '6.0' ORDER BY id LIMIT 1), (SELECT id FROM assets WHERE asset_code = 'ASSET-014'), 2,  (SELECT id FROM unit_of_measures WHERE code = 'EA'), 'part'::bom_level_type,         2, 'Cooling fans', (SELECT id FROM reference_designators WHERE designator_code = 'BM-3'));
             "#,
         )
         .await?;
@@ -79,7 +120,10 @@ impl MigrationTrait for Migration {
             manager,
             r#"
             DELETE FROM xbom_items WHERE xbom_id IN (
-                SELECT id FROM xboms WHERE version IN ('1.0', '2.0', '0.9')
+                SELECT id FROM xboms WHERE version IN (
+                    '0.8', '0.9', '1.0', '1.1', '2.0', '2.1',
+                    '3.0', '3.1', '4.0', '4.1', '5.0', '5.1', '6.0'
+                )
             );
             "#,
         )
@@ -88,7 +132,10 @@ impl MigrationTrait for Migration {
         exec_raw_sql(
             manager,
             r#"
-            DELETE FROM xboms WHERE version IN ('1.0', '2.0', '0.9');
+            DELETE FROM xboms WHERE version IN (
+                '0.8', '0.9', '1.0', '1.1', '2.0', '2.1',
+                '3.0', '3.1', '4.0', '4.1', '5.0', '5.1', '6.0'
+            );
             "#,
         )
         .await?;

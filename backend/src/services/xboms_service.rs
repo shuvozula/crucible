@@ -21,6 +21,29 @@ pub async fn get_all_xboms(db: &DatabaseConnection) -> Result<Vec<XbomModel>, Db
 }
 
 /**
+Retrieves the XBOMs no asset has claimed yet.
+
+A BOM with `asset_id` set belongs to that asset alone — `uq_xboms_asset_id`
+makes that a schema fact. This is the pool every "attach a BOM" picker offers.
+
+# Args
+* `db` - Database connection
+
+# Returns
+* `Result<Vec<XbomModel>>` - Vector of unclaimed XBOMs or database error
+
+# Errors
+* Returns DbErr if database query fails
+*/
+pub async fn get_available_xboms(db: &DatabaseConnection) -> Result<Vec<XbomModel>, DbErr> {
+    Xbom::find()
+        .filter(Column::AssetId.is_null())
+        .order_by(Column::Id, Order::Asc)
+        .all(db)
+        .await
+}
+
+/**
 Retrieves an XBOM by ID from the database
 
 # Args
@@ -35,6 +58,53 @@ Retrieves an XBOM by ID from the database
 */
 pub async fn get_xbom_by_id(db: &DatabaseConnection, id: i32) -> Result<Option<XbomModel>, DbErr> {
     Xbom::find_by_id(id)
+        .one(db)
+        .await
+}
+
+/**
+Counts the BOMs whose subject asset is `asset_id`.
+
+Used to decide whether an asset may leave the Draft/Design stage — an asset
+past design must be the subject of at least one BOM.
+
+# Args
+* `db` - Database connection
+* `asset_id` - Asset id to check
+
+# Returns
+* `Result<u64>` - Number of XBOMs linked to this asset, or database error
+
+# Errors
+* Returns DbErr if database query fails
+*/
+pub async fn count_xboms_for_asset(db: &DatabaseConnection, asset_id: i32) -> Result<u64, DbErr> {
+    Xbom::find()
+        .filter(Column::AssetId.eq(asset_id))
+        .count(db)
+        .await
+}
+
+/**
+Finds the single BOM that owns `asset_id`, if any.
+
+Backs the 422 that stops one asset's BOM being handed to another: an asset may
+own at most one BOM, so claiming an asset that already answers to one is a
+conflict rather than a reassignment.
+
+# Args
+* `db` - Database connection
+* `asset_id` - Asset id to look up
+
+# Returns
+* `Result<Option<XbomModel>>` - The owning XBOM, None if the asset is unclaimed, or database error
+
+# Errors
+* Returns DbErr if database query fails
+*/
+pub async fn find_xbom_for_asset(db: &DatabaseConnection, asset_id: i32) -> Result<Option<XbomModel>, DbErr> {
+    Xbom::find()
+        .filter(Column::AssetId.eq(asset_id))
         .one(db)
         .await
 }
@@ -86,6 +156,9 @@ pub async fn update_xbom(db: &DatabaseConnection, id: i32, xbom_data: &ActiveMod
         }
         if let ActiveValue::Set(version) = &xbom_data.version {
             xbom_model.version = ActiveValue::Set(version.clone());
+        }
+        if let ActiveValue::Set(name) = &xbom_data.name {
+            xbom_model.name = ActiveValue::Set(name.clone());
         }
         if let ActiveValue::Set(description) = &xbom_data.description {
             xbom_model.description = ActiveValue::Set(description.clone());
