@@ -1,5 +1,5 @@
-import React from 'react';
-import { Factory, ListTree, AlertTriangle, ClipboardList, ShoppingCart, Settings as SettingsIcon, TestTube, BookOpen, Users, Ruler } from 'lucide-react';
+import React, { useState } from 'react';
+import { Factory, ListTree, AlertTriangle, ClipboardList, ShoppingCart, Settings as SettingsIcon, TestTube, BookOpen, Users, Ruler, Pin, PinOff } from 'lucide-react';
 import { moduleNavigator } from '../../services/api';
 
 export interface MESModule {
@@ -28,6 +28,14 @@ interface SidebarProps {
 }
 
 const Sidebar: React.FC<SidebarProps> = ({ activeModule, onNavigate, isLanding = false }) => {
+  const [pinned, setPinned] = useState(() => localStorage.getItem('sidebar-pinned') !== 'false');
+
+  const togglePin = () => {
+    const next = !pinned;
+    setPinned(next);
+    localStorage.setItem('sidebar-pinned', String(next));
+  };
+
   const goTo = (moduleId: string) => {
     onNavigate(moduleId);
     moduleNavigator.navigate(moduleId);
@@ -36,7 +44,17 @@ const Sidebar: React.FC<SidebarProps> = ({ activeModule, onNavigate, isLanding =
   if (isLanding) return null;
 
   return (
-    <aside className="group w-16 hover:w-60 glass flex flex-col items-center py-4 transition-all duration-300 shrink-0">
+    <aside className={`group ${pinned ? 'w-60' : 'w-16 hover:w-60'} glass flex flex-col items-center py-4 transition-all duration-300 shrink-0`}>
+      <button
+        type="button"
+        onClick={togglePin}
+        aria-label={pinned ? 'Unpin menu' : 'Pin menu'}
+        aria-pressed={pinned}
+        title={pinned ? 'Unpin menu' : 'Pin menu'}
+        className="self-end mr-3 mt-1 flex w-10 h-10 items-center justify-center rounded-lg text-[#3f3f46] hover:bg-violet-600/10 hover:text-violet-400 cursor-pointer transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38bdf8]"
+      >
+        {pinned ? <Pin className="w-4 h-4" /> : <PinOff className="w-4 h-4" />}
+      </button>
       <nav className="flex flex-col items-center w-full">
         {MODULES.map((mod) => (
           <button
@@ -47,7 +65,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeModule, onNavigate, isLanding =
             onClick={() => goTo(mod.id)}
           >
             <span className="w-5 h-5 shrink-0 flex items-center justify-center">{mod.icon}</span>
-            <span className="w-0 overflow-hidden text-base font-semibold text-[#a1a1aa] whitespace-nowrap transition-all duration-300 delay-300 group-hover:w-auto group-hover:overflow-visible">{mod.label}</span>
+            <span className={`text-base font-semibold text-[#a1a1aa] whitespace-nowrap transition-all duration-300 delay-150 ${pinned ? 'opacity-100' : 'w-0 overflow-hidden opacity-0 group-hover:opacity-100 group-hover:w-auto group-hover:overflow-visible'}`}>{mod.label}</span>
           </button>
         ))}
       </nav>
