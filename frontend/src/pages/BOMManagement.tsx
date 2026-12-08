@@ -4,17 +4,34 @@ import DataPage from './DataPage';
 import XBomItem, { inputClass, labelClass, backButtonClass, backArrow } from './XBomItem';
 import { formatAuditTimestamp } from '../utils/relativeTime';
 import { useDialog } from '../components/dialog';
+import Tooltip from '../components/Tooltip';
 
 interface XbomRow {
   id: number;
+  name: string;
   version: string;
   description: string | null;
   status: string;
+  /** Subject asset, when this BOM belongs to one. */
+  asset_id?: number | null;
+  /** Resolved server-side on the list endpoint; absent for unclaimed BOMs. */
+  asset_code?: string | null;
+  asset_name?: string | null;
+  /** Line-item count, resolved server-side on the list endpoint. */
+  item_count?: number | null;
   created_at?: string;
   updated_at?: string;
 }
 
-const columns = ['version', 'description', 'status'];
+const columns = ['name', 'version', 'description', 'status'];
+
+// /boms?asset_id=N — set by the violet BOM icon on the Assets list, so the
+// list opens already filtered to one asset's BOMs.
+const readAssetFilter = (): number | null => {
+  const raw = new URLSearchParams(window.location.search).get('asset_id');
+  const id = raw ? Number(raw) : NaN;
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
 
 // /boms/{id}[/...] -> id; /boms/new -> 'new' (create form); anything else -> null (the list).
 const parseBomRoute = (): number | 'new' | null => {
@@ -29,17 +46,14 @@ const parseBomRoute = (): number | 'new' | null => {
  *  wizard hands off here after creating a Make asset), the new BOM is linked
  *  to that asset and a banner explains why.
  */
-const XBomCreateForm: React.FC<{ onBack: () => void; onCreated: () => void }> = ({ onBack, onCreated }) => {
+const XBomCreateForm: React.FC<{ onBack: () => void; onCreated: (id: number | null) => void }> = ({ onBack, onCreated }) => {
   const [statuses, setStatuses] = useState<Array<{ key: string; label: string }>>([]);
-  const [form, setForm] = useState({ version: '', description: '', status: 'draft' });
+  const [form, setForm] = useState({ name: '', version: '', description: '', status: 'draft' });
   const [saving, setSaving] = useState(false);
   const [formErrors, setFormErrors] = useState<string | null>(null);
-  // Asset this BOM will be linked to (set by the Add Asset wizard hand-off).
-  const linkedAssetId = React.useMemo(() => {
-    const raw = new URLSearchParams(window.location.search).get('asset_id');
-    const id = raw ? Number(raw) : NaN;
-    return Number.isInteger(id) && id > 0 ? id : null;
-  }, []);
+  // Asset this BOM will be linked to (set by the Add Asset wizard hand-off,
+  // and by the Edit-Asset BOM panel's "create new BOM" detour).
+  const linkedAssetId = React.useMemo(readAssetFilter, []);
 
   useEffect(() => {
     api.xboms.getStatuses().then(setStatuses).catch(() => {
@@ -52,8 +66,8 @@ const XBomCreateForm: React.FC<{ onBack: () => void; onCreated: () => void }> = 
     setFormErrors(null);
     setSaving(true);
     try {
-      await api.xboms.create(linkedAssetId ? { ...form, asset_id: linkedAssetId } : form);
-      onCreated();
+      const created = await api.xboms.create(linkedAssetId ? { ...form, asset_id: linkedAssetId } : form);
+      onCreated(typeof created?.id === 'number' ? created.id : null);
     } catch (err: unknown) {
       setFormErrors(err instanceof Error ? err.message : 'Failed to create BOM');
       setSaving(false);
@@ -84,6 +98,19 @@ const XBomCreateForm: React.FC<{ onBack: () => void; onCreated: () => void }> = 
 
       <form onSubmit={handleSubmit} className="max-w-3xl">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* `xboms.name` is NOT NULL — the API answers 422 without it. */}
+          <div className="md:col-span-2">
+            <label className={labelClass}>Name *</label>
+            <input
+              type="text"
+              value={form.name}
+              onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+              className={inputClass}
+              placeholder="e.g. Main Controller Assembly"
+              required
+            />
+          </div>
+
           <div>
             <label className={labelClass}>Version</label>
             <input
@@ -145,20 +172,24 @@ const BOMManagement: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [searchQ, setSearchQ] = useState('');
   // Route state from the URL: a BOM id, 'new' (create form), or null (the list).
   const [bomRoute, setBomRoute] = useState<number | 'new' | null>(parseBomRoute());
+  const [assetFilter, setAssetFilter] = useState<number | null>(readAssetFilter);
   const [fetchedBom, setFetchedBom] = useState<XbomRow | null>(null);
   const { confirm: showConfirm } = useDialog();
 
+  // `q` is a server-side substring match; the asset filter is applied here
+  // because the list is already in memory and /api/xboms has no asset param.
   useEffect(() => {
-    api.xboms.getAll()
+    api.xboms.getAll(searchQ)
       .then((data) => { setError(null); setItems(Array.isArray(data) ? data : []); setLoading(false); })
       .catch((err) => { setError(err.message); setLoading(false); });
-  }, [refreshKey]);
+  }, [refreshKey, searchQ]);
 
   // Keep the route state in sync with the URL (back/forward + sidebar nav).
   useEffect(() => {
-    const sync = () => setBomRoute(parseBomRoute());
+    const sync = () => { setBomRoute(parseBomRoute()); setAssetFilter(readAssetFilter()); };
     window.addEventListener('popstate', sync);
     const unsub = moduleNavigator.subscribe(sync);
     return () => { window.removeEventListener('popstate', sync); unsub(); };
@@ -203,7 +234,9 @@ const BOMManagement: React.FC = () => {
     return (
       <XBomCreateForm
         onBack={() => moduleNavigator.navigateTo('/boms')}
-        onCreated={() => { setRefreshKey(k => k + 1); moduleNavigator.navigateTo('/boms'); }}
+        // Land on the new BOM's detail page — adding line items is the next
+        // thing anyone does with a BOM they just created.
+        onCreated={(id) => { setRefreshKey(k => k + 1); moduleNavigator.navigateTo(id ? `/boms/${id}` : '/boms'); }}
       />
     );
   }
@@ -212,16 +245,33 @@ const BOMManagement: React.FC = () => {
     return <XBomItem bom={selectedBom} onBack={() => moduleNavigator.navigateTo('/boms')} />;
   }
 
+  const visibleItems = assetFilter === null ? items : items.filter((i) => i.asset_id === assetFilter);
+
   return (
     <DataPage
       title="BOMs"
       addButtonLabel="New BOM"
       onAddClick={() => moduleNavigator.navigateTo('/boms/new')}
+      headerAction={assetFilter !== null && (
+        <button
+          onClick={() => moduleNavigator.navigateTo('/boms')}
+          className="px-3 py-1.5 rounded-md border border-[#3f3f46] text-sm text-[#a1a1aa] hover:text-violet-400 hover:border-violet-500 transition-colors duration-150"
+        >
+          Show all BOMs
+        </button>
+      )}
       loading={loading}
       error={error}
-      emptyMessage="No BOMs found."
+      emptyMessage={
+        assetFilter !== null ? 'No BOMs for this asset.'
+          : searchQ ? 'No BOMs match your search.'
+          : 'No BOMs found.'
+      }
+      infoMessage={assetFilter !== null ? `Filtered to BOMs whose subject is asset #${assetFilter}.` : undefined}
       columns={columns}
-      items={items}
+      items={visibleItems}
+      onSearch={setSearchQ}
+      searchPlaceholder="Search by name, version or description…"
       onRowClick={(item) => moduleNavigator.navigateTo(`/boms/${(item as XbomRow).id}`)}
       // Delete-only action column, same shape as Assets: row click owns edit.
       onRowAction={(item) => (
@@ -235,7 +285,51 @@ const BOMManagement: React.FC = () => {
       )}
       // Without this DataPage renders nothing: cellRenderer falls through to
       // `undefined` unless a consumer opts in via the __delegate sentinel.
-      renderCell={() => ({ __delegate: true })}
+      // A claimed BOM is marked with a yellow "A" — those never appear in the
+      // Edit-Asset or wizard pickers, which offer unclaimed BOMs only.
+      renderCell={(col, item) => {
+        const row = item as XbomRow;
+        if (col === 'name') {
+          const assetLabel = row.asset_id != null
+            ? (row.asset_name ?? row.asset_code ?? `Asset #${row.asset_id}`)
+            : null;
+          return (
+            <span className="inline-flex items-center gap-1.5">
+              <span>{String(item.name)}</span>
+              {assetLabel !== null && (
+                <Tooltip
+                  content={
+                    <button
+                      type="button"
+                      onClick={(e: React.MouseEvent) => { e.stopPropagation(); moduleNavigator.navigateTo(`/asset/${row.asset_id}`); }}
+                      className="rounded text-violet-400 hover:text-violet-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38bdf8]"
+                    >
+                      {assetLabel}
+                    </button>
+                  }
+                >
+                  {/* No navigation action: focus/hover reveal the tooltip, and stopping
+                      propagation keeps the row's own click (edit) from firing. */}
+                  <button
+                    type="button"
+                    aria-label={`Locked to asset: ${assetLabel}`}
+                    onClick={(e: React.MouseEvent) => { e.stopPropagation(); }}
+                    className="shrink-0 text-[10px] font-semibold text-yellow-400 border border-yellow-500/40 rounded px-1"
+                  >
+                    A
+                  </button>
+                </Tooltip>
+              )}
+              {/* Line-item count: a size cue at a glance, deliberately not a
+                  sortable column — nobody ranks a list by "how big". */}
+              <span className="shrink-0 text-xs tabular-nums text-[#a1a1aa]" title="Line items in this BOM">
+                {row.item_count ?? 0}
+              </span>
+            </span>
+          );
+        }
+        return { __delegate: true };
+      }}
       extraColumns={{
         audit: (item) => (
           <span>{formatAuditTimestamp(item.created_at, item.updated_at) ?? '—'}</span>

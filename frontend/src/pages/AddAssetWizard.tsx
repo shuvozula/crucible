@@ -108,6 +108,7 @@ interface UomOption {
 
 interface BomOption {
   id: number;
+  name: string;
   version: string;
   description: string | null;
 }
@@ -154,11 +155,12 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
   }, []);
 
   // Fetch existing BOMs for the Make flow's "link an existing BOM" option.
+  // Unclaimed only — a BOM an asset already owns cannot be handed to this one.
   useEffect(() => {
     api.xboms
-      .getAll()
+      .getAvailable()
       .then((rows: any[]) => {
-        setBoms(rows.map((b) => ({ id: b.id, version: b.version, description: b.description ?? null })));
+        setBoms(rows.map((b) => ({ id: b.id, name: b.name ?? b.version, version: b.version, description: b.description ?? null })));
       })
       .catch(() => {});
   }, []);
@@ -362,6 +364,11 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
           payload.cadDrawingFilename = form.cadDrawing.name;
         }
       } else if (form.assetType === 'buy') {
+        // A bought asset starts life in ordering, not design — the backend
+        // rejects any other pair with a 422, and the Item Details step shows
+        // both as locked.
+        payload.category = 'order_serialization';
+        payload.status = 'planned_scheduled';
         // The picker lists `vendors` table rows, so vendorId is a valid FK.
         payload.vendorId = form.vendorId;
         payload.unitCost = form.unitCost.trim();
@@ -464,7 +471,7 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
             key: 'buy' as const,
             title: 'Buy',
             subtitle: 'Purchased from a vendor / COTS',
-            desc: 'Pick a vendor from the vendors list, shop their site, and paste the product link back here along with cost and dimensions.',
+            desc: 'Pick a vendor from the vendors list, shop their site, and paste the product link back here along with cost and dimensions. Category is set to Order and Serialization with status Planned Scheduled.',
             disabled: false,
           },
           {
@@ -653,7 +660,7 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
       {(
         [
           { key: 'skip' as const, title: 'Skip for now', desc: 'Add or link a BOM later from the BOM Management page.' },
-          { key: 'existing' as const, title: 'Link an existing BOM', desc: 'Attach one of the BOMs already in the system to this asset.' },
+          { key: 'existing' as const, title: 'Link an existing BOM', desc: 'Attach one of the BOMs no asset has claimed yet to this asset.' },
           { key: 'new' as const, title: 'Create a new BOM', desc: 'After the asset is saved, you will be taken to the New BOM page, pre-linked to this asset.' },
         ]
       ).map((opt) => {
@@ -691,8 +698,9 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
             <option value="">Select a BOM...</option>
             {boms.map((b) => (
               <option key={b.id} value={b.id}>
-                {b.version}
+                {b.name}
                 {b.description ? ` — ${b.description}` : ''}
+                {` (v${b.version})`}
               </option>
             ))}
           </select>
@@ -886,6 +894,9 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
   const renderBuyDetailsStep = () => (
     <div className="space-y-4">
       <div className={infoBoxClass}>
+        Category is automatically set to <span className="text-[#fafafa]">Order and Serialization</span> and status to{' '}
+        <span className="text-[#fafafa]">Planned Scheduled</span> for Buy assets — a purchased item starts in
+        ordering, not design.{' '}
         {mcmasterInfo
           ? 'Cost, dimensions, weight and unit of measure were pre-filled from the McMaster-Carr API — verify and adjust as needed.'
           : 'Pick the unit of measure, and enter cost/dimensions from the product page you linked. (McMaster-Carr links can be auto-filled on the previous step.)'}

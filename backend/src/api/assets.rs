@@ -6,11 +6,13 @@ use serde_json::json;
 use std::str::FromStr;
 use crate::models::assets::{ActiveModel, AssetStatus, ProcurementType};
 
-/// Maximum accepted JSON body for asset create/update. The Add-Asset wizard
-/// uploads CAD drawings as base64 inside the JSON payload, so these routes
-/// need a far larger limit than actix's default 256 KiB. The wizard caps
-/// uploads at 10 MiB of binary, which inflates to ~13.7 MiB once base64
-/// (-encoded), so the body limit allows ~14 MiB.
+/**
+Maximum accepted JSON body for asset create/update. The Add-Asset wizard
+uploads CAD drawings as base64 inside the JSON payload, so these routes
+need a far larger limit than actix's default 256 KiB. The wizard caps
+uploads at 10 MiB of binary, which inflates to ~13.7 MiB once base64
+(-encoded), so the body limit allows ~14 MiB.
+*/
 const MAX_ASSET_PAYLOAD: usize = 14 * 1024 * 1024; // 14 MiB
 
 pub fn config(cfg: &mut web::ServiceConfig) {
@@ -42,9 +44,36 @@ pub fn config(cfg: &mut web::ServiceConfig) {
         );
 }
 
-async fn get_assets(db: web::Data<DatabaseConnection>) -> Result<HttpResponse> {
+async fn get_assets(db: web::Data<DatabaseConnection>, req: HttpRequest) -> Result<HttpResponse> {
+    // Substring filter, case-insensitive, over asset_code and name.
+    // shortcut: filters in memory after the fetch — move to ILIKE in SQL when
+    // the assets table outgrows what a single response should carry.
+    let q = query_param(&req, "q").map(|s| s.to_lowercase());
     match crate::services::assets_service::get_all_assets(&db).await {
         Ok(assets) => {
+            let assets: Vec<_> = assets
+                .into_iter()
+                .filter(|a| match &q {
+                    None => true,
+                    Some(q) => {
+                        a.asset_code.to_lowercase().contains(q) || a.name.to_lowercase().contains(q)
+                    }
+                })
+                .collect();
+            // Asset id -> (bom id, bom name): the Assets list marks claimed assets
+            // with a violet icon and its tooltip names the BOM. An xboms failure
+            // degrades to "no icons" rather than failing the whole list.
+            let bom_map: std::collections::HashMap<i32, (i32, String)> = crate::services::xboms_service::get_all_xboms(&db)
+                .await
+                .map(|boms| boms.into_iter().filter_map(|b| b.asset_id.map(|id| (id, (b.id, b.name.clone())))).collect())
+                .unwrap_or_default();
+            // available=1 drops the assets a BOM already owns — the pool the BOM
+            // edit page's subject picker offers. Same map that drives `hasBom`.
+            let assets: Vec<_> = if query_param(&req, "available").is_some_and(|s| s == "1") {
+                assets.into_iter().filter(|a| !bom_map.contains_key(&a.id)).collect()
+            } else {
+                assets
+            };
             let mut data: serde_json::Value = serde_json::to_value(assets).unwrap_or_default();
             if let Some(arr) = data.as_array_mut() {
                 for item in arr.iter_mut() {
@@ -70,6 +99,13 @@ async fn get_assets(db: web::Data<DatabaseConnection>) -> Result<HttpResponse> {
                         if let Some(val) = obj.remove("cad_drawing_filename") { obj.insert("cadDrawingFilename".to_string(), val); }
                         if let Some(val) = obj.remove("unit_cost") { obj.insert("unitCost".to_string(), val); }
                         if let Some(val) = obj.remove("product_url") { obj.insert("productUrl".to_string(), val); }
+                        // Drives the violet BOM icon and its tooltip on the Assets list.
+                        let asset_id = obj.get("id").and_then(|v| v.as_i64()).map(|v| v as i32);
+                        obj.insert("hasBom".to_string(), json!(asset_id.is_some_and(|i| bom_map.contains_key(&i))));
+                        // camelCase like the rest of this payload; null until claimed.
+                        let owned = asset_id.and_then(|i| bom_map.get(&i));
+                        obj.insert("bomId".to_string(), json!(owned.map(|(id, _)| id)));
+                        obj.insert("bomName".to_string(), json!(owned.map(|(_, name)| name)));
                     }
                 }
             }
@@ -113,9 +149,11 @@ async fn get_asset_by_id(db: web::Data<DatabaseConnection>, path: web::Path<i32>
     }
 }
 
-/// GET /api/assets/{id}/drawing -- streams the stored CAD drawing binary.
-/// The blob is excluded from the regular JSON responses; this is the only way
-/// to download it. 404 when the asset or its drawing does not exist.
+/**
+GET /api/assets/{id}/drawing -- streams the stored CAD drawing binary.
+The blob is excluded from the regular JSON responses; this is the only way
+to download it. 404 when the asset or its drawing does not exist.
+*/
 async fn get_asset_drawing(db: web::Data<DatabaseConnection>, path: web::Path<i32>) -> Result<HttpResponse> {
     match crate::services::assets_service::get_asset_drawing(&db, *path).await {
         Ok(Some((bytes, filename))) => Ok(HttpResponse::Ok()
@@ -127,9 +165,11 @@ async fn get_asset_drawing(db: web::Data<DatabaseConnection>, path: web::Path<i3
     }
 }
 
-/// Decodes a base64 CAD drawing payload. Accepts either bare base64 or a
-/// `data:...;base64,` data-URL (the frontend reads files with FileReader).
-/// Null/empty values decode to None so optional uploads stay optional.
+/**
+Decodes a base64 CAD drawing payload. Accepts either bare base64 or a
+`data:...;base64,` data-URL (the frontend reads files with FileReader).
+Null/empty values decode to None so optional uploads stay optional.
+*/
 fn parse_cad_drawing(value: Option<&serde_json::Value>) -> Result<Option<Vec<u8>>, actix_web::Error> {
     let s = match value.and_then(|v| v.as_str()) {
         Some(s) => s,
@@ -147,7 +187,9 @@ fn parse_cad_drawing(value: Option<&serde_json::Value>) -> Result<Option<Vec<u8>
         .map_err(|_| actix_web::error::ErrorBadRequest("cadDrawing is not valid base64"))
 }
 
-/// Parses `unitCost` from a JSON number or numeric string (e.g. "12.99").
+/**
+Parses `unitCost` from a JSON number or numeric string (e.g. "12.99").
+*/
 fn parse_unit_cost(value: Option<&serde_json::Value>) -> Result<Option<Decimal>, actix_web::Error> {
     match value {
         None | Some(serde_json::Value::Null) => Ok(None),
@@ -171,7 +213,9 @@ fn parse_unit_cost(value: Option<&serde_json::Value>) -> Result<Option<Decimal>,
     }
 }
 
-/// Validates the pasted vendor product link; empty values become None.
+/**
+Validates the pasted vendor product link; empty values become None.
+*/
 fn parse_product_url(value: Option<&serde_json::Value>) -> Result<Option<String>, actix_web::Error> {
     match value.and_then(|v| v.as_str()).map(str::trim) {
         None | Some("") => Ok(None),
@@ -187,18 +231,63 @@ fn parse_product_url(value: Option<&serde_json::Value>) -> Result<Option<String>
     }
 }
 
+/**
+A Buy asset's lifecycle starts at Order and Serialization / Planned
+Scheduled, so its category and status are pinned. Returns Some(message) when
+the payload contradicts that pairing.
+
+`strict` is true on create, where `create_asset` has already filled the Buy
+pair in for any omitted field — so a violation here means the payload named
+a different one outright. It is false on update, where a `NotSet` field
+leaves the stored value alone, so omitting category is not a violation.
+*/
+fn buy_pairing_error(
+    procurement_type: &ActiveValue<ProcurementType>,
+    category: &ActiveValue<Option<String>>,
+    status: &ActiveValue<AssetStatus>,
+    strict: bool,
+) -> Option<String> {
+    if !matches!(procurement_type, ActiveValue::Set(ProcurementType::Buy)) {
+        return None;
+    }
+    let category_ok = match category {
+        ActiveValue::Set(Some(c)) => c == "order_serialization",
+        ActiveValue::Set(None) => false,
+        // NotSet / Unchanged: the stored value stands, so nothing to contradict.
+        _ => !strict,
+    };
+    let status_ok = match status {
+        ActiveValue::Set(s) => *s == AssetStatus::PlannedScheduled,
+        _ => !strict,
+    };
+    (!category_ok || !status_ok).then(|| {
+        "Buy assets must use category 'order_serialization' and status 'planned_scheduled'".to_string()
+    })
+}
+
 async fn create_asset(db: web::Data<DatabaseConnection>, body: web::Json<serde_json::Value>) -> Result<HttpResponse> {
     let asset_data = body.into_inner();
     let now = Utc::now().naive_utc();
 
     let asset_code = asset_data["asset_code"].as_str().unwrap_or("").to_string();
     let name = asset_data["name"].as_str().unwrap_or("").to_string();
-    let status: ActiveValue<AssetStatus> = asset_data.get("status").or_else(|| asset_data.get("statusKey")).and_then(|v| v.as_str()).and_then(|s| AssetStatus::from_str(s).ok()).map(|v| ActiveValue::Set(v)).unwrap_or(ActiveValue::Set(AssetStatus::DesignDraft));
+
+    // A Buy asset's lifecycle starts in ordering, not design, so its category
+    // and status are pinned. Omitting them fills the pair in; supplying a
+    // different one is still a 422 (see buy_pairing_error below).
+    let is_buy = asset_data
+        .get("procurement_type")
+        .or_else(|| asset_data.get("procurementType"))
+        .and_then(|v| v.as_str())
+        .is_some_and(|s| s == "buy");
+
+    let default_status = if is_buy { AssetStatus::PlannedScheduled } else { AssetStatus::DesignDraft };
+    let status: ActiveValue<AssetStatus> = asset_data.get("status").or_else(|| asset_data.get("statusKey")).and_then(|v| v.as_str()).and_then(|s| AssetStatus::from_str(s).ok()).map(|v| ActiveValue::Set(v)).unwrap_or(ActiveValue::Set(default_status));
 
     // Accept both camelCase (frontend) and snake_case (backend) keys
     let product_id: ActiveValue<Option<i32>> = asset_data.get("product_id").or_else(|| asset_data.get("productId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
     let description: ActiveValue<Option<String>> = asset_data.get("description").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
-    let category: ActiveValue<Option<String>> = asset_data.get("category").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or(ActiveValue::NotSet);
+    let category: ActiveValue<Option<String>> = asset_data.get("category").and_then(|v| v.as_str()).map(|v| ActiveValue::Set(Some(v.to_string()))).unwrap_or_else(|| if is_buy { ActiveValue::Set(Some("order_serialization".to_string())) } else { ActiveValue::NotSet });
     let unit_of_measure_id: ActiveValue<i32> = asset_data.get("unitOfMeasureId").or_else(|| asset_data.get("unit_of_measure_id")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(v as i32)).ok_or_else(|| actix_web::error::ErrorBadRequest("unit_of_measure_id is required"))?;
     let weight: ActiveValue<Option<Decimal>> = asset_data.get("weight").and_then(|v| v.as_str()).and_then(|s| Decimal::from_str(s).ok()).map(|v| ActiveValue::Set(Some(v))).unwrap_or(ActiveValue::NotSet);
 
@@ -232,6 +321,10 @@ async fn create_asset(db: web::Data<DatabaseConnection>, body: web::Json<serde_j
         }
     }
 
+    if let Some(msg) = buy_pairing_error(&procurement_type, &category, &status, true) {
+        return Ok(HttpResponse::UnprocessableEntity().json(json!({"status": "error", "message": msg})));
+    }
+
     let active_model = ActiveModel {
         id: ActiveValue::NotSet,
         asset_code: ActiveValue::Set(asset_code),
@@ -260,7 +353,9 @@ async fn create_asset(db: web::Data<DatabaseConnection>, body: web::Json<serde_j
     }
 }
 
-/// GET /api/assets/categories -- returns the 3 asset categories for the frontend dropdown.
+/**
+GET /api/assets/categories -- returns the 3 asset categories for the frontend dropdown.
+*/
 async fn list_categories() -> HttpResponse {
     let data: Vec<serde_json::Value> = crate::models::assets::categories()
         .into_iter()
@@ -269,7 +364,9 @@ async fn list_categories() -> HttpResponse {
     HttpResponse::Ok().json(json!({ "status": "success", "data": data }))
 }
 
-/// GET /api/assets/statuses?category=<key> -- returns statuses scoped to the selected category.
+/**
+GET /api/assets/statuses?category=<key> -- returns statuses scoped to the selected category.
+*/
 async fn list_statuses(req: HttpRequest) -> HttpResponse {
     let category: Option<String> = req.query_string()
         .split('&')
@@ -289,12 +386,31 @@ async fn list_statuses(req: HttpRequest) -> HttpResponse {
     HttpResponse::Ok().json(json!({ "status": "success", "data": statuses }))
 }
 
-/// GET /api/assets/procurement-types -- returns the 3 procurement types for the frontend dropdown.
+/**
+GET /api/assets/procurement-types -- returns the 3 procurement types for the frontend dropdown.
+*/
 async fn list_procurement_types() -> HttpResponse {
     let data: Vec<serde_json::Value> = ProcurementType::iter()
         .map(|pt| json!({ "key": pt.to_string(), "label": pt.label() }))
         .collect();
     HttpResponse::Ok().json(json!({ "status": "success", "data": data }))
+}
+
+/**
+Reads one query-string parameter, percent-decoding it. None when the key is
+absent or its value is empty.
+*/
+pub(crate) fn query_param(req: &HttpRequest, key: &str) -> Option<String> {
+    req.query_string()
+        .split('&')
+        .find_map(|pair| {
+            let mut parts = pair.splitn(2, '=');
+            match (parts.next(), parts.next()) {
+                (Some(k), Some(v)) if k == key => Some(urldecode_str(v)),
+                _ => None,
+            }
+        })
+        .filter(|s| !s.is_empty())
 }
 
 fn urldecode_str(s: &str) -> String {
@@ -367,6 +483,27 @@ async fn update_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>, b
         }
     }
 
+    // Not strict: an update that omits category/status leaves them stored as-is.
+    if let Some(msg) = buy_pairing_error(&procurement_type, &category, &status, false) {
+        return Ok(HttpResponse::UnprocessableEntity().json(json!({"status": "error", "message": msg})));
+    }
+
+    // An asset leaving the Draft/Design stage must be the subject of at least one
+    // BOM. BOMs attach through PUT /api/xboms/{id}, so the UI links first and
+    // advances second — this is the guard for everything after.
+    //
+    // Exempt: design_draft and design_under_review. Everything else, including
+    // the rest of the part_design category, counts as past design.
+    if let ActiveValue::Set(s) = &status {
+        if !matches!(s, AssetStatus::DesignDraft | AssetStatus::DesignUnderReview) {
+            match crate::services::xboms_service::count_xboms_for_asset(&db, id).await {
+                Ok(0) => return Ok(HttpResponse::UnprocessableEntity().json(json!({"status": "error", "message": "Assets past Draft/Design require at least one BOM"}))),
+                Ok(_) => {}
+                Err(e) => return Ok(HttpResponse::InternalServerError().json(json!({"status": "error", "message": format!("Failed to check BOM linkage: {}", e)}))),
+            }
+        }
+    }
+
     let active_model = ActiveModel {
         id: ActiveValue::Set(id),
         asset_code: ActiveValue::Set(asset_code),
@@ -421,7 +558,10 @@ async fn update_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>, b
         Err(e) => Ok(HttpResponse::InternalServerError().json(json!({"status": "error", "message": format!("Failed to update asset: {}", e)}))),
     }
 }
-/// DELETE /api/assets/{id} -- deletes an asset by ID.
+
+/**
+DELETE /api/assets/{id} -- deletes an asset by ID.
+*/
 async fn delete_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>) -> Result<HttpResponse> {
     match crate::services::assets_service::delete_asset(&db, *path).await {
         Ok(true) => Ok(HttpResponse::Ok().json(json!({"status": "success"}))),
