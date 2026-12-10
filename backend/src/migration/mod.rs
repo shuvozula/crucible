@@ -17,6 +17,7 @@ mod m20261206_007_asset_wizard_fields;
 mod m20261206_009_vendor_website_url;
 mod m20261207_011_xbom_name;
 mod m20261207_013_xbom_asset_unique;
+mod m20261208_014_xbom_quantity_integer;
 
 // Data migrations: seed/reference data inserts.
 // These ALWAYS run last, after all schema migrations have been applied.
@@ -25,6 +26,7 @@ mod d20250602_005_bom_seed_data;
 mod d20261206_008_seed_cots_vendors;
 mod d20261206_010_backfill_cots_website_urls;
 mod d20261207_012_seed_purchased_assets;
+mod d20261208_015_seed_rocket_factory;
 
 // Re-export plumbing at crate root so submodules can access it.
 pub use schema_util::exec_raw_sql;
@@ -46,12 +48,14 @@ impl MigratorTrait for Migrator {
             Box::new(m20261206_009_vendor_website_url::Migration) as Box<dyn MigrationTrait>,
             Box::new(m20261207_011_xbom_name::Migration) as Box<dyn MigrationTrait>,
             Box::new(m20261207_013_xbom_asset_unique::Migration) as Box<dyn MigrationTrait>,
+            Box::new(m20261208_014_xbom_quantity_integer::Migration) as Box<dyn MigrationTrait>,
             // ── Data migrations (seed/reference data — always runs last) ──
             Box::new(d20250101_001_db_seed_data::Migration) as Box<dyn MigrationTrait>,
             Box::new(d20250602_005_bom_seed_data::Migration) as Box<dyn MigrationTrait>,
             Box::new(d20261206_008_seed_cots_vendors::Migration) as Box<dyn MigrationTrait>,
             Box::new(d20261206_010_backfill_cots_website_urls::Migration) as Box<dyn MigrationTrait>,
             Box::new(d20261207_012_seed_purchased_assets::Migration) as Box<dyn MigrationTrait>,
+            Box::new(d20261208_015_seed_rocket_factory::Migration) as Box<dyn MigrationTrait>,
         ]
         .into_iter()
         .collect()

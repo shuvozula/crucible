@@ -11,10 +11,37 @@ use rust_decimal::Decimal;
 mod work_orders_service_tests {
     use super::*;
     use crucible_backend::models::{
-        assets, products, users, work_centers, work_instructions, work_orders, work_orders::WorkOrderStatus,
+        assets, assets::AssetStatus, products, users, work_centers, work_instructions, work_orders, work_orders::WorkOrderStatus,
     };
-    use crucible_backend::services::work_orders_service;
+    use crucible_backend::services::{assets_service, work_orders_service};
     use sea_orm::{ActiveValue, IntoActiveModel, ModelTrait};
+
+    /// Minimal asset fixture — mirrors assets_api_test.rs's helper. Needed
+    /// because `find_related(assets)` joins on the row, not just the id.
+    fn fixture_asset(asset_code: &str, name: &str) -> assets::ActiveModel {
+        let now = Utc::now().naive_utc();
+        assets::ActiveModel {
+            id: ActiveValue::NotSet,
+            asset_code: ActiveValue::Set(asset_code.to_string()),
+            name: ActiveValue::Set(name.to_string()),
+            product_id: ActiveValue::NotSet,
+            description: ActiveValue::NotSet,
+            category: ActiveValue::NotSet,
+            unit_of_measure_id: ActiveValue::Set(1),
+            weight: ActiveValue::NotSet,
+            dimensions: ActiveValue::NotSet,
+            status: ActiveValue::Set(AssetStatus::DesignDraft),
+            procurement_type: Default::default(),
+            vendor_id: ActiveValue::NotSet,
+            version_id: ActiveValue::NotSet,
+            cad_drawing: ActiveValue::NotSet,
+            cad_drawing_filename: ActiveValue::NotSet,
+            unit_cost: ActiveValue::NotSet,
+            product_url: ActiveValue::NotSet,
+            created_at: ActiveValue::Set(now),
+            updated_at: ActiveValue::Set(now),
+        }
+    }
 
     #[rstest]
     #[tokio::test]
@@ -53,6 +80,12 @@ mod work_orders_service_tests {
         let test_db = test_db.await;
         let db = &test_db.db;
 
+        // work_orders.asset_id has no FK: Some(1) always inserted, and only
+        // "resolved" while seed ASSET-001 (id=1) existed. Own the row instead.
+        let asset = assets_service::create_asset(db, &fixture_asset("WO-FIX-001", "Work Order Fixture"))
+            .await
+            .expect("Failed to create fixture asset");
+
         let now = Utc::now().naive_local();
         let mut model = work_orders::Model {
             id: 1,
@@ -60,7 +93,7 @@ mod work_orders_service_tests {
             work_instruction_id: None,
             work_center_id: Some(1),
             product_id: Some(1),
-            asset_id: Some(1),
+            asset_id: Some(asset.id),
             quantity: Decimal::from(100),
             priority: "medium".to_string(),
             status: WorkOrderStatus::Pending,
@@ -89,8 +122,7 @@ mod work_orders_service_tests {
 
         // 3. Exercise all `Related` implementations in `models/work_orders.rs`
         assert!(wo.find_related(products::Entity).all(db).await.unwrap().is_empty());
-        // The work order model has asset_id: Some(1), which now matches seed asset ASSET-001 (id=1).
-        // Previously the migration had no seed data, so this was is_empty(). Now expect exactly 1.
+        // The work order points at the fixture asset created above — exactly 1.
         assert!(wo.find_related(assets::Entity).all(db).await.unwrap().len() == 1);
         assert!(wo.find_related(work_centers::Entity).all(db).await.unwrap().is_empty());
         assert!(wo.find_related(users::Entity).all(db).await.unwrap().is_empty());

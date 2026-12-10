@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use sea_orm::{entity::prelude::*, sea_query::value::prelude::rust_decimal};
+use sea_orm::entity::prelude::*;
 
 // ========================================
 // BOMLevel enum (3 levels)
@@ -48,7 +48,9 @@ pub struct Model {
     pub id: i32,
     pub xbom_id: i32,
     pub component_asset_id: Option<i32>,
-    pub quantity: rust_decimal::Decimal,
+    /// Whole counts of discrete parts — the rolled-up BOM cost multiplies
+    /// these, so they stay integers end to end.
+    pub quantity: i32,
     pub unit_of_measure_id: Option<i32>,
     pub bom_level: BOMLevel,
     pub sequence_number: Option<i32>,
@@ -110,26 +112,3 @@ impl Related<super::reference_designators::Entity> for Entity {
 
 impl ActiveModelBehavior for ActiveModel {}
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct CreateXbomItem {
-    pub xbom_id: i32,
-    pub component_asset_id: Option<i32>,
-    pub quantity: rust_decimal::Decimal,
-    pub unit_of_measure_id: Option<i32>,
-    pub bom_level: BOMLevel,
-    pub sequence_number: Option<i32>,
-    pub notes: Option<String>,
-    pub reference_designator_id: Option<i32>,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct UpdateXbomItem {
-    pub xbom_id: Option<i32>,
-    pub component_asset_id: Option<i32>,
-    pub quantity: Option<f64>,
-    pub unit_of_measure_id: Option<i32>,
-    pub bom_level: Option<BOMLevel>,
-    pub sequence_number: Option<i32>,
-    pub notes: Option<String>,
-    pub reference_designator_id: Option<i32>,
-}

@@ -67,6 +67,9 @@ async fn get_assets(db: web::Data<DatabaseConnection>, req: HttpRequest) -> Resu
                 .await
                 .map(|boms| boms.into_iter().filter_map(|b| b.asset_id.map(|id| (id, (b.id, b.name.clone())))).collect())
                 .unwrap_or_default();
+            // Asset value (BOM roll-up or purchased unit cost) for the list chip;
+            // degrades to no chips rather than failing the whole list.
+            let values = crate::services::xboms_service::asset_values(&db).await.unwrap_or_default();
             // available=1 drops the assets a BOM already owns — the pool the BOM
             // edit page's subject picker offers. Same map that drives `hasBom`.
             let assets: Vec<_> = if query_param(&req, "available").is_some_and(|s| s == "1") {
@@ -106,6 +109,10 @@ async fn get_assets(db: web::Data<DatabaseConnection>, req: HttpRequest) -> Resu
                         let owned = asset_id.and_then(|i| bom_map.get(&i));
                         obj.insert("bomId".to_string(), json!(owned.map(|(id, _)| id)));
                         obj.insert("bomName".to_string(), json!(owned.map(|(_, name)| name)));
+                        if let Some(val) = asset_id.and_then(|i| values.get(&i)) {
+                            obj.insert("rolledUpCost".to_string(), serde_json::to_value(val.total).unwrap_or_default());
+                            obj.insert("unpricedCount".to_string(), json!(val.unpriced_count));
+                        }
                     }
                 }
             }
@@ -116,7 +123,9 @@ async fn get_assets(db: web::Data<DatabaseConnection>, req: HttpRequest) -> Resu
 }
 
 async fn get_asset_by_id(db: web::Data<DatabaseConnection>, path: web::Path<i32>) -> Result<HttpResponse> {
-    match crate::services::assets_service::get_asset_by_id(&db, *path).await {
+    let id = *path;
+    let values = crate::services::xboms_service::asset_values(&db).await.unwrap_or_default();
+    match crate::services::assets_service::get_asset_by_id(&db, id).await {
         Ok(Some(asset)) => {
             let mut data = serde_json::to_value(asset).unwrap_or_default();
             if let Some(obj) = data.as_object_mut() {
@@ -141,6 +150,11 @@ async fn get_asset_by_id(db: web::Data<DatabaseConnection>, path: web::Path<i32>
                 if let Some(val) = obj.remove("cad_drawing_filename") { obj.insert("cadDrawingFilename".to_string(), val); }
                 if let Some(val) = obj.remove("unit_cost") { obj.insert("unitCost".to_string(), val); }
                 if let Some(val) = obj.remove("product_url") { obj.insert("productUrl".to_string(), val); }
+                // Asset value for the Edit-Asset panel; omitted when the roll-up errs.
+                if let Some(val) = values.get(&id) {
+                    obj.insert("rolledUpCost".to_string(), serde_json::to_value(val.total).unwrap_or_default());
+                    obj.insert("unpricedCount".to_string(), json!(val.unpriced_count));
+                }
             }
             Ok(HttpResponse::Ok().json(json!({"status": "success", "data": data})))
         }

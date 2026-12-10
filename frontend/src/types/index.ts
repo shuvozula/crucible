@@ -30,6 +30,10 @@ export interface AssetFull extends Asset {
   productUrl?: string;
   /** Original filename of the uploaded CAD drawing (Make assets). */
   cadDrawingFilename?: string;
+  /** Rolled-up BOM cost, or the purchased unit cost; absent when the asset has neither. */
+  rolledUpCost?: number | string | null;
+  /** Unpriced lines behind the cost — the figure is then a lower bound. */
+  unpricedCount?: number | null;
 }
 
 export interface BOMItem {

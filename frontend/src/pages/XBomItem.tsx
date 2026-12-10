@@ -3,9 +3,10 @@ import { api, moduleNavigator } from '../services/api';
 import { useDialog } from '../components/dialog';
 import SearchSelect from '../components/SearchSelect';
 import DataPage from './DataPage';
+import { formatMoney, formatPrice } from '../utils/money';
 
 interface XBomItemProps {
-  bom: { id: number; name?: string; version: string; description?: string | null; status?: string; asset_id?: number | null };
+  bom: { id: number; name?: string; version: string; description?: string | null; status?: string; asset_id?: number | null; rolled_up_cost?: number | string | null; unpriced_count?: number | null; direct_cost?: number | string | null; direct_unpriced?: number | null };
   onBack: () => void;
 }
 
@@ -30,6 +31,7 @@ const itemColumns = [
   'sequence_number',
   'component',
   'quantity',
+  'unit_price',
   'unit_of_measure',
   'bom_level',
   'reference_designator',
@@ -111,8 +113,7 @@ const XBomItemForm: React.FC<{
     const payload: Record<string, unknown> = {
       xbom_id: bomId,
       component_asset_id: form.componentAssetId,
-      // quantity must be a JSON string — the handler reads it with as_str().
-      quantity: String(form.quantity),
+      quantity: form.quantity,
       unit_of_measure_id: form.unitOfMeasureId,
       bom_level: BOM_LEVEL_DB[form.bomLevel] ?? form.bomLevel,
       sequence_number: form.sequenceNumber,
@@ -185,7 +186,8 @@ const XBomItemForm: React.FC<{
             <label className={labelClass}>Quantity</label>
             <input
               type="number"
-              step="any"
+              step="1"
+              min="1"
               value={form.quantity}
               onChange={(e) => setForm((p) => ({ ...p, quantity: Number(e.target.value) }))}
               className={inputClass}
@@ -243,6 +245,19 @@ const XBomItemForm: React.FC<{
               className={inputClass}
             />
           </div>
+
+          {/* Display-only: the chosen asset's unit cost — never submitted. */}
+          {form.componentAssetId != null && (
+            <div>
+              <label className={labelClass}>Unit Cost</label>
+              <input
+                type="text"
+                readOnly
+                value={formatPrice(selectedAsset?.unitCost)}
+                className={`${inputClass} opacity-60 cursor-default`}
+              />
+            </div>
+          )}
 
           <div className="md:col-span-2">
             <label className={labelClass}>Notes</label>
@@ -431,6 +446,12 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
         const asset = assets.find((a) => a.id === item.component_asset_id);
         return <span>{asset ? `${asset.assetCode} — ${asset.name}` : '—'}</span>;
       }
+      // Derived, not stored: the component asset's own unit cost; formatPrice
+      // answers "?" when the asset is missing or unpriced.
+      case 'unit_price': {
+        const asset = assets.find((a) => a.id === item.component_asset_id);
+        return <span>{formatPrice(asset?.unitCost)}</span>;
+      }
       case 'unit_of_measure': {
         const uom = uoms.find((u) => u.id === item.unit_of_measure_id);
         return <span>{uom?.code ?? '—'}</span>;
@@ -496,72 +517,89 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
         </div>
       )}
 
-      <form id="xbom-fields" onSubmit={handleUpdateBom} className="max-w-3xl">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="md:col-span-2">
-            <label className={labelClass}>Subject Asset</label>
-            <SearchSelect
-              selectedLabel={subjectAssetLabel}
-              onClear={() => setBomForm((p) => ({ ...p, assetId: null }))}
-              // One BOM per asset: only assets no BOM has claimed are offered.
-              // Clearing detaches this one and frees its asset back to the pool.
-              fetchQuery={(q) => api.assets.getAvailable(q).then((data) =>
-                (Array.isArray(data) ? data : []).slice(0, 20).map((a: any) => ({
-                  id: a.id as number,
-                  label: `${a.assetCode} — ${a.name}`,
-                })),
-              )}
-              onSelect={(o) => setBomForm((p) => ({ ...p, assetId: o.id }))}
-              placeholder={subjectAssetLabel ? 'Move to another unclaimed asset…' : 'Search unclaimed assets…'}
-            />
-          </div>
+      {/* First row: BOM fields left, status panel right — the same split as Edit-Asset. */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:items-start">
+        <form id="xbom-fields" onSubmit={handleUpdateBom} className="min-w-0">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="md:col-span-2">
+              <label className={labelClass}>Subject Asset</label>
+              <SearchSelect
+                selectedLabel={subjectAssetLabel}
+                onClear={() => setBomForm((p) => ({ ...p, assetId: null }))}
+                // One BOM per asset: only assets no BOM has claimed are offered.
+                // Clearing detaches this one and frees its asset back to the pool.
+                fetchQuery={(q) => api.assets.getAvailable(q).then((data) =>
+                  (Array.isArray(data) ? data : []).slice(0, 20).map((a: any) => ({
+                    id: a.id as number,
+                    label: `${a.assetCode} — ${a.name}`,
+                  })),
+                )}
+                onSelect={(o) => setBomForm((p) => ({ ...p, assetId: o.id }))}
+                placeholder={subjectAssetLabel ? 'Move to another unclaimed asset…' : 'Search unclaimed assets…'}
+              />
+            </div>
 
-          <div className="md:col-span-2">
-            <label className={labelClass}>Name *</label>
-            <input
-              type="text"
-              value={bomForm.name}
-              onChange={(e) => setBomForm((p) => ({ ...p, name: e.target.value }))}
-              className={inputClass}
-              required
-            />
-          </div>
+            <div className="md:col-span-2">
+              <label className={labelClass}>Name *</label>
+              <input
+                type="text"
+                value={bomForm.name}
+                onChange={(e) => setBomForm((p) => ({ ...p, name: e.target.value }))}
+                className={inputClass}
+                required
+              />
+            </div>
 
-          <div>
-            <label className={labelClass}>Version</label>
-            <input
-              type="text"
-              value={bomForm.version}
-              onChange={(e) => setBomForm((p) => ({ ...p, version: e.target.value }))}
-              className={inputClass}
-              required
-            />
-          </div>
+            <div>
+              <label className={labelClass}>Version</label>
+              <input
+                type="text"
+                value={bomForm.version}
+                onChange={(e) => setBomForm((p) => ({ ...p, version: e.target.value }))}
+                className={inputClass}
+                required
+              />
+            </div>
 
-          <div>
-            <label className={labelClass}>Status</label>
-            <select
-              value={bomForm.status}
-              onChange={(e) => setBomForm((p) => ({ ...p, status: e.target.value }))}
-              className={inputClass}
-            >
-              {statuses.map((s) => (
-                <option key={s.key} value={s.key}>{s.label}</option>
-              ))}
-            </select>
-          </div>
+            <div>
+              <label className={labelClass}>Status</label>
+              <select
+                value={bomForm.status}
+                onChange={(e) => setBomForm((p) => ({ ...p, status: e.target.value }))}
+                className={inputClass}
+              >
+                {statuses.map((s) => (
+                  <option key={s.key} value={s.key}>{s.label}</option>
+                ))}
+              </select>
+            </div>
 
-          <div className="md:col-span-2">
-            <label className={labelClass}>Description</label>
-            <input
-              type="text"
-              value={bomForm.description}
-              onChange={(e) => setBomForm((p) => ({ ...p, description: e.target.value }))}
-              className={inputClass}
-            />
+            <div className="md:col-span-2">
+              <label className={labelClass}>Description</label>
+              <input
+                type="text"
+                value={bomForm.description}
+                onChange={(e) => setBomForm((p) => ({ ...p, description: e.target.value }))}
+                className={inputClass}
+              />
+            </div>
           </div>
-        </div>
-      </form>
+        </form>
+
+        {/* Status panel — the direct items cost for now; more status content lands here later. */}
+        <aside className="w-full min-w-0 rounded-lg border border-[#27272a] bg-[#1c1c1f] p-5">
+          <h3 className="text-sm font-semibold text-[#e4e4e7]">Status</h3>
+          <div className="text-[10px] uppercase text-[#71717a] mt-4">Items Cost</div>
+          <div className="text-3xl font-semibold text-[#34d399] mt-1">
+            {formatMoney(bom.direct_cost, bom.direct_unpriced)}
+          </div>
+          {(bom.direct_unpriced ?? 0) > 0 && (
+            <p className="text-xs text-[#a1a1aa] mt-2">
+              {bom.direct_unpriced} unpriced — the real cost can only grow
+            </p>
+          )}
+        </aside>
+      </div>
 
       {/* Items panel */}
       <div className="mt-6 border border-[#27272a] rounded-lg overflow-hidden">
