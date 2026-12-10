@@ -19,6 +19,10 @@ interface XbomRow {
   asset_name?: string | null;
   /** Line-item count, resolved server-side on the list endpoint. */
   item_count?: number | null;
+  /** Recursive subtree cost and the unpriced leaves it is missing; omitted
+   *  server-side on cost failure or for unclaimed BOMs. */
+  rolled_up_cost?: number | string | null;
+  unpriced_count?: number | null;
   created_at?: string;
   updated_at?: string;
 }

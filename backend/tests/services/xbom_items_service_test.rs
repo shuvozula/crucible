@@ -1,17 +1,69 @@
 //! Integration tests for xbom_items_service module
 //!
-//! Tests all CRUD operations with the database using transaction isolation.
+//! Tests all CRUD operations against a fresh migrated database per test.
+//! Every test is self-contained: it creates its own asset and BOM fixtures and
+//! uses the returned ids, so no test depends on seed rows.
 
+use chrono::Utc;
 use rstest::*;
 use crate::common::{test_db, TestDb};
-use rust_decimal::Decimal;
 
 #[cfg(test)]
 mod xbom_items_service_tests {
     use super::*;
-    use crucible_backend::models::{assets, xbom_items, xbom_items::BOMLevel, xboms};
-    use crucible_backend::services::xbom_items_service;
+    use crucible_backend::models::{assets, assets::AssetStatus, xbom_items, xbom_items::BOMLevel, xboms};
+    use crucible_backend::models::xboms::XbomStatus;
+    use crucible_backend::services::{assets_service, xbom_items_service, xboms_service};
     use sea_orm::{ActiveValue, IntoActiveModel, ModelTrait};
+
+    /// Minimal asset fixture — mirrors assets_api_test.rs's helper.
+    fn fixture_asset(asset_code: &str, name: &str) -> assets::ActiveModel {
+        let now = Utc::now().naive_utc();
+        assets::ActiveModel {
+            id: ActiveValue::NotSet,
+            asset_code: ActiveValue::Set(asset_code.to_string()),
+            name: ActiveValue::Set(name.to_string()),
+            product_id: ActiveValue::NotSet,
+            description: ActiveValue::NotSet,
+            category: ActiveValue::NotSet,
+            unit_of_measure_id: ActiveValue::Set(1),
+            weight: ActiveValue::NotSet,
+            dimensions: ActiveValue::NotSet,
+            status: ActiveValue::Set(AssetStatus::DesignDraft),
+            procurement_type: Default::default(),
+            vendor_id: ActiveValue::NotSet,
+            version_id: ActiveValue::NotSet,
+            cad_drawing: ActiveValue::NotSet,
+            cad_drawing_filename: ActiveValue::NotSet,
+            unit_cost: ActiveValue::NotSet,
+            product_url: ActiveValue::NotSet,
+            created_at: ActiveValue::Set(now),
+            updated_at: ActiveValue::Set(now),
+        }
+    }
+
+    /// Unclaimed-BOM fixture — claiming() style from xboms_service_test.rs.
+    fn fixture_bom(name: &str) -> xboms::ActiveModel {
+        let now = Utc::now().naive_utc();
+        let model = xboms::Model {
+            id: 0,
+            asset_id: None,
+            product_id: None,
+            version: "1.0".to_string(),
+            name: name.to_string(),
+            description: None,
+            effective_date: None,
+            status: XbomStatus::Draft,
+            created_by: None,
+            created_at: now,
+            updated_at: now,
+        };
+        let mut active = model.into_active_model();
+        active.id = ActiveValue::NotSet;
+        active.created_at = ActiveValue::NotSet;
+        active.updated_at = ActiveValue::NotSet;
+        active
+    }
 
     #[rstest]
     #[tokio::test]
@@ -50,11 +102,25 @@ mod xbom_items_service_tests {
         let test_db = test_db.await;
         let db = &test_db.db;
 
+        // Own fixtures: the item points at our BOM and our component assets.
+        let component_a = assets_service::create_asset(db, &fixture_asset("XBOM-ITEM-A", "Component A"))
+            .await
+            .expect("Failed to create fixture asset");
+        let component_b = assets_service::create_asset(db, &fixture_asset("XBOM-ITEM-B", "Component B"))
+            .await
+            .expect("Failed to create fixture asset");
+        let bom_1 = xboms_service::create_xbom(db, &fixture_bom("Fixture BOM 1"))
+            .await
+            .expect("Failed to create fixture BOM");
+        let bom_2 = xboms_service::create_xbom(db, &fixture_bom("Fixture BOM 2"))
+            .await
+            .expect("Failed to create fixture BOM");
+
         let mut model = xbom_items::Model {
             id: 1,
-            xbom_id: 1,
-            component_asset_id: Some(1),
-            quantity: Decimal::from(100),
+            xbom_id: bom_1.id,
+            component_asset_id: Some(component_a.id),
+            quantity: 100,
             unit_of_measure_id: Some(1),
             bom_level: BOMLevel::FinalProduct,
             sequence_number: Some(1),
@@ -69,14 +135,14 @@ mod xbom_items_service_tests {
         let item = xbom_items_service::create_xbom_item(db, &active_model)
             .await
             .expect("Failed to create xbom item");
-        assert_eq!(item.xbom_id, 1);
-        assert_eq!(item.quantity, Decimal::from(100));
+        assert_eq!(item.xbom_id, bom_1.id);
+        assert_eq!(item.quantity, 100);
         assert_eq!(item.unit_of_measure_id, Some(1));
 
         // Exercise both `Related` implementations in `models/xbom_items.rs`
-        // The item's xbom_id: 1 matches the first seeded BOM (version '1.0').
+        // The item points at the fixture BOM created above.
         assert!(item.find_related(xboms::Entity).all(db).await.unwrap().len() == 1);
-        // The xbom item model has component_asset_id: Some(1), matching seed asset ASSET-001 (id=1).
+        // The item's component_asset_id is the fixture asset created above.
         assert!(item.find_related(assets::Entity).all(db).await.unwrap().len() == 1);
 
         // Retrieve by ID
@@ -87,9 +153,9 @@ mod xbom_items_service_tests {
 
         // Update the xbom item with all fields set to valid values
         model.id = item.id;
-        model.xbom_id = 2;
-        model.component_asset_id = Some(2);
-        model.quantity = Decimal::from(150);
+        model.xbom_id = bom_2.id;
+        model.component_asset_id = Some(component_b.id);
+        model.quantity = 150;
         model.unit_of_measure_id = Some(2);
         model.bom_level = BOMLevel::SubAssembly;
         model.sequence_number = Some(2);
@@ -109,9 +175,9 @@ mod xbom_items_service_tests {
             .expect("Failed to update xbom item");
         assert!(updated.is_some());
         let updated_item = updated.unwrap();
-        assert_eq!(updated_item.xbom_id, 2);
-        assert_eq!(updated_item.component_asset_id, Some(2));
-        assert_eq!(updated_item.quantity, Decimal::from(150));
+        assert_eq!(updated_item.xbom_id, bom_2.id);
+        assert_eq!(updated_item.component_asset_id, Some(component_b.id));
+        assert_eq!(updated_item.quantity, 150);
         assert_eq!(updated_item.unit_of_measure_id, Some(2));
         assert_eq!(updated_item.bom_level, BOMLevel::SubAssembly);
         assert_eq!(updated_item.sequence_number, Some(2));
@@ -140,11 +206,29 @@ mod xbom_items_service_tests {
         let test_db = test_db.await;
         let db = &test_db.db;
 
+        // Own fixtures: three BOMs and two component assets, so every update
+        // below moves the item between rows this test created.
+        let component_a = assets_service::create_asset(db, &fixture_asset("XBOM-BOUND-A", "Boundary Component A"))
+            .await
+            .expect("Failed to create fixture asset");
+        let component_b = assets_service::create_asset(db, &fixture_asset("XBOM-BOUND-B", "Boundary Component B"))
+            .await
+            .expect("Failed to create fixture asset");
+        let bom_1 = xboms_service::create_xbom(db, &fixture_bom("Boundary BOM 1"))
+            .await
+            .expect("Failed to create fixture BOM");
+        let bom_2 = xboms_service::create_xbom(db, &fixture_bom("Boundary BOM 2"))
+            .await
+            .expect("Failed to create fixture BOM");
+        let bom_3 = xboms_service::create_xbom(db, &fixture_bom("Boundary BOM 3"))
+            .await
+            .expect("Failed to create fixture BOM");
+
         let model = xbom_items::Model {
             id: 1,
-            xbom_id: 1,
-            component_asset_id: Some(1),
-            quantity: Decimal::from(100),
+            xbom_id: bom_1.id,
+            component_asset_id: Some(component_a.id),
+            quantity: 100,
             unit_of_measure_id: Some(1),
             bom_level: BOMLevel::FinalProduct,
             sequence_number: Some(1),
@@ -176,18 +260,18 @@ mod xbom_items_service_tests {
         assert!(updated_no.is_some());
         let updated_no_item = updated_no.unwrap();
         // All fields should remain unchanged
-        assert_eq!(updated_no_item.xbom_id, 1);
-        assert_eq!(updated_no_item.component_asset_id, Some(1));
-        assert_eq!(updated_no_item.quantity, Decimal::from(100));
+        assert_eq!(updated_no_item.xbom_id, bom_1.id);
+        assert_eq!(updated_no_item.component_asset_id, Some(component_a.id));
+        assert_eq!(updated_no_item.quantity, 100);
         assert_eq!(updated_no_item.unit_of_measure_id, Some(1));
         assert_eq!(updated_no_item.bom_level, BOMLevel::FinalProduct);
         assert_eq!(updated_no_item.sequence_number, Some(1));
 
         // Test 2: Update with only some fields set to None/NotSet
         let mut partial_update_model = model.clone().into_active_model();
-        partial_update_model.xbom_id = ActiveValue::Set(2); // Should update to 2
-        partial_update_model.component_asset_id = ActiveValue::NotSet; // Should remain unchanged (1)
-        partial_update_model.quantity = ActiveValue::Set(Decimal::from(200)); // Should update to 200
+        partial_update_model.xbom_id = ActiveValue::Set(bom_2.id); // Should update
+        partial_update_model.component_asset_id = ActiveValue::NotSet; // Should remain unchanged
+        partial_update_model.quantity = ActiveValue::Set(200); // Should update to 200
         partial_update_model.unit_of_measure_id = ActiveValue::NotSet; // Should remain unchanged (1)
         partial_update_model.bom_level = ActiveValue::Set(BOMLevel::Part); // Should update to Part
         partial_update_model.sequence_number = ActiveValue::NotSet; // Should remain unchanged (1)
@@ -198,9 +282,9 @@ mod xbom_items_service_tests {
             .expect("Failed to update with partial changes");
         assert!(updated_partial.is_some());
         let updated_partial_item = updated_partial.unwrap();
-        assert_eq!(updated_partial_item.xbom_id, 2);
-        assert_eq!(updated_partial_item.component_asset_id, Some(1)); // Should remain unchanged
-        assert_eq!(updated_partial_item.quantity, Decimal::from(200));
+        assert_eq!(updated_partial_item.xbom_id, bom_2.id);
+        assert_eq!(updated_partial_item.component_asset_id, Some(component_a.id)); // Should remain unchanged
+        assert_eq!(updated_partial_item.quantity, 200);
         assert_eq!(updated_partial_item.unit_of_measure_id, Some(1)); // Should remain unchanged
         assert_eq!(updated_partial_item.bom_level, BOMLevel::Part);
         assert_eq!(updated_partial_item.sequence_number, Some(1)); // Should remain unchanged
@@ -208,9 +292,9 @@ mod xbom_items_service_tests {
 
         // Test 3: Update with all fields set to valid values
         let mut full_update_model = model.clone().into_active_model();
-        full_update_model.xbom_id = ActiveValue::Set(3);
-        full_update_model.component_asset_id = ActiveValue::Set(Some(3));
-        full_update_model.quantity = ActiveValue::Set(Decimal::from(300));
+        full_update_model.xbom_id = ActiveValue::Set(bom_3.id);
+        full_update_model.component_asset_id = ActiveValue::Set(Some(component_b.id));
+        full_update_model.quantity = ActiveValue::Set(300);
         full_update_model.unit_of_measure_id = ActiveValue::Set(Some(3));
         full_update_model.bom_level = ActiveValue::Set(BOMLevel::Part);
         full_update_model.sequence_number = ActiveValue::Set(Some(4));
@@ -221,9 +305,9 @@ mod xbom_items_service_tests {
             .expect("Failed to update with full changes");
         assert!(updated_full.is_some());
         let updated_full_item = updated_full.unwrap();
-        assert_eq!(updated_full_item.xbom_id, 3);
-        assert_eq!(updated_full_item.component_asset_id, Some(3));
-        assert_eq!(updated_full_item.quantity, Decimal::from(300));
+        assert_eq!(updated_full_item.xbom_id, bom_3.id);
+        assert_eq!(updated_full_item.component_asset_id, Some(component_b.id));
+        assert_eq!(updated_full_item.quantity, 300);
         assert_eq!(updated_full_item.unit_of_measure_id, Some(3));
         assert_eq!(updated_full_item.bom_level, BOMLevel::Part);
         assert_eq!(updated_full_item.sequence_number, Some(4));

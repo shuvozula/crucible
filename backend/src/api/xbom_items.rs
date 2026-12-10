@@ -1,8 +1,6 @@
 use actix_web::{web, HttpResponse, Result};
-use rust_decimal::Decimal;
 use sea_orm::{ActiveValue, DatabaseConnection};
 use serde_json::json;
-use std::str::FromStr;
 
 pub fn config(cfg: &mut web::ServiceConfig) {
     cfg.route("/api/xbom-items", web::get().to(get_xbom_items))
@@ -32,7 +30,7 @@ async fn create_xbom_item(db: web::Data<DatabaseConnection>, body: web::Json<ser
     let data = body.into_inner();
 
     let component_asset_id: ActiveValue<Option<i32>> = data.get("component_asset_id").and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
-    let quantity: ActiveValue<Decimal> = data.get("quantity").and_then(|v| v.as_str()).and_then(|s| Decimal::from_str(s).ok()).map(|v| ActiveValue::Set(v)).unwrap_or(ActiveValue::NotSet);
+    let quantity: ActiveValue<i32> = data.get("quantity").and_then(|v| v.as_i64().and_then(|n| i32::try_from(n).ok()).or_else(|| v.as_str().and_then(|s| s.trim().parse::<i32>().ok()))).map(ActiveValue::Set).unwrap_or(ActiveValue::NotSet);
     let unit_of_measure_id: ActiveValue<Option<i32>> = data.get("unit_of_measure_id").or_else(|| data.get("unitOfMeasureId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
     let bom_level: ActiveValue<BOMLevel> = data.get("bom_level").and_then(|v| v.as_str()).and_then(|s| std::str::FromStr::from_str(s).ok()).map(|v| ActiveValue::Set(v)).unwrap_or(ActiveValue::NotSet);
     let sequence_number: ActiveValue<Option<i32>> = data.get("sequence_number").or_else(|| data.get("sequenceNumber")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
@@ -63,7 +61,7 @@ async fn update_xbom_item(db: web::Data<DatabaseConnection>, path: web::Path<i32
     let data = body.into_inner();
 
     let component_asset_id: ActiveValue<Option<i32>> = data.get("component_asset_id").and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
-    let quantity: ActiveValue<Decimal> = data.get("quantity").and_then(|v| v.as_str()).and_then(|s| Decimal::from_str(s).ok()).map(|v| ActiveValue::Set(v)).unwrap_or(ActiveValue::NotSet);
+    let quantity: ActiveValue<i32> = data.get("quantity").and_then(|v| v.as_i64().and_then(|n| i32::try_from(n).ok()).or_else(|| v.as_str().and_then(|s| s.trim().parse::<i32>().ok()))).map(ActiveValue::Set).unwrap_or(ActiveValue::NotSet);
     let unit_of_measure_id: ActiveValue<Option<i32>> = data.get("unit_of_measure_id").or_else(|| data.get("unitOfMeasureId")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);
     let bom_level: ActiveValue<BOMLevel> = data.get("bom_level").and_then(|v| v.as_str()).and_then(|s| std::str::FromStr::from_str(s).ok()).map(|v| ActiveValue::Set(v)).unwrap_or(ActiveValue::NotSet);
     let sequence_number: ActiveValue<Option<i32>> = data.get("sequence_number").or_else(|| data.get("sequenceNumber")).and_then(|v| v.as_i64()).map(|v| ActiveValue::Set(Some(v as i32))).unwrap_or(ActiveValue::NotSet);

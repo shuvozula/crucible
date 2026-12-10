@@ -10,6 +10,7 @@ import { CATEGORY_MAP } from '../constants/categoryMap';
 import { STATUS_COLORS } from '../constants/statusColors';
 import { ASSET_CATEGORIES, ASSET_STATUSES, statusesForCategory, PROCUREMENT_TYPES } from '../constants/assetOptions';
 import { formatAuditTimestamp } from '../utils/relativeTime';
+import { formatMoney } from '../utils/money';
 
 import { AssetFull } from '../types';
 
@@ -138,7 +139,12 @@ const Assets: React.FC = () => {
     const strVal = String(value ?? '—');
     // Names run long enough to shove the rest of the row out of view.
     if (col === 'name') {
-      return <span title={strVal}>{strVal.length > 35 ? `${strVal.slice(0, 35)}...` : strVal}</span>;
+      return (
+        <span title={strVal} className="inline-flex items-baseline gap-2">
+          <span>{strVal.length > 35 ? `${strVal.slice(0, 35)}...` : strVal}</span>
+          <span className="text-xs text-[#34d399]">{formatMoney((item as any).rolledUpCost, (item as any).unpricedCount)}</span>
+        </span>
+      );
     }
     // A violet file-tree marks assets that are some BOM's subject. Hover — or a
     // tap/Tab, which focus it — reveals the BOM's name and the link to it; the
@@ -290,7 +296,7 @@ interface BomPanelProps {
  * clears `xboms.asset_id` — the BOM itself stays, free to be claimed again.
  */
 const BomPanel: React.FC<BomPanelProps> = ({ asset }) => {
-  const [boms, setBoms] = useState<Array<{ id: number; name: string; version: string; status: string; item_count?: number }>>([]);
+  const [boms, setBoms] = useState<Array<{ id: number; name: string; version: string; status: string; item_count?: number; rolled_up_cost?: number | string | null; unpriced_count?: number | null }>>([]);
   const [loading, setLoading] = useState(true);
   const [panelError, setPanelError] = useState<string | null>(null);
   const { confirm: showConfirm } = useDialog();
@@ -361,7 +367,9 @@ const BomPanel: React.FC<BomPanelProps> = ({ asset }) => {
               >
                 <span className="flex items-baseline justify-between gap-2">
                   <span className="min-w-0 truncate text-sm text-[#fafafa] group-hover/bom:text-violet-400" title={b.name}>{b.name}</span>
-                  <span className="shrink-0 text-xs text-[#a1a1aa]">{b.item_count ?? 0} items</span>
+                  <span className="shrink-0 inline-flex items-baseline gap-2 text-xs">
+                    <span className="text-[#a1a1aa]">{b.item_count ?? 0} items</span>
+                  </span>
                 </span>
                 <span className="block text-xs text-[#71717a]">v{b.version} · {b.status}</span>
               </button>
@@ -608,7 +616,9 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
           </svg>
           Back to Assets
         </button>
-        <h2 className="text-xl font-semibold text-[#fafafa]">Edit Asset</h2>
+        <h2 className="text-xl font-semibold text-[#fafafa]">
+          Edit Asset{asset.name && <span className="text-violet-400"> | {asset.name}</span>}
+        </h2>
       </div>
 
       {/* Success message */}
@@ -894,7 +904,20 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
           </button>
         </div>
       </form>
-      <BomPanel asset={asset} />
+      <div className="space-y-6">
+        <aside className="w-full min-w-0 rounded-lg border border-[#27272a] bg-[#1c1c1f] p-5">
+          <h3 className="text-sm font-semibold text-[#e4e4e7]">Rolled-up Cost</h3>
+          <div className="text-3xl font-semibold text-[#34d399] mt-4">
+            {formatMoney(asset.rolledUpCost, asset.unpricedCount)}
+          </div>
+          {(asset.unpricedCount ?? 0) > 0 && (
+            <p className="text-xs text-[#a1a1aa] mt-2">
+              {asset.unpricedCount} unpriced — the real cost can only grow
+            </p>
+          )}
+        </aside>
+        <BomPanel asset={asset} />
+      </div>
       </div>
     </div>
   );

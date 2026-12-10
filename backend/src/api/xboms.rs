@@ -83,12 +83,22 @@ async fn get_xboms(db: web::Data<DatabaseConnection>, req: HttpRequest) -> Resul
             for item in crate::services::xbom_items_service::get_all_xbom_items(&db).await.unwrap_or_default() {
                 *item_counts.entry(item.xbom_id).or_insert(0) += 1;
             }
+            // Rolled-up subtree cost per BOM, for the green dollar marker beside
+            // each name. A failure omits the keys (the UI renders "—") rather
+            // than failing the list or showing misleading zeroes.
+            let costs = crate::services::xboms_service::rolled_up_costs(&db).await.ok();
             let data: Vec<serde_json::Value> = items
                 .into_iter()
                 .map(|b| {
                     let mut row = serde_json::to_value(&b).unwrap_or_default();
                     if let Some(obj) = row.as_object_mut() {
                         obj.insert("item_count".to_string(), json!(item_counts.get(&b.id).copied().unwrap_or(0)));
+                        if let Some(cost) = costs.as_ref().and_then(|c| c.get(&b.id)) {
+                            obj.insert("rolled_up_cost".to_string(), serde_json::to_value(cost.total).unwrap_or_default());
+                            obj.insert("unpriced_count".to_string(), json!(cost.unpriced_count));
+                            obj.insert("direct_cost".to_string(), serde_json::to_value(cost.direct_cost).unwrap_or_default());
+                            obj.insert("direct_unpriced".to_string(), json!(cost.direct_unpriced));
+                        }
                         if let Some(aid) = b.asset_id {
                             if let Some((code, name)) = asset_map.get(&aid) {
                                 obj.insert("asset_code".to_string(), json!(code));
@@ -107,7 +117,20 @@ async fn get_xboms(db: web::Data<DatabaseConnection>, req: HttpRequest) -> Resul
 
 async fn get_xbom_by_id(db: web::Data<DatabaseConnection>, path: web::Path<i32>) -> Result<HttpResponse> {
     match crate::services::xboms_service::get_xbom_by_id(&db, *path).await {
-        Ok(Some(item)) => Ok(HttpResponse::Ok().json(json!({"status": "success", "data": item}))),
+        // Deep-link reloads (/boms/{id}) read the cost off this row, so the
+        // same two keys are enriched here; a cost failure omits them.
+        Ok(Some(item)) => {
+            let mut row = serde_json::to_value(&item).unwrap_or_default();
+            if let Ok(costs) = crate::services::xboms_service::rolled_up_costs(&db).await {
+                if let (Some(obj), Some(cost)) = (row.as_object_mut(), costs.get(&item.id)) {
+                    obj.insert("rolled_up_cost".to_string(), serde_json::to_value(cost.total).unwrap_or_default());
+                    obj.insert("unpriced_count".to_string(), json!(cost.unpriced_count));
+                    obj.insert("direct_cost".to_string(), serde_json::to_value(cost.direct_cost).unwrap_or_default());
+                    obj.insert("direct_unpriced".to_string(), json!(cost.direct_unpriced));
+                }
+            }
+            Ok(HttpResponse::Ok().json(json!({"status": "success", "data": row})))
+        }
         Ok(None) => Ok(HttpResponse::NotFound().json(json!({"status": "error", "message": "XBOM not found"}))),
         Err(e) => Ok(HttpResponse::InternalServerError().json(json!({"status": "error", "message": format!("Failed to fetch XBOM: {}", e)})))
     }
