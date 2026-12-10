@@ -616,7 +616,9 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
           </svg>
           Back to Assets
         </button>
-        <h2 className="text-xl font-semibold text-[#fafafa]">Edit Asset</h2>
+        <h2 className="text-xl font-semibold text-[#fafafa]">
+          Edit Asset{asset.name && <span className="text-violet-400"> | {asset.name}</span>}
+        </h2>
       </div>
 
       {/* Success message */}

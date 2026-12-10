@@ -1,5 +1,5 @@
 /**
- * Renders asset values and BOM direct costs as whole dollars ("$6,869"),
+ * Renders asset values and BOM roll-up costs with real cents ("$6,869.35"),
  * prefixed with ">" when unpriced items remain — the total is then a lower
  * bound and the real cost can only grow.
  *
@@ -14,7 +14,7 @@ export function formatMoney(value: unknown, unpricedCount?: number | null): stri
   const s = new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(n);
   return (unpricedCount ?? 0) > 0 ? `>${s}` : s;
 }
@@ -22,7 +22,8 @@ export function formatMoney(value: unknown, unpricedCount?: number | null): stri
 /**
  * Item-level prices (unit cost, line total): keeps cents ("$0.35", "$825")
  * and answers "?" for a missing price — the convention on the BOM-item pages.
- * Roll-up totals use formatMoney (whole dollars) instead.
+ * Roll-up surfaces use formatMoney instead — same cents, plus the ">"
+ * lower-bound prefix when unpriced items remain.
  */
 export function formatPrice(value: unknown): string {
   const n = value == null ? NaN : Number(value);
