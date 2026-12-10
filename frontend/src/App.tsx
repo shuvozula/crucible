@@ -12,6 +12,7 @@ import TestData from './pages/TestData';
 import UOMManagement from './pages/UOMManagement';
 import WorkInstructions from './pages/WorkInstructions';
 import UserManagement from './pages/UserManagement';
+import AssetGenealogy from './pages/AssetGenealogy';
 import { moduleNavigator } from './services/api';
 
 const MODULES: Array<{ id: string; label: string; icon: string }> = [
@@ -53,6 +54,7 @@ const App: React.FC = () => {
     switch (activePage) {
       case 'home': return <Home />;
       case 'asset': return <Assets />;
+      case 'asset-genealogy': return <AssetGenealogy />;
       case 'bom': return <BOMManagement />;
       case 'non-conformances': return <NonConformances />;
       case 'work-orders': return <WorkOrders />;

@@ -13,8 +13,9 @@ const MainLayout: React.FC<MainLayoutProps> = ({
   activeModule = 'home',
   onNavigate = () => {},
 }) => {
+  // overflow-clip (not hidden): hidden boxes stay programmatically scrollable, and a stray scroll walk can offset the shell and clip the header
   return (
-    <div className="flex flex-col h-screen bg-[#09090b] overflow-hidden">
+    <div className="flex flex-col h-screen bg-[#09090b] overflow-clip">
       {/* Top Header */}
       <Header />
 
