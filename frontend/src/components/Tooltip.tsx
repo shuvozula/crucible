@@ -4,7 +4,7 @@ interface TooltipProps {
   /** The hover/focus target. Decorative — the panel's link is the action. */
   children: React.ReactNode;
   /** Shown on hover or keyboard focus. Keep it one line: the bubble is anchored
-   *  to the trigger's upper-right and DataPage's table is an overflow-auto box. */
+   *  to the trigger's upper-right and the scrolling <main> is what clips it. */
   content: React.ReactNode;
 }
 
@@ -24,9 +24,11 @@ interface TooltipProps {
  *
  * Anchored to the trigger's upper-right (`top-1/2` + `-translate-y-full` puts the
  * bubble's bottom edge on the trigger's mid-line, to its right). Only the top half
- * rises above the trigger, which is what keeps it inside DataPage's overflow-auto
- * box: the table's own `<thead>` gives the first row ~36px of headroom, and every
- * later row has the row above it.
+ * rises above the trigger, which is what keeps it inside the scrolling `<main>`:
+ * the table's own `<thead>` gives the first row ~36px of headroom, and every later
+ * row has the row above it. DataPage's table wrapper deliberately carries no
+ * overflow — it would kill the sticky header — so `<main>` is the clipper now, and
+ * the bubble's z-50 still paints over the header's z-10.
  */
 const Tooltip: React.FC<TooltipProps> = ({ children, content }) => (
   <span className="relative inline-flex group/tip">

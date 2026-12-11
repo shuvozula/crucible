@@ -43,3 +43,15 @@ export function formatAuditTimestamp(createdRaw: unknown, updatedRaw: unknown): 
 
   return `${label} ${formatRelative(latest)}`;
 }
+
+/**
+ * The audit column's sort key: whichever of created_at / updated_at is newer,
+ * which is the row `formatAuditTimestamp` labels. The assets endpoint camelCases
+ * those two and the xboms endpoint does not, so read both spellings. The wire
+ * format is `YYYY-MM-DD HH:MM:SS`, which orders chronologically as text.
+ */
+export function auditStamp(item: any): string | null {
+  const stamps = [item.created_at ?? item.createdAt, item.updated_at ?? item.updatedAt]
+    .filter((s): s is string => typeof s === 'string' && s !== '');
+  return stamps.length ? stamps.sort().pop()! : null;
+}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ListTree } from 'lucide-react';
+import { ArrowUp, ListTree } from 'lucide-react';
 import { api, moduleNavigator } from '../services/api';
 import { useDialog } from '../components/dialog';
 import SearchSelect from '../components/SearchSelect';
@@ -706,7 +706,7 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
           <h3 className="text-sm font-semibold text-[#e4e4e7]">Status</h3>
           <div className="text-[10px] uppercase text-[#71717a] mt-4">Rolled-up Cost</div>
           <div className="text-3xl font-semibold text-[#34d399] mt-1">
-            {(bomRow.unpriced_count ?? 0) > 0 && <LowerBoundArrow />}{formatMoney(bomRow.rolled_up_cost)}
+            {(bomRow.unpriced_count ?? 0) > 0 && <ArrowUp className="inline w-[0.75em] h-[0.75em] align-baseline mr-1 text-[#f87171]" />}{formatMoney(bomRow.rolled_up_cost)}
           </div>
           {(bomRow.unpriced_count ?? 0) > 0 && (
             <p className="text-xs text-[#a1a1aa] mt-2">
@@ -716,8 +716,10 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
         </aside>
       </div>
 
-      {/* Items panel */}
-      <div className="mt-6 border border-[#27272a] rounded-lg overflow-hidden">
+      {/* Items panel. No `overflow-hidden`: it would make this a scrollport that
+          never scrolls, and DataPage's sticky header inside it would silently
+          never pin. The square corners are invisible against the page bg. */}
+      <div className="mt-6 border border-[#27272a] rounded-lg">
         <DataPage
           title="BOM Items"
           loading={loading}
@@ -727,6 +729,18 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
           columnLabels={{ sequence_number: '' }}
           items={items}
           renderCell={renderCell}
+          sortValue={(item, col) => {
+            // Columns resolved client-side, not served — sort on what the cell shows.
+            if (col === 'component') {
+              const a = assets.find((x) => x.id === item.component_asset_id);
+              return a ? `${a.assetCode} — ${a.name}` : null;
+            }
+            if (col === 'unit_of_measure') return uoms.find((u) => u.id === item.unit_of_measure_id)?.code ?? null;
+            const p = componentPrices(item);
+            if (col === 'unit_price') return p?.unit ?? null;
+            if (col === 'quantity_price') return p?.total ?? null;
+            return undefined;
+          }}
           addButtonLabel="New Item"
           onAddClick={() => moduleNavigator.navigateTo(`/boms/${bom.id}/items/new`)}
           onRowClick={(item) => moduleNavigator.navigateTo(`/boms/${bom.id}/items/${item.id}`)}

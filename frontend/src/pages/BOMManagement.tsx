@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { api, moduleNavigator } from '../services/api';
 import DataPage from './DataPage';
 import XBomItem, { inputClass, labelClass, backButtonClass, backArrow } from './XBomItem';
-import { formatAuditTimestamp } from '../utils/relativeTime';
+import { auditStamp, formatAuditTimestamp } from '../utils/relativeTime';
 import { useDialog } from '../components/dialog';
 import Tooltip from '../components/Tooltip';
 
@@ -274,6 +274,7 @@ const BOMManagement: React.FC = () => {
       infoMessage={assetFilter !== null ? `Filtered to BOMs whose subject is asset #${assetFilter}.` : undefined}
       columns={columns}
       items={visibleItems}
+      sortValue={(item, col) => (col === 'audit' ? auditStamp(item) : undefined)}
       onSearch={setSearchQ}
       searchPlaceholder="Search by name, version or description…"
       onRowClick={(item) => moduleNavigator.navigateTo(`/boms/${(item as XbomRow).id}`)}
