@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildGenealogyForest,
+  visibleRows,
   type AssetGenealogyNode,
+  type AssetNode,
   type AssetRow,
   type BomItemRow,
   type BomRow,
@@ -130,6 +132,71 @@ describe('buildGenealogyForest', () => {
     expect(all).toHaveLength(25);
     expect(all[20].split('/')).toHaveLength(21);
     expect(all.slice(21)).toEqual(['22', '22/23', '22/23/24', '22/23/24/25']);
+  });
+});
+
+describe('node metadata passthrough', () => {
+  it('carries category, status label, vendor/version ids and BOM item count', () => {
+    const forest = buildGenealogyForest(
+      [
+        asset(1, {
+          category: 'production',
+          status: 'Work In Progress',
+          statusKey: 'work_in_progress',
+          statusShort: 'Work',
+          categoryShort: 'Production',
+          vendorId: 9,
+          versionId: 2,
+        }),
+        asset(2, { vendor_id: 3 }),
+      ],
+      [{ id: 10, asset_id: 1, item_count: 4 }],
+      [item(10, 2, 3)],
+    );
+    const root = forest[0];
+    expect(root.category).toBe('production');
+    expect(root.statusLabel).toBe('Work In Progress');
+    expect(root.statusShort).toBe('Work');
+    expect(root.categoryShort).toBe('Production');
+    expect(root.vendorId).toBe(9);
+    expect(root.versionId).toBe(2);
+    expect(root.bomItemCount).toBe(4);
+    // The walk only ever produces AssetNodes; the union's children typing needs the cast.
+    const child = root.children[0] as AssetNode;
+    // The list endpoint keeps vendor/version snake_case — both spellings read.
+    expect(child.vendorId).toBe(3);
+    // No BOM of its own → no item count.
+    expect(child.bomItemCount).toBeNull();
+    expect(child.statusLabel).toBeUndefined();
+    expect(child.statusShort).toBeUndefined();
+  });
+
+  it('leaves bomItemCount null when the BOM row omits item_count', () => {
+    const forest = buildGenealogyForest([asset(1)], [bom(10, 1)], []);
+    expect(forest[0].bomItemCount).toBeNull();
+  });
+});
+
+describe('visibleRows', () => {
+  const chain = () =>
+    buildGenealogyForest(
+      [asset(1), asset(2), asset(3)],
+      [bom(10, 1), bom(20, 2)],
+      [item(10, 2, 1), item(20, 3, 2)],
+    );
+
+  it('lists roots only when nothing is expanded, at depth 0', () => {
+    const rows = visibleRows(chain(), new Set());
+    expect(rows.map((r) => r.node.uid)).toEqual(['1']);
+    expect(rows[0].depth).toBe(0);
+  });
+
+  it('descends one level per expanded uid, skipping collapsed subtrees', () => {
+    expect(visibleRows(chain(), new Set(['1'])).map((r) => [r.node.uid, r.depth]))
+      .toEqual([['1', 0], ['1/2', 1]]);
+    const deep = visibleRows(chain(), new Set(['1', '1/2']));
+    expect(deep.map((r) => r.node.uid)).toEqual(['1', '1/2', '1/2/3']);
+    expect(deep[2].depth).toBe(2);
   });
 });
 

@@ -68,3 +68,11 @@ export const PROCUREMENT_TYPES: Array<{ key: string; label: string }> = [
   { key: 'make', label: 'Make (In-house)' },
   { key: 'outsource', label: 'Outsource (Contract Manufacturer)' },
 ];
+
+/** Bubble accents per procurement key — hues distinct from each other and
+ *  from the status (blue/amber/green) and category palettes. */
+export const PROCUREMENT_COLORS: Record<string, { text: string; bg: string }> = {
+  buy: { text: '#f472b6', bg: 'rgba(244,114,182,0.15)' },
+  make: { text: '#22d3ee', bg: 'rgba(34,211,238,0.15)' },
+  outsource: { text: '#a78bfa', bg: 'rgba(167,139,250,0.15)' },
+};

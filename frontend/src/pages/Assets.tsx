@@ -9,7 +9,9 @@ import AddAssetWizard from './AddAssetWizard';
 import AssetGenealogyTree from '../components/AssetGenealogyTree';
 import { CATEGORY_MAP } from '../constants/categoryMap';
 import { STATUS_COLORS } from '../constants/statusColors';
-import { ASSET_CATEGORIES, ASSET_STATUSES, statusesForCategory, PROCUREMENT_TYPES } from '../constants/assetOptions';
+import LabelBubble from '../components/LabelBubble';
+import LowerBoundArrow from '../components/LowerBoundArrow';
+import { ASSET_CATEGORIES, ASSET_STATUSES, statusesForCategory, PROCUREMENT_COLORS, PROCUREMENT_TYPES } from '../constants/assetOptions';
 import { formatAuditTimestamp } from '../utils/relativeTime';
 import { formatMoney } from '../utils/money';
 
@@ -145,7 +147,7 @@ const Assets: React.FC = () => {
       return (
         <span title={strVal} className="inline-flex items-baseline gap-2">
           <span>{strVal.length > 35 ? `${strVal.slice(0, 35)}...` : strVal}</span>
-          <span className="text-xs text-[#34d399]">{formatMoney((item as any).rolledUpCost, (item as any).unpricedCount)}</span>
+          <span className="text-xs text-[#34d399]">{((item as any).unpricedCount ?? 0) > 0 && <LowerBoundArrow small />}{formatMoney((item as any).rolledUpCost)}</span>
         </span>
       );
     }
@@ -190,9 +192,7 @@ const Assets: React.FC = () => {
       const catKey = strVal.toLowerCase().replace(/[\s_-]+/g, '_');
       const cat = CATEGORY_MAP[catKey];
       if (cat) {
-        return (
-          <span style={{ color: cat.text }}>{cat.label}</span>
-        );
+        return <LabelBubble label={cat.label} short={(item as any).categoryShort} color={cat} />;
       }
       return <span>{strVal}</span>;
     }
@@ -200,20 +200,13 @@ const Assets: React.FC = () => {
       const statusKey = (item as any).statusKey;
       const color = statusKey ? STATUS_COLORS[statusKey as keyof typeof STATUS_COLORS] : null;
       const label = ASSET_STATUSES.find(s => s.key === statusKey)?.label ?? strVal;
-      if (color) {
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold" style={{ color: color.text, backgroundColor: color.bg }}>
-            {label}
-          </span>
-        );
-      }
-      return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-[#60a5fa] bg-[rgba(59,130,246,0.15)]">{label}</span>;
+      return <LabelBubble label={label} short={(item as any).statusShort} color={color ?? undefined} />;
     }
     // Procurement-type: look up the label from PROCUREMENT_TYPES
     if (col === 'procurementType') {
       const ptKey = (item as any).procurementType ?? '';
       const ptLabel = PROCUREMENT_TYPES.find(pt => pt.key === ptKey)?.label ?? strVal;
-      return <span>{ptLabel}</span>;
+      return <LabelBubble label={ptLabel} color={PROCUREMENT_COLORS[ptKey]} />;
     }
     // Sentinel: DataPage detects this and delegates to defaultRenderCell
     return { __delegate: true, col, item };
@@ -912,7 +905,7 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
           <aside className="w-full min-w-0 rounded-lg border border-[#27272a] bg-[#1c1c1f] p-5">
             <h3 className="text-sm font-semibold text-[#e4e4e7]">Rolled-up Cost</h3>
             <div className="text-3xl font-semibold text-[#34d399] mt-4">
-              {formatMoney(asset.rolledUpCost, asset.unpricedCount)}
+              {(asset.unpricedCount ?? 0) > 0 && <LowerBoundArrow />}{formatMoney(asset.rolledUpCost)}
             </div>
             {(asset.unpricedCount ?? 0) > 0 && (
               <p className="text-xs text-[#a1a1aa] mt-2">

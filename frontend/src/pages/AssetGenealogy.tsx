@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { moduleNavigator } from '../services/api';
-import { backButtonClass, backArrow } from './XBomItem';
 import AssetGenealogyTree from '../components/AssetGenealogyTree';
 
 // /asset-genealogy/{id} — mirrors readAssetId in Assets.tsx: the first
@@ -25,14 +24,7 @@ const AssetGenealogy: React.FC = () => {
   return (
     <div className="p-6">
       <div className="mb-4 flex items-center gap-4">
-        <button
-          onClick={() => moduleNavigator.navigateTo(entryId != null ? `/asset/${entryId}` : '/asset')}
-          className={backButtonClass}
-        >
-          {backArrow}
-          Back to Asset
-        </button>
-        <h2 className="text-xl font-semibold text-[#fafafa]">Asset Genealogy</h2>
+        <h2 className="text-xl font-semibold text-[#fafafa]">Genealogy</h2>
       </div>
       <AssetGenealogyTree highlightId={entryId} heightClass="h-[calc(100vh-13rem)]" />
     </div>

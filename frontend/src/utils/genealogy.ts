@@ -22,10 +22,20 @@ export interface AssetNode extends AssetGenealogyNodeBase {
   id: number;
   code: string;
   name: string;
+  /** Raw status key (wire `statusKey`); `statusLabel` carries the display text. */
   status?: string;
+  statusLabel?: string;
+  /** Backend-owned short bubble labels (wire `statusShort` / `categoryShort`). */
+  statusShort?: string;
+  categoryShort?: string;
+  category?: string;
   procurementType?: string;
+  vendorId?: number;
+  versionId?: number;
   rolledUpCost?: number | string | null;
   unpricedCount?: number | null;
+  /** Component-line count of the asset's own BOM (wire `item_count`); null when it has none. */
+  bomItemCount?: number | null;
 }
 
 /** Reserved for future drawing/doc nodes — nothing produces these yet. */
@@ -44,7 +54,15 @@ export interface AssetRow {
   name?: string;
   status?: string | null;
   statusKey?: string | null;
+  statusShort?: string | null;
+  categoryShort?: string | null;
+  category?: string | null;
   procurementType?: string | null;
+  /** The list endpoint keeps these snake_case; by-id renames to camel — read both. */
+  vendorId?: number | null;
+  vendor_id?: number | null;
+  versionId?: number | null;
+  version_id?: number | null;
   rolledUpCost?: number | string | null;
   unpricedCount?: number | null;
 }
@@ -52,6 +70,7 @@ export interface AssetRow {
 export interface BomRow {
   id: number;
   asset_id?: number | null;
+  item_count?: number | null;
 }
 
 export interface BomItemRow {
@@ -76,6 +95,12 @@ export function buildGenealogyForest(
   const bomOfAsset = new Map<number, number>();
   for (const b of boms) {
     if (b.asset_id != null && !bomOfAsset.has(b.asset_id)) bomOfAsset.set(b.asset_id, b.id);
+  }
+
+  // BOM -> served item_count (the tree-table ITEMS column).
+  const itemCountOfBom = new Map<number, number>();
+  for (const b of boms) {
+    if (b.item_count != null) itemCountOfBom.set(b.id, b.item_count);
   }
 
   // BOM -> its items that name a component asset (NULL component lines skipped).
@@ -119,6 +144,7 @@ export function buildGenealogyForest(
     }
     path.pop();
     seen.add(assetId);
+    const bomId = bomOfAsset.get(assetId);
     return {
       uid,
       kind: 'asset',
@@ -126,9 +152,16 @@ export function buildGenealogyForest(
       code: a.assetCode ?? '',
       name: a.name ?? '',
       status: a.statusKey ?? a.status ?? undefined,
+      statusLabel: a.status ?? undefined,
+      statusShort: a.statusShort ?? undefined,
+      categoryShort: a.categoryShort ?? undefined,
+      category: a.category ?? undefined,
       procurementType: a.procurementType ?? undefined,
+      vendorId: a.vendorId ?? a.vendor_id ?? undefined,
+      versionId: a.versionId ?? a.version_id ?? undefined,
       rolledUpCost: a.rolledUpCost,
       unpricedCount: a.unpricedCount,
+      bomItemCount: bomId != null ? (itemCountOfBom.get(bomId) ?? null) : null,
       quantity,
       children,
     };
@@ -164,5 +197,31 @@ export function findGenealogyNode(
     if (hit) return hit;
   }
   return null;
+}
+
+export interface VisibleGenealogyRow {
+  node: AssetGenealogyNode;
+  /** Indent depth in the tree column (roots = 0). */
+  depth: number;
+}
+
+/**
+ * Flattens the forest into visible table rows — DFS order, collapsed subtrees
+ * skipped. Every row is flat so one CSS-grid template aligns columns across
+ * depths; `expanded` holds the uids whose children should show.
+ */
+export function visibleRows(
+  forest: AssetGenealogyNode[],
+  expanded: Set<string>,
+): VisibleGenealogyRow[] {
+  const out: VisibleGenealogyRow[] = [];
+  const walk = (nodes: AssetGenealogyNode[], depth: number): void => {
+    for (const n of nodes) {
+      out.push({ node: n, depth });
+      if (n.children.length > 0 && expanded.has(n.uid)) walk(n.children, depth + 1);
+    }
+  };
+  walk(forest, 0);
+  return out;
 }
 

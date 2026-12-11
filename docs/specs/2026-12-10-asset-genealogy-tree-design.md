@@ -1,5 +1,34 @@
 # Asset-Genealogy Tree — Design & Plan
 
+> **Amendment 3 (2026-12-10, post-approval, user-directed):** the Status/Category
+> emoji glyphs became `LabelBubble` bubbles (shared with the Assets table, whose
+> Status/Category/Procurement columns adopted them too): a short label with the
+> full text in the tooltip, colored from `STATUS_COLORS` / `CATEGORY_MAP`;
+> Procurement bubbles carry per-key accents (`PROCUREMENT_COLORS` — cyan/pink/
+> violet), vendor name still winning its tooltip. Short labels are **backend-owned** to prevent
+> drift: `status_short()` / `category_short()` in `models/assets.rs` (user-directed
+> map, first-word fallback otherwise) ride the `GET /api/assets` list rows as
+> `statusShort` / `categoryShort`; the frontend holds no mapping. This supersedes
+> Amendment 2's "emoji glyphs" and its "no backend changes" note (the forest walk
+> itself still needs none). The full page also dropped its "Back to Asset"
+> button; the header is just the page title ("Genealogy") — entry navigation
+> stays via row clicks and the widget's header link. Page metadata columns run
+> Procurement | Category | Status (user-directed reorder).
+
+> **Amendment 2 (2026-12-10, post-approval, user-directed):** tree-table conversion.
+> Rows became a flat CSS-grid table — a `visibleRows` flatten replaced the nested-`ul`
+> collapse, so every row shares one grid template and a collapsed level hides whole
+> rows. A sticky dim header (no vertical rules, `#27272a`/50 row separators) carries
+> metadata columns: Status + Category (emoji glyphs, full text in the tooltip),
+> Procurement (vendor name in tooltip), Version (label via `/api/asset-versions`),
+> Items (own-BOM `item_count`), and the XBomItem-mirrored price pair — Unit Price
+> (lime `#a3e635`, per-asset roll-up) and Total Price (green `#34d399`, roll-up ×
+> edge qty; roots show `—`). The `×N` quantity cell is unchanged. This reverses the
+> "no cost chips on nodes" non-goal. The Edit-Asset widget keeps a trimmed grid
+> (Asset | Unit Price | Total Price | BOM); the full page carries all columns. No
+> backend changes — vendors/versions ride the existing bulk endpoints, and asset
+> list keys are read camel/snake defensively.
+
 > **Amendment (2026-12-10, post-approval, user-directed):** the surface changed —
 > a left-aligned, expand/collapse DOM file tree replaced the free-drag React Flow
 > graph (`@xyflow/react` uninstalled; hand-rolled rows, no library). The
