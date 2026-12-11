@@ -86,6 +86,11 @@ async fn get_assets(db: web::Data<DatabaseConnection>, req: HttpRequest) -> Resu
                             let owned_label = crate::models::assets::status_label(&owned_status);
                             obj.insert("statusKey".to_string(), json!(owned_status));
                             obj.insert("status".to_string(), json!(owned_label));
+                            // Short bubble label — backend-owned so frontend can't drift.
+                            obj.insert("statusShort".to_string(), json!(crate::models::assets::status_short(&owned_status)));
+                        }
+                        if let Some(cat) = obj.get("category").and_then(|c| c.as_str()) {
+                            obj.insert("categoryShort".to_string(), json!(crate::models::assets::category_short(cat)));
                         }
                         // Rename snake_case DB columns to camelCase for the frontend
                         if let Some(val) = obj.remove("asset_code") { obj.insert("assetCode".to_string(), val); }

@@ -528,6 +528,20 @@ mod assets_api_tests {
         assert!(labels.iter().all(|l| !l.is_empty()));
     }
 
+    /// Short bubble labels are backend-owned: mapped keys plus a first-word
+    /// fallback for everything else.
+    #[rstest]
+    #[test]
+    fn test_status_and_category_short_labels() {
+        assert_eq!(assets::status_short("design_under_review"), "In Review");
+        assert_eq!(assets::status_short("released_as_prototype"), "Prototype");
+        assert_eq!(assets::status_short("completed"), "Completed");
+        assert_eq!(assets::status_short("non_conformance"), "Non-Conformance");
+        assert_eq!(assets::category_short("part_design"), "Design");
+        assert_eq!(assets::category_short("order_serialization"), "Serialization");
+        assert_eq!(assets::category_short("production"), "Production");
+    }
+
     /// Regression test for `DELETE /api/assets/{id}`.
     ///
     /// The route used to be registered a *third* time on the same

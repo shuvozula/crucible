@@ -3,6 +3,7 @@ import { ListTree } from 'lucide-react';
 import { api, moduleNavigator } from '../services/api';
 import { useDialog } from '../components/dialog';
 import SearchSelect from '../components/SearchSelect';
+import LowerBoundArrow from '../components/LowerBoundArrow';
 import DataPage from './DataPage';
 import { formatMoney, formatPrice } from '../utils/money';
 
@@ -112,8 +113,8 @@ const XBomItemForm: React.FC<{
 
   // Panel unit value: the asset's served rolledUpCost; null when unpriced (formatPrice answers "?").
   const unitNum = selectedAsset?.rolledUpCost == null ? null : Number(selectedAsset.rolledUpCost);
-  // ">" lower-bound prefix when unpriced parts nest inside the component's own BOM.
-  const lb = (selectedAsset?.unpricedCount ?? 0) > 0 ? '>' : '';
+  // Lower-bound arrow when unpriced parts nest inside the component's own BOM.
+  const lb = (selectedAsset?.unpricedCount ?? 0) > 0;
 
   // The component asset's own BOM (one per asset), resolved from the list the
   // same way Edit-Asset's BomPanel does; the link stays hidden until it lands.
@@ -320,11 +321,11 @@ const XBomItemForm: React.FC<{
               <div className="min-w-0">
                 <div className="text-[10px] uppercase text-[#71717a] mt-4">Unit Cost</div>
                 <div className="text-3xl font-semibold text-[#a3e635] mt-1">
-                  {lb}{formatPrice(selectedAsset.rolledUpCost)}
+                  {lb && <LowerBoundArrow />}{formatPrice(selectedAsset.rolledUpCost)}
                 </div>
                 <div className="text-[10px] uppercase text-[#71717a] mt-4">Total Cost</div>
                 <div className="text-2xl font-semibold text-[#34d399] mt-1">
-                  {lb}{formatPrice(unitNum == null ? null : unitNum * form.quantity)}
+                  {lb && <LowerBoundArrow />}{formatPrice(unitNum == null ? null : unitNum * form.quantity)}
                 </div>
                 {(selectedAsset.unpricedCount ?? 0) > 0 && (
                   <p className="text-xs text-[#a1a1aa] mt-2">
@@ -510,15 +511,15 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
   };
 
   // Served component figures for the price columns: the asset's roll-up (or unit
-  // cost) and qty × unit; ">" marks a lower bound when unpriced parts nest
-  // inside the component's own BOM — same convention as the Status panel.
+  // cost) and qty × unit; LowerBoundArrow marks a lower bound when unpriced
+  // parts nest inside the component's own BOM — same convention as the Status panel.
   const componentPrices = (item: any) => {
     const asset = assets.find((a) => a.id === item.component_asset_id);
     if (!asset) return null;
     const unit = asset.rolledUpCost;
     const n = unit == null ? NaN : Number(unit);
     return {
-      lb: (asset.unpricedCount ?? 0) > 0 ? '>' : '',
+      lb: (asset.unpricedCount ?? 0) > 0,
       unit,
       total: Number.isFinite(n) ? n * item.quantity : null,
     };
@@ -534,12 +535,12 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
       case 'unit_price': {
         const p = componentPrices(item);
         if (!p) return <span>—</span>;
-        return <span className="text-xs text-[#a3e635]">{p.lb}{formatPrice(p.unit)}</span>;
+        return <span className="text-xs text-[#a3e635]">{p.lb && <LowerBoundArrow small />}{formatPrice(p.unit)}</span>;
       }
       case 'quantity_price': {
         const p = componentPrices(item);
         if (!p) return <span>—</span>;
-        return <span className="text-xs text-[#34d399]">{p.lb}{formatPrice(p.total)}</span>;
+        return <span className="text-xs text-[#34d399]">{p.lb && <LowerBoundArrow small />}{formatPrice(p.total)}</span>;
       }
       case 'unit_of_measure': {
         const uom = uoms.find((u) => u.id === item.unit_of_measure_id);
@@ -700,7 +701,7 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
           <h3 className="text-sm font-semibold text-[#e4e4e7]">Status</h3>
           <div className="text-[10px] uppercase text-[#71717a] mt-4">Rolled-up Cost</div>
           <div className="text-3xl font-semibold text-[#34d399] mt-1">
-            {formatMoney(bomRow.rolled_up_cost, bomRow.unpriced_count)}
+            {(bomRow.unpriced_count ?? 0) > 0 && <LowerBoundArrow />}{formatMoney(bomRow.rolled_up_cost)}
           </div>
           {(bomRow.unpriced_count ?? 0) > 0 && (
             <p className="text-xs text-[#a1a1aa] mt-2">

@@ -21,6 +21,19 @@ const MODULES: Array<{ id: string; label: string; icon: JSX.Element }> = [
   { id: 'user-management', label: 'Users', icon: <Users className="w-5 h-5" /> },
 ];
 
+// Hub-and-spoke glyph for Genealogy: one hub, five spokes at scattered angles.
+const GENEALOGY_ICON = (
+  <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="2.5" />
+    <path d="M12 12l8.7 2.3M12 12l.8 9M12 12l-7.8 4.5M12 12l-6.9-5.8M12 12l3.1-8.5" />
+    <circle cx="20.7" cy="14.3" r="1.6" fill="currentColor" />
+    <circle cx="12.8" cy="21" r="1.6" fill="currentColor" />
+    <circle cx="4.2" cy="16.5" r="1.6" fill="currentColor" />
+    <circle cx="5.1" cy="6.2" r="1.6" fill="currentColor" />
+    <circle cx="15.1" cy="3.5" r="1.6" fill="currentColor" />
+  </svg>
+);
+
 interface SidebarProps {
   activeModule: string;
   onNavigate: (moduleId: string) => void;
@@ -57,16 +70,30 @@ const Sidebar: React.FC<SidebarProps> = ({ activeModule, onNavigate, isLanding =
       </button>
       <nav className="flex flex-col items-center w-full">
         {MODULES.map((mod) => (
-          <button
-            key={mod.id}
-            className={`w-[calc(100%-8px)] mx-auto flex items-center gap-3 min-h-[64px] py-3 px-4 text-[#71717a] hover:bg-violet-600/10 hover:text-violet-400 cursor-pointer transition-all duration-200 rounded-lg text-left ${
-              activeModule === mod.id ? 'bg-violet-600/20 text-violet-400 shadow-[0_0_12px_rgba(139,92,246,0.15)]' : ''
-            }`}
-            onClick={() => goTo(mod.id)}
-          >
-            <span className="w-5 h-5 shrink-0 flex items-center justify-center">{mod.icon}</span>
-            <span className={`text-base font-semibold text-[#a1a1aa] whitespace-nowrap transition-all duration-300 delay-150 ${pinned ? 'opacity-100' : 'w-0 overflow-hidden opacity-0 group-hover:opacity-100 group-hover:w-auto group-hover:overflow-visible'}`}>{mod.label}</span>
-          </button>
+          <React.Fragment key={mod.id}>
+            <button
+              className={`w-[calc(100%-8px)] mx-auto flex items-center gap-3 min-h-[64px] py-3 px-4 text-[#71717a] hover:bg-violet-600/10 hover:text-violet-400 cursor-pointer transition-all duration-200 rounded-lg text-left ${
+                activeModule === mod.id ? 'bg-violet-600/20 text-violet-400 shadow-[0_0_12px_rgba(139,92,246,0.15)]' : ''
+              }`}
+              onClick={() => goTo(mod.id)}
+            >
+              <span className="w-5 h-5 shrink-0 flex items-center justify-center">{mod.icon}</span>
+              <span className={`text-base font-semibold text-[#a1a1aa] whitespace-nowrap transition-all duration-300 delay-150 ${pinned ? 'opacity-100' : 'w-0 overflow-hidden opacity-0 group-hover:opacity-100 group-hover:w-auto group-hover:overflow-visible'}`}>{mod.label}</span>
+            </button>
+            {mod.id === 'asset' && (
+              // Nested child — the full genealogy page has no asset id of its own.
+              <button
+                type="button"
+                className={`relative w-[calc(100%-8px)] mx-auto flex items-center gap-3 min-h-[40px] py-1.5 pr-4 text-[#71717a] hover:bg-violet-600/10 hover:text-violet-400 cursor-pointer transition-all duration-200 rounded-lg text-left ${pinned ? 'pl-10' : 'pl-4 group-hover:pl-10'} ${
+                  activeModule === 'asset-genealogy' ? 'bg-violet-600/20 text-violet-400 shadow-[0_0_12px_rgba(139,92,246,0.15)]' : ''
+                }`}
+                onClick={() => goTo('asset-genealogy')}
+              >
+                <span className="w-5 h-5 shrink-0 flex items-center justify-center">{GENEALOGY_ICON}</span>
+                <span className={`text-sm font-medium text-[#a1a1aa] whitespace-nowrap transition-all duration-300 delay-150 ${pinned ? 'opacity-100' : 'w-0 overflow-hidden opacity-0 group-hover:opacity-100 group-hover:w-auto group-hover:overflow-visible'}`}>Genealogy</span>
+              </button>
+            )}
+          </React.Fragment>
         ))}
       </nav>
     </aside>

@@ -369,3 +369,40 @@ pub fn status_label(raw: &str) -> String {
         .unwrap_or_else(|| raw.to_string())
 }
 
+/// Short bubble label for a status key (user-directed map; keys not listed
+/// fall back to the first word of the display label).
+pub fn status_short(raw: &str) -> String {
+    let mapped = match raw {
+        "design_draft" => "Design",
+        "design_under_review" => "In Review",
+        "released_as_prototype" => "Prototype",
+        "released_to_production" => "Released",
+        "planned_scheduled" => "Planned",
+        "kitted_allocated" => "Kitted",
+        _ => "",
+    };
+    if !mapped.is_empty() {
+        return mapped.to_string();
+    }
+    status_label(raw).split(' ').next().unwrap_or("").to_string()
+}
+
+/// Short bubble label for a category key (user-directed map; keys not listed
+/// fall back to the first word of the display label).
+pub fn category_short(raw: &str) -> String {
+    let mapped = match raw {
+        "part_design" => "Design",
+        "order_serialization" => "Serialization",
+        _ => "",
+    };
+    if !mapped.is_empty() {
+        return mapped.to_string();
+    }
+    let label = categories()
+        .into_iter()
+        .find(|(k, _)| k == raw)
+        .map(|(_, l)| l)
+        .unwrap_or_else(|| raw.to_string());
+    label.split(' ').next().unwrap_or("").to_string()
+}
+
