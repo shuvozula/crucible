@@ -194,7 +194,7 @@ const XBomItemForm: React.FC<{
                   <button
                     type="button"
                     onClick={() => setForm((p) => ({ ...p, componentAssetId: undefined }))}
-                    className="shrink-0 text-[#a1a1aa] hover:text-[#f87171] transition-colors duration-150"
+                    className="shrink-0 text-red-400 hover:text-red-500 transition-colors duration-150"
                     title="Clear component asset"
                     aria-label="Clear component asset"
                   >
@@ -202,21 +202,24 @@ const XBomItemForm: React.FC<{
                   </button>
                 </div>
               )}
-              <SearchSelect
-                disabled={form.componentAssetId != null}
-                fetchQuery={(q) => api.assets.getAll(q).then((data) =>
-                  (Array.isArray(data) ? data : []).slice(0, 20).map((a: any) => ({
-                    id: a.id as number,
-                    label: `${a.assetCode} — ${a.name}`,
-                  })),
-                )}
-                onSelect={(o) => setForm((p) => ({ ...p, componentAssetId: o.id }))}
-                // shortcut: the wizard isn't routable, so this lands on the Assets
-                // list — add a ?new=1 route there when Assets gains query routing.
-                onCreate={() => moduleNavigator.navigateTo('/asset')}
-                createLabel="Create Asset"
-                placeholder={selectedAssetLabel ? 'Clear above to pick another…' : 'Search assets…'}
-              />
+              {/* Same rule as the BOM's Subject Asset picker: the search box only
+                  exists while nothing is chosen — the X above clears it. */}
+              {form.componentAssetId == null && (
+                <SearchSelect
+                  fetchQuery={(q) => api.assets.getAll(q).then((data) =>
+                    (Array.isArray(data) ? data : []).slice(0, 20).map((a: any) => ({
+                      id: a.id as number,
+                      label: `${a.assetCode} — ${a.name}`,
+                    })),
+                  )}
+                  onSelect={(o) => setForm((p) => ({ ...p, componentAssetId: o.id }))}
+                  // shortcut: the wizard isn't routable, so this lands on the Assets
+                  // list — add a ?new=1 route there when Assets gains query routing.
+                  onCreate={() => moduleNavigator.navigateTo('/asset')}
+                  createLabel="Create Asset"
+                  placeholder="Search assets…"
+                />
+              )}
             </div>
 
             <div>
@@ -626,7 +629,7 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
                   <button
                     type="button"
                     onClick={() => setBomForm((p) => ({ ...p, assetId: null }))}
-                    className="shrink-0 text-[#a1a1aa] hover:text-[#f87171] transition-colors duration-150"
+                    className="shrink-0 text-red-400 hover:text-red-500 transition-colors duration-150"
                     title="Unassign asset"
                     aria-label="Unassign asset"
                   >
@@ -634,19 +637,21 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
                   </button>
                 </div>
               )}
-              <SearchSelect
-                // One BOM per asset: only unclaimed assets are offered, and the
-                // picker locks while one is assigned — X unassigns, freeing it back.
-                disabled={bomForm.assetId != null}
-                fetchQuery={(q) => api.assets.getAvailable(q).then((data) =>
-                  (Array.isArray(data) ? data : []).slice(0, 20).map((a: any) => ({
-                    id: a.id as number,
-                    label: `${a.assetCode} — ${a.name}`,
-                  })),
-                )}
-                onSelect={(o) => setBomForm((p) => ({ ...p, assetId: o.id }))}
-                placeholder={subjectAssetLabel ? 'Unassign above to pick another…' : 'Search unclaimed assets…'}
-              />
+              {/* One BOM per asset: the picker only exists while no asset is
+                  assigned — the server narrows the pool to unclaimed assets,
+                  and the X above frees one back up. */}
+              {bomForm.assetId == null && (
+                <SearchSelect
+                  fetchQuery={(q) => api.assets.getAvailable(q).then((data) =>
+                    (Array.isArray(data) ? data : []).slice(0, 20).map((a: any) => ({
+                      id: a.id as number,
+                      label: `${a.assetCode} — ${a.name}`,
+                    })),
+                  )}
+                  onSelect={(o) => setBomForm((p) => ({ ...p, assetId: o.id }))}
+                  placeholder="Search unclaimed assets…"
+                />
+              )}
             </div>
 
             <div className="md:col-span-2">

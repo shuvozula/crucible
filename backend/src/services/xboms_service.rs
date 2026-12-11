@@ -65,29 +65,6 @@ pub async fn get_xbom_by_id(db: &DatabaseConnection, id: i32) -> Result<Option<X
 }
 
 /**
-Counts the BOMs whose subject asset is `asset_id`.
-
-Used to decide whether an asset may leave the Draft/Design stage — an asset
-past design must be the subject of at least one BOM.
-
-# Args
-* `db` - Database connection
-* `asset_id` - Asset id to check
-
-# Returns
-* `Result<u64>` - Number of XBOMs linked to this asset, or database error
-
-# Errors
-* Returns DbErr if database query fails
-*/
-pub async fn count_xboms_for_asset(db: &DatabaseConnection, asset_id: i32) -> Result<u64, DbErr> {
-    Xbom::find()
-        .filter(Column::AssetId.eq(asset_id))
-        .count(db)
-        .await
-}
-
-/**
 Finds the single BOM that owns `asset_id`, if any.
 
 Backs the 422 that stops one asset's BOM being handed to another: an asset may
