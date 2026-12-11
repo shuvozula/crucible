@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ListTree } from 'lucide-react';
+import { ArrowUp, ListTree } from 'lucide-react';
 import { api, moduleNavigator } from '../services/api';
 import { useDialog } from '../components/dialog';
 import SearchSelect from '../components/SearchSelect';
@@ -12,7 +12,7 @@ import { STATUS_COLORS } from '../constants/statusColors';
 import LabelBubble from '../components/LabelBubble';
 import LowerBoundArrow from '../components/LowerBoundArrow';
 import { ASSET_CATEGORIES, ASSET_STATUSES, statusesForCategory, PROCUREMENT_COLORS, PROCUREMENT_TYPES } from '../constants/assetOptions';
-import { formatAuditTimestamp } from '../utils/relativeTime';
+import { auditStamp, formatAuditTimestamp } from '../utils/relativeTime';
 import { formatMoney } from '../utils/money';
 
 import { AssetFull } from '../types';
@@ -224,6 +224,8 @@ const Assets: React.FC = () => {
       onSearch={setSearchQ}
       searchPlaceholder="Search by asset code or name…"
       columns={columns}
+      columnLabels={{ assetCode: 'Asset-Code', procurementType: 'Procurement' }}
+      sortValue={(item, col) => (col === 'audit' ? auditStamp(item) : undefined)}
       items={items}
       renderCell={renderAssetCell}
       extraColumns={{ audit: (item) => renderAssetCell('audit', item) as React.ReactNode }}
@@ -929,7 +931,7 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
             <div className="min-w-0">
               <h3 className="text-sm font-semibold text-[#e4e4e7]">Rolled-up Cost</h3>
               <div className="text-3xl font-semibold text-[#34d399] mt-4">
-                {(asset.unpricedCount ?? 0) > 0 && <LowerBoundArrow />}{formatMoney(asset.rolledUpCost)}
+                {(asset.unpricedCount ?? 0) > 0 && <ArrowUp className="inline w-[0.75em] h-[0.75em] align-baseline mr-1 text-[#f87171]" />}{formatMoney(asset.rolledUpCost)}
               </div>
               {(asset.unpricedCount ?? 0) > 0 && (
                 <p className="text-xs text-[#a1a1aa] mt-2">

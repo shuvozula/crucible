@@ -1,5 +1,10 @@
 import React from 'react';
+import { ChevronDown } from 'lucide-react';
 import { CATEGORY_MAP } from '../constants/categoryMap';
+import { sortRows, type SortDir } from '../utils/sort';
+
+// Sticky header cells. `bg` must match this component's root, or rows show through.
+const TH = 'sticky top-0 z-10 bg-[#18181b] text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider border-b border-[#27272a]';
 
 interface DataPageProps {
   title: string;
@@ -25,6 +30,11 @@ interface DataPageProps {
   /** Enables the search box; keystrokes are debounced before this fires. */
   onSearch?: (q: string) => void;
   searchPlaceholder?: string;
+  /** Overrides the sort value for columns whose raw field is not what should
+   *  order the list — a resolved asset name, a computed price. Return
+   *  `undefined` to fall back to `item[col]`, so only the columns you name
+   *  change behaviour. */
+  sortValue?: (item: any, col: string) => string | number | null | undefined;
 }
 
 const DataPage: React.FC<DataPageProps> = ({
@@ -49,6 +59,7 @@ const DataPage: React.FC<DataPageProps> = ({
   extraColumns,
   onSearch,
   searchPlaceholder,
+  sortValue,
 }) => {
   const [searchText, setSearchText] = React.useState('');
 
@@ -65,6 +76,20 @@ const DataPage: React.FC<DataPageProps> = ({
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchText]);
+
+  // Client-side sort. It lives here so it survives a search refetch and applies
+  // after any consumer-side narrowing of `items` (BOMManagement's asset filter).
+  const [sort, setSort] = React.useState<{ key: string; dir: SortDir } | null>(null);
+  const toggleSort = (key: string) =>
+    setSort((s) => (s?.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
+  // Every column sorts on what it renders: the row's own field, or — for columns a
+  // page resolves client-side (a price, a looked-up name) — `sortValue`.
+  const colValue = (item: any, col: string) => sortValue?.(item, col) ?? item?.[col];
+  const sortedItems = sort ? sortRows(items, (item) => colValue(item, sort.key), sort.dir) : items;
+  // One glyph rotated, not `^`/`v`: two different characters never sit level.
+  const caret = (key: string) => sort?.key === key && (
+    <ChevronDown aria-hidden className={`ml-1 inline w-3 h-3 text-violet-400 ${sort.dir === 'asc' ? 'rotate-180' : ''}`} />
+  );
 
   const renderBadge = (status: string) => {
     // Case-insensitive: some endpoints serialise enum variants as "Active".
@@ -190,31 +215,49 @@ const DataPage: React.FC<DataPageProps> = ({
         <p className="text-[#71717a] py-12 text-center">{emptyMessage}</p>
       )}
 
-      {/* Table */}
+      {/* No wrapper overflow: a scrollport that never scrolls silently kills a sticky
+          <th>, so <main> is the scrollport. border-separate keeps the th's underline
+          travelling with the cell — under border-collapse it stays behind. */}
       {!loading && items.length > 0 && (
-        <div className="overflow-auto">
-          <table className="w-full border-collapse">
+        <div>
+          <table className="w-full border-separate border-spacing-0">
             <thead>
               <tr>
                 {columns.map((col) => (
-                  <th key={col} className="text-left text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider border-b border-[#27272a] py-3 px-4">
+                  <th
+                    key={col}
+                    onClick={() => toggleSort(col)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') toggleSort(col); }}
+                    tabIndex={0}
+                    aria-sort={sort?.key === col ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className={`${TH} text-left py-3 px-4 cursor-pointer hover:text-[#e4e4e7]`}
+                  >
                     {columnLabels?.[col] ?? col.replace(/_/g, ' ')}
+                    {caret(col)}
                   </th>
                 ))}
                 {extraColumns && Object.keys(extraColumns).map(
                   (key) => extraColumns[key] && (
-                    <th key={key} className="text-left text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider border-b border-[#27272a] py-3 px-4">
+                    <th
+                      key={key}
+                      onClick={() => toggleSort(key)}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') toggleSort(key); }}
+                      tabIndex={0}
+                      aria-sort={sort?.key === key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className={`${TH} text-left py-3 px-4 cursor-pointer hover:text-[#e4e4e7]`}
+                    >
                       {typeof extraColumns[key] === 'function' ? <span /> : extraColumns[key]}
+                      {caret(key)}
                     </th>
                   )
                 )}
                 {(onRowAction || (onDelete && onEdit)) && (
-                  <th className="text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider border-b border-[#27272a] py-3 px-2 w-24" />
+                  <th className={`${TH} py-3 px-2 w-24`} />
                 )}
               </tr>
             </thead>
             <tbody>
-              {items.map((item, idx) => (
+              {sortedItems.map((item, idx) => (
                 <tr key={(item.id as number) ?? idx} onClick={() => onRowClick?.(item)} className="group cursor-pointer hover:bg-[#27272a] transition-colors duration-150">
                   {columns.map((col) => (
                     <td key={col} className="py-3 px-4 text-sm text-[#e4e4e7]">
