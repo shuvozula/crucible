@@ -283,15 +283,19 @@ const BUY_STATUS = 'planned_scheduled';
 
 interface BomPanelProps {
   asset: AssetFull;
+  /** The form's current state says this asset should own a BOM — advisory only. */
+  wantsBom: boolean;
 }
 
 /**
- * Right-hand panel on Edit-Asset: the one BOM this asset is the subject of.
- * An asset owns at most one BOM (`uq_xboms_asset_id`), so the picker greys out
- * once one is attached and only offers BOMs no asset has claimed. Unlinking
- * clears `xboms.asset_id` — the BOM itself stays, free to be claimed again.
+ * Right-hand column on Edit-Asset: the one BOM this asset is the subject of.
+ * Rendered inside the shared Rolled-up Cost card, so this is a plain column —
+ * the parent supplies the border and padding. An asset owns at most one BOM
+ * (`uq_xboms_asset_id`), so the picker is hidden once one is attached and only
+ * ever offers BOMs no asset has claimed. Unlinking clears `xboms.asset_id` —
+ * the BOM itself stays, free to be claimed again.
  */
-const BomPanel: React.FC<BomPanelProps> = ({ asset }) => {
+const BomPanel: React.FC<BomPanelProps> = ({ asset, wantsBom }) => {
   const [boms, setBoms] = useState<Array<{ id: number; name: string; version: string; status: string; item_count?: number; rolled_up_cost?: number | string | null; unpriced_count?: number | null }>>([]);
   const [loading, setLoading] = useState(true);
   const [panelError, setPanelError] = useState<string | null>(null);
@@ -336,11 +340,11 @@ const BomPanel: React.FC<BomPanelProps> = ({ asset }) => {
   };
 
   return (
-    <aside className="w-full min-w-0 rounded-lg border border-[#27272a] bg-[#1c1c1f] p-4">
+    <div className="min-w-0">
       <h3 className="text-sm font-semibold text-[#e4e4e7]">BOM</h3>
       <p className="text-xs text-[#71717a] mt-1 mb-3">
         The one BOM this asset is the subject of — an asset owns at most one.
-        Required before the asset leaves Draft/Design.
+        A purchased part usually has none; its datasheet and manuals stand in.
       </p>
 
       {panelError && <p className="mb-3 text-xs text-[#f87171]">{panelError}</p>}
@@ -348,11 +352,18 @@ const BomPanel: React.FC<BomPanelProps> = ({ asset }) => {
       {loading ? (
         <p className="text-xs text-[#71717a] mb-3">Loading…</p>
       ) : boms.length === 0 ? (
-        <p className="text-xs text-[#71717a] mb-3">No BOM linked yet.</p>
+        wantsBom ? (
+          // Advisory, not a blocker: the save goes through either way.
+          <p className="mb-3 text-xs text-[#fbbf24]">
+            No BOM linked — a {asset.assetCode} past Draft/Design should have one before it reaches production.
+          </p>
+        ) : (
+          <p className="text-xs text-[#71717a] mb-3">No BOM linked yet.</p>
+        )
       ) : (
         <ul className="space-y-2 mb-3">
           {boms.map((b) => (
-            <li key={b.id} className="flex items-start justify-between gap-2 rounded-md border border-[#3f3f46] bg-[#27272a] px-3 py-2">
+            <li key={b.id} className="flex items-center justify-between gap-2 rounded-md border border-[#3f3f46] bg-[#27272a] px-3 py-2">
               {/* The linked BOM is one click from its edit page; Unlink is a
                   sibling, so it never triggers this. */}
               <button
@@ -372,30 +383,33 @@ const BomPanel: React.FC<BomPanelProps> = ({ asset }) => {
               <button
                 type="button"
                 onClick={() => handleUnlink(b)}
-                className="shrink-0 text-xs text-[#a1a1aa] hover:text-[#f87171] transition-colors duration-150"
+                className="shrink-0 text-red-400 hover:text-red-500 transition-colors duration-150"
+                title="Unlink BOM"
+                aria-label="Unlink BOM"
               >
-                Unlink
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
               </button>
             </li>
           ))}
         </ul>
       )}
 
-      <SearchSelect
-        // One BOM per asset: the picker is dead once one is attached, and the
-        // server already narrows the pool to BOMs no asset has claimed.
-        disabled={boms.length > 0}
-        fetchQuery={(q) => api.xboms.getAvailable(q).then((data) =>
-          (Array.isArray(data) ? data : [])
-            .slice(0, 20)
-            .map((b: any) => ({ id: b.id as number, label: String(b.name), sublabel: `v${b.version}`, meta: `${b.item_count ?? 0} items` })),
-        )}
-        onSelect={(o) => setLink(o.id, asset.id)}
-        onCreate={() => moduleNavigator.navigateTo(`/boms/new?asset_id=${asset.id}`)}
-        createLabel="Create BOM"
-        placeholder={boms.length > 0 ? 'This asset already has a BOM' : 'Search unclaimed BOMs…'}
-      />
-    </aside>
+      {/* One BOM per asset: the picker only exists while the asset is unlinked —
+          the server narrows the pool to BOMs no asset has claimed. */}
+      {boms.length === 0 && (
+        <SearchSelect
+          fetchQuery={(q) => api.xboms.getAvailable(q).then((data) =>
+            (Array.isArray(data) ? data : [])
+              .slice(0, 20)
+              .map((b: any) => ({ id: b.id as number, label: String(b.name), sublabel: `v${b.version}`, meta: `${b.item_count ?? 0} items` })),
+          )}
+          onSelect={(o) => setLink(o.id, asset.id)}
+          onCreate={() => moduleNavigator.navigateTo(`/boms/new?asset_id=${asset.id}`)}
+          createLabel="Create BOM"
+          placeholder="Search unclaimed BOMs…"
+        />
+      )}
+    </div>
   );
 };
 
@@ -598,6 +612,14 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
   const inputClass = "w-full px-3 py-2 bg-[#27272a] border border-[#3f3f46] rounded-md text-[#fafafa] text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent placeholder:text-[#71717a]";
   const labelClass = "block text-sm font-medium text-[#a1a1aa] mb-1";
   const requiredLabel = (label: string) => label === 'Asset Code' || label === 'Name' ? `${label} *` : label;
+
+  // Mirrors the old backend guard, which used to 422 this save: an asset past
+  // Draft/Design should own a BOM. Buy assets are exempt — they start life in
+  // ordering, never pass through design, and legitimately have no BOM.
+  const wantsBom = form.procurementType !== 'buy'
+    && form.status !== ''
+    && form.status !== 'design_draft'
+    && form.status !== 'design_under_review';
 
   return (
     <div className="p-6">
@@ -901,20 +923,23 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
         </div>
       </form>
       <div className="space-y-6">
-        <div className="grid grid-cols-2 items-start gap-4">
-          <aside className="w-full min-w-0 rounded-lg border border-[#27272a] bg-[#1c1c1f] p-5">
-            <h3 className="text-sm font-semibold text-[#e4e4e7]">Rolled-up Cost</h3>
-            <div className="text-3xl font-semibold text-[#34d399] mt-4">
-              {(asset.unpricedCount ?? 0) > 0 && <LowerBoundArrow />}{formatMoney(asset.rolledUpCost)}
+        {/* One card, two columns: what the asset costs, and the BOM that drives it. */}
+        <aside className="min-w-0 rounded-lg border border-[#27272a] bg-[#1c1c1f] p-4">
+          <div className="grid grid-cols-2 items-start gap-4">
+            <div className="min-w-0">
+              <h3 className="text-sm font-semibold text-[#e4e4e7]">Rolled-up Cost</h3>
+              <div className="text-3xl font-semibold text-[#34d399] mt-4">
+                {(asset.unpricedCount ?? 0) > 0 && <LowerBoundArrow />}{formatMoney(asset.rolledUpCost)}
+              </div>
+              {(asset.unpricedCount ?? 0) > 0 && (
+                <p className="text-xs text-[#a1a1aa] mt-2">
+                  {asset.unpricedCount} unpriced — the real cost can only grow
+                </p>
+              )}
             </div>
-            {(asset.unpricedCount ?? 0) > 0 && (
-              <p className="text-xs text-[#a1a1aa] mt-2">
-                {asset.unpricedCount} unpriced — the real cost can only grow
-              </p>
-            )}
-          </aside>
-          <BomPanel asset={asset} />
-        </div>
+            <BomPanel asset={asset} wantsBom={wantsBom} />
+          </div>
+        </aside>
         <AssetGenealogyTree rootId={asset.id} />
       </div>
       </div>

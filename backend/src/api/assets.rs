@@ -507,21 +507,10 @@ async fn update_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>, b
         return Ok(HttpResponse::UnprocessableEntity().json(json!({"status": "error", "message": msg})));
     }
 
-    // An asset leaving the Draft/Design stage must be the subject of at least one
-    // BOM. BOMs attach through PUT /api/xboms/{id}, so the UI links first and
-    // advances second — this is the guard for everything after.
-    //
-    // Exempt: design_draft and design_under_review. Everything else, including
-    // the rest of the part_design category, counts as past design.
-    if let ActiveValue::Set(s) = &status {
-        if !matches!(s, AssetStatus::DesignDraft | AssetStatus::DesignUnderReview) {
-            match crate::services::xboms_service::count_xboms_for_asset(&db, id).await {
-                Ok(0) => return Ok(HttpResponse::UnprocessableEntity().json(json!({"status": "error", "message": "Assets past Draft/Design require at least one BOM"}))),
-                Ok(_) => {}
-                Err(e) => return Ok(HttpResponse::InternalServerError().json(json!({"status": "error", "message": format!("Failed to check BOM linkage: {}", e)}))),
-            }
-        }
-    }
+    // A BOM is no longer required to save: the Add-Asset wizard lets a Make asset
+    // skip one and gives Buy assets no BOM step at all, so blocking the save here
+    // was stricter than the rest of the app. Edit-Asset now advises instead (see
+    // the BomPanel's "no BOM linked" notice).
 
     let active_model = ActiveModel {
         id: ActiveValue::Set(id),
