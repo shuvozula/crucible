@@ -9,13 +9,14 @@ import React from 'react';
  * transparent hole; it is filled white here so the marker reads the same on
  * dark panels as on the icon's light-background rendering.
  * Inlined (no hotlink) so the bundle has no runtime dependency on Commons.
- * `small` drops the circle for text-xs cells, where the filled disc turns to
- * mush — the arrow renders bare, on a transparent ground.
+ * `small` drops the circle — the bare arrow is the app's one lower-bound
+ * marker, at every size, so the weight reads the same everywhere.
+ * `sizeClass` swaps the 1em box where a big figure would make it oversized.
  */
-const LowerBoundArrow: React.FC<{ small?: boolean }> = ({ small }) => (
+const LowerBoundArrow: React.FC<{ small?: boolean; sizeClass?: string }> = ({ small, sizeClass }) => (
   <svg
     viewBox={small ? '14 13 36 38' : '0 0 64 64'}
-    className="inline-block w-[1em] h-[1em] align-middle mr-0.5"
+    className={`inline-block align-middle mr-0.5 ${sizeClass ?? 'w-[1em] h-[1em]'}`}
     role="img"
     aria-label="Lower bound — unpriced items below; the cost can only grow"
   >

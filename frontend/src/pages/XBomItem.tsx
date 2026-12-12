@@ -1,33 +1,28 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowUp, ListTree } from 'lucide-react';
+import { ListTree } from 'lucide-react';
 import { api, moduleNavigator } from '../services/api';
 import { useDialog } from '../components/dialog';
 import SearchSelect from '../components/SearchSelect';
 import LowerBoundArrow from '../components/LowerBoundArrow';
-import DataPage from './DataPage';
+import DataPage, { renderBadge } from './DataPage';
+import LabelBubble from '../components/LabelBubble';
 import { formatMoney, formatPrice } from '../utils/money';
+import { BOM_LEVEL_COLORS, BOM_LEVEL_DB, BOM_LEVEL_LABELS } from '../constants/bomLevels';
 
 interface XBomItemProps {
   bom: { id: number; name?: string; version: string; description?: string | null; status?: string; asset_id?: number | null; rolled_up_cost?: number | string | null; unpriced_count?: number | null; direct_cost?: number | string | null; direct_unpriced?: number | null };
   onBack: () => void;
+  /** A successful BOM update — the parent refreshes its list so Back isn't stale. */
+  onUpdated: () => void;
 }
 
-// serde serialises BOMLevel's unit variants by variant name, not by the
-// snake_case `string_value` the database uses.
-const BOM_LEVEL_LABELS: Record<string, string> = {
-  FinalProduct: 'Final Product',
-  SubAssembly: 'Sub-Assembly',
-  Part: 'Part',
-};
-
-// The write path parses bom_level with FromStr, which expects the DB spelling.
-// A miss is swallowed and falls back to the column default, so posting the
-// variant name would store 'part' whatever the user picked.
-const BOM_LEVEL_DB: Record<string, string> = {
-  FinalProduct: 'final_product',
-  SubAssembly: 'sub_assembly',
-  Part: 'part',
-};
+/** Label/value row for the read-only detail views — same shape as Edit-Asset's. */
+const DetailRow: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <div>
+    <div className="block text-sm font-medium text-[#a1a1aa] mb-1">{label}</div>
+    <div className="text-sm text-[#e4e4e7] break-words">{children}</div>
+  </div>
+);
 
 const itemColumns = [
   'sequence_number',
@@ -59,13 +54,15 @@ export const backArrow = (
   </svg>
 );
 
-/** Edit page for a single BOM item. `item === null` means create. */
+/** Read-only view of a single BOM item by default — Edit flips to the form,
+ *  Update saves and returns here. `item === null` means create (opens editable). */
 const XBomItemForm: React.FC<{
   bomId: number;
   item: any | null;
   // Next free sequence number, used to prefill a brand-new item's Sequence field.
   defaultSequence?: number;
   onBack: () => void;
+  /** Refresh the parent's items + BOM row after a save. Navigation is the form's choice. */
   onSaved: () => void;
 }> = ({ bomId, item, defaultSequence, onBack, onSaved }) => {
   const [assets, setAssets] = useState<any[]>([]);
@@ -75,15 +72,39 @@ const XBomItemForm: React.FC<{
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [formErrors, setFormErrors] = useState<string | null>(null);
-  const [form, setForm] = useState({
-    componentAssetId: (item?.component_asset_id ?? undefined) as number | undefined,
-    quantity: Number(item?.quantity ?? 1),
-    unitOfMeasureId: (item?.unit_of_measure_id ?? undefined) as number | undefined,
-    bomLevel: item?.bom_level ?? 'Part',
-    sequenceNumber: (item?.sequence_number ?? defaultSequence) as number | undefined,
-    notes: item?.notes ?? '',
-    referenceDesignatorId: (item?.reference_designator_id ?? undefined) as number | undefined,
+  // Read-only is the default for an existing item; creating has no record to
+  // view, so it opens editable.
+  const [editing, setEditing] = useState(!item);
+  const [savedFlash, setSavedFlash] = useState(false);
+
+  const initFromItem = (it: any, defSeq?: number) => ({
+    componentAssetId: (it?.component_asset_id ?? undefined) as number | undefined,
+    quantity: Number(it?.quantity ?? 1),
+    unitOfMeasureId: (it?.unit_of_measure_id ?? undefined) as number | undefined,
+    bomLevel: it?.bom_level ?? 'Part',
+    sequenceNumber: (it?.sequence_number ?? defSeq) as number | undefined,
+    notes: it?.notes ?? '',
+    referenceDesignatorId: (it?.reference_designator_id ?? undefined) as number | undefined,
   });
+  const [form, setForm] = useState(() => initFromItem(item, defaultSequence));
+
+  // Back/forward between two item deep links re-targets in place: re-init and
+  // drop back to read-only, so item B's values never show in A's form.
+  useEffect(() => {
+    setForm(initFromItem(item, defaultSequence));
+    setEditing(!item);
+  }, [item?.id]);
+
+  // Cancel reverts from the served row, not the `item` prop: after a save the
+  // prop is stale until the parent's load() lands (same guard as Edit-BOM's bomRow).
+  const [servedItem, setServedItem] = useState(item);
+  useEffect(() => { setServedItem(item); }, [item]);
+
+  const handleCancel = () => {
+    setForm(initFromItem(servedItem, defaultSequence));
+    setEditing(false);
+    setFormErrors(null);
+  };
 
   useEffect(() => {
     Promise.all([
@@ -120,6 +141,11 @@ const XBomItemForm: React.FC<{
   // same way Edit-Asset's BomPanel does; the link stays hidden until it lands.
   const linkedBom = selectedAsset ? boms.find((b: any) => b.asset_id === selectedAsset.id) : null;
 
+  // Read-only row resolutions: "— None —" only when the id is truly null; a
+  // lookup list still loading (or failed) degrades to "—".
+  const detailUom = uoms.find((u) => u.id === form.unitOfMeasureId);
+  const detailDesignator = designators.find((d) => d.id === form.referenceDesignatorId);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormErrors(null);
@@ -138,10 +164,21 @@ const XBomItemForm: React.FC<{
     try {
       if (item) {
         await api.xbomItems.update(item.id, payload);
+        // Stay on the page: `form` already holds the saved values; the parent
+        // refresh keeps the items table and the BOM's cost row consistent.
+        onSaved();
+        // Keep Cancel's revert source fresh until load() lands; payload's
+        // bom_level is the DB spelling, the row model is the variant name.
+        setServedItem({ ...item, ...payload, bom_level: form.bomLevel });
+        setSaving(false);
+        setEditing(false);
+        setSavedFlash(true);
+        setTimeout(() => setSavedFlash(false), 2000);
       } else {
         await api.xbomItems.create(payload);
+        onSaved();
+        onBack();
       }
-      onSaved();
     } catch (err: unknown) {
       setFormErrors(err instanceof Error ? err.message : 'Failed to save item');
       setSaving(false);
@@ -164,9 +201,18 @@ const XBomItemForm: React.FC<{
           Back to BOM
         </button>
         <h2 className="text-xl font-semibold text-[#fafafa]">
-          {item ? 'Edit BOM Item' : 'New BOM Item'}
+          {item ? (editing ? 'Edit BOM Item' : 'BOM Item') : 'New BOM Item'}
           {selectedAsset?.name && <span className="text-violet-400"> | {selectedAsset.name}</span>}
         </h2>
+        {!editing && (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="ml-auto px-4 py-1.5 rounded-md border border-violet-500/50 text-sm font-medium text-violet-400 hover:bg-violet-500/10 hover:border-violet-500 transition-colors duration-150"
+          >
+            Edit
+          </button>
+        )}
       </div>
 
       {formErrors && (
@@ -175,8 +221,15 @@ const XBomItemForm: React.FC<{
         </div>
       )}
 
+      {savedFlash && (
+        <div className="p-4 border-l-2 border-[#10b981] bg-[rgba(16,185,129,0.06)] text-[#34d399] rounded-lg text-sm mb-4">
+          ✓ Item updated successfully!
+        </div>
+      )}
+
       {/* Fields left, cost panel right — the same split as Edit-Asset / Edit-BOM. */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:items-start">
+      {editing ? (
         <form onSubmit={handleSubmit} className="min-w-0">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
@@ -305,15 +358,53 @@ const XBomItemForm: React.FC<{
             >
               {saving ? 'Saving…' : item ? 'Update Item' : 'Create Item'}
             </button>
+            {/* Edit mode reverts to read-only; create mode has nothing to revert to. */}
             <button
               type="button"
-              onClick={onBack}
-              className="px-4 py-2 text-sm text-[#a1a1aa] hover:text-[#fafafa] transition-colors duration-150"
+              onClick={item ? handleCancel : onBack}
+              disabled={saving}
+              className="px-4 py-2 text-sm text-[#a1a1aa] hover:text-[#fafafa] transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Cancel
             </button>
           </div>
         </form>
+      ) : (
+        <div className="min-w-0">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <DetailRow label="Component Asset">
+              {form.componentAssetId == null ? '— None —' : selectedAsset ? (
+                <button
+                  type="button"
+                  onClick={() => moduleNavigator.navigateTo(`/asset/${form.componentAssetId}`)}
+                  className="text-left text-violet-400 hover:text-violet-300 transition-colors duration-150"
+                  title="Open this asset's edit page"
+                >
+                  {selectedAssetLabel}
+                </button>
+              ) : selectedAssetLabel}
+            </DetailRow>
+            <DetailRow label="Quantity">{form.quantity}</DetailRow>
+            <DetailRow label="Unit of Measure">
+              {detailUom ? `${detailUom.code} — ${detailUom.name}` : form.unitOfMeasureId == null ? '— None —' : '—'}
+            </DetailRow>
+            <DetailRow label="BOM Level">
+              <LabelBubble
+                label={BOM_LEVEL_LABELS[form.bomLevel] ?? form.bomLevel}
+                short={BOM_LEVEL_LABELS[form.bomLevel] ?? form.bomLevel}
+                color={BOM_LEVEL_COLORS[form.bomLevel]}
+              />
+            </DetailRow>
+            <DetailRow label="Reference Designator">
+              {detailDesignator ? `${detailDesignator.designator_code} (${detailDesignator.category})` : form.referenceDesignatorId == null ? '— None —' : '—'}
+            </DetailRow>
+            <DetailRow label="Sequence Number">{form.sequenceNumber ?? '—'}</DetailRow>
+            <div className="md:col-span-2">
+              <DetailRow label="Notes">{form.notes || '—'}</DetailRow>
+            </div>
+          </div>
+        </div>
+      )}
 
         {/* Cost panel — unit = the asset's served rolledUpCost (bigger, lime);
             total = quantity × unit (green). Mirrors the Edit-Asset panel. */}
@@ -324,11 +415,11 @@ const XBomItemForm: React.FC<{
               <div className="min-w-0">
                 <div className="text-[10px] uppercase text-[#71717a] mt-4">Unit Cost</div>
                 <div className="text-3xl font-semibold text-[#a3e635] mt-1">
-                  {lb && <LowerBoundArrow />}{formatPrice(selectedAsset.rolledUpCost)}
+                  {lb && <LowerBoundArrow small />}{formatPrice(selectedAsset.rolledUpCost)}
                 </div>
                 <div className="text-[10px] uppercase text-[#71717a] mt-4">Total Cost</div>
                 <div className="text-2xl font-semibold text-[#34d399] mt-1">
-                  {lb && <LowerBoundArrow />}{formatPrice(unitNum == null ? null : unitNum * form.quantity)}
+                  {lb && <LowerBoundArrow small />}{formatPrice(unitNum == null ? null : unitNum * form.quantity)}
                 </div>
                 {(selectedAsset.unpricedCount ?? 0) > 0 && (
                   <p className="text-xs text-[#a1a1aa] mt-2">
@@ -358,7 +449,7 @@ const XBomItemForm: React.FC<{
   );
 };
 
-const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
+const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack, onUpdated }) => {
   const [items, setItems] = useState<any[]>([]);
   const [assets, setAssets] = useState<any[]>([]);
   const [uoms, setUoms] = useState<any[]>([]);
@@ -366,17 +457,28 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
   const [error, setError] = useState<string | null>(null);
 
   const [statuses, setStatuses] = useState<Array<{ key: string; label: string }>>([]);
-  const [bomForm, setBomForm] = useState({
-    name: bom.name ?? '',
-    version: bom.version,
-    description: bom.description ?? '',
+  // Read-only is the default — a row click lands here; Edit flips to the form.
+  const [editing, setEditing] = useState(false);
+
+  const initFromBom = (b: XBomItemProps['bom']) => ({
+    name: b.name ?? '',
+    version: b.version,
+    description: b.description ?? '',
     // The list endpoint serialises the enum by variant name ("Active"); the
     // dropdown keys are the DB spelling ("active").
-    status: (bom.status ?? '').toLowerCase(),
+    status: (b.status ?? '').toLowerCase(),
     // The asset this BOM belongs to. An asset owns at most one BOM, so this is
     // a single slot rather than a list.
-    assetId: bom.asset_id ?? null,
+    assetId: b.asset_id ?? null,
   });
+  const [bomForm, setBomForm] = useState(() => initFromBom(bom));
+
+  // A re-targeted BOM (deep link, back/forward) re-inits the form and always
+  // opens read-only.
+  useEffect(() => {
+    setBomForm(initFromBom(bom));
+    setEditing(false);
+  }, [bom.id]);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [bomErrors, setBomErrors] = useState<string | null>(null);
@@ -395,6 +497,20 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
   const subjectAssetLabel = bomForm.assetId == null
     ? null
     : subjectAsset ? `${subjectAsset.assetCode} — ${subjectAsset.name}` : `Asset #${bomForm.assetId}`;
+
+  // The detail view resolves off the served row, not the editable form state.
+  const detailSubject = assets.find((a: any) => a.id === bomRow.asset_id);
+  const detailSubjectLabel = bomRow.asset_id == null
+    ? null
+    : detailSubject ? `${detailSubject.assetCode} — ${detailSubject.name}` : `Asset #${bomRow.asset_id}`;
+
+  const handleCancel = () => {
+    // Revert from the served row, not the `bom` prop: after a save the prop is
+    // stale until the parent's refresh lands.
+    setBomForm(initFromBom(bomRow));
+    setEditing(false);
+    setBomErrors(null);
+  };
 
   // Item editor route key ('new' or an item id) from the URL; null = items list.
   const [itemKey, setItemKey] = useState<string | null>(parseItemKey());
@@ -472,7 +588,7 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
     setBomErrors(null);
     setSaving(true);
     try {
-      await api.xboms.update(bom.id, {
+      const updated = await api.xboms.update(bom.id, {
         name: bomForm.name,
         version: bomForm.version,
         description: bomForm.description,
@@ -482,8 +598,15 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
         // exempts this BOM from its own ownership check.
         asset_id: bomForm.assetId,
       });
+      // Stay on the page: refetch for server-normalized values; if the refetch fails,
+      // the PUT's own row (spread over the stale row) keeps saved values winning.
+      const fresh = await api.xboms.getById(bom.id).catch(() => null);
+      setBomRow({ ...bomRow, ...((fresh as any) ?? (updated as any)) });
+      onUpdated();
+      setSaving(false);
+      setEditing(false);
       setSaved(true);
-      setTimeout(onBack, 1200);
+      setTimeout(() => setSaved(false), 2000);
     } catch (err: unknown) {
       setBomErrors(err instanceof Error ? err.message : 'Failed to update BOM');
       setSaving(false);
@@ -549,8 +672,11 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
         const uom = uoms.find((u) => u.id === item.unit_of_measure_id);
         return <span>{uom?.code ?? '—'}</span>;
       }
-      case 'bom_level':
-        return <span>{BOM_LEVEL_LABELS[item.bom_level] ?? item.bom_level ?? '—'}</span>;
+      case 'bom_level': {
+        if (item.bom_level == null) return <span>—</span>;
+        const label = BOM_LEVEL_LABELS[item.bom_level] ?? item.bom_level;
+        return <LabelBubble label={label} short={label} color={BOM_LEVEL_COLORS[item.bom_level]} />;
+      }
       default:
         return <span>{String(item[col] ?? '—')}</span>;
     }
@@ -573,7 +699,9 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
         // Next free sequence number for a brand-new item (max existing + 1).
         defaultSequence={items.reduce((m, i) => Math.max(m, i.sequence_number ?? 0), 0) + 1}
         onBack={() => moduleNavigator.navigateTo(`/boms/${bom.id}`)}
-        onSaved={() => { moduleNavigator.navigateTo(`/boms/${bom.id}`); load(); refreshBomRow(); }}
+        // Refresh only — the form decides where navigation goes (create lands
+        // back on the items list; update stays on the item's read-only view).
+        onSaved={() => { load(); refreshBomRow(); }}
       />
     );
   }
@@ -586,10 +714,19 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
           Back to BOMs
         </button>
         <h2 className="text-xl font-semibold text-[#fafafa]">
-          Edit BOM
-          {bom.name && <span className="text-violet-400"> | {bom.name}</span>}
-          <span className="text-violet-600"> | {bom.version}</span>
+          {editing ? 'Edit BOM' : 'BOM'}
+          {bomRow.name && <span className="text-violet-400"> | {bomRow.name}</span>}
+          <span className="text-violet-600"> | {bomRow.version}</span>
         </h2>
+        {!editing && (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="ml-auto px-4 py-1.5 rounded-md border border-violet-500/50 text-sm font-medium text-violet-400 hover:bg-violet-500/10 hover:border-violet-500 transition-colors duration-150"
+          >
+            Edit
+          </button>
+        )}
       </div>
 
       {saved && (
@@ -612,6 +749,7 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
 
       {/* First row: BOM fields left, status panel right — the same split as Edit-Asset. */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:items-start">
+      {editing ? (
         <form id="xbom-fields" onSubmit={handleUpdateBom} className="min-w-0">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="md:col-span-2">
@@ -700,13 +838,46 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
             </div>
           </div>
         </form>
+      ) : (
+        <div className="min-w-0">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="md:col-span-2">
+              <DetailRow label="Subject Asset">
+                {bomRow.asset_id == null ? '— None —' : detailSubject ? (
+                  <button
+                    type="button"
+                    onClick={() => moduleNavigator.navigateTo(`/asset/${bomRow.asset_id}`)}
+                    className="text-left text-violet-400 hover:text-violet-300 transition-colors duration-150"
+                    title="Open this asset's edit page"
+                  >
+                    {detailSubjectLabel}
+                  </button>
+                ) : detailSubjectLabel}
+              </DetailRow>
+            </div>
+            <div className="md:col-span-2">
+              <DetailRow label="Name">{bomRow.name || '—'}</DetailRow>
+            </div>
+            <DetailRow label="Version">{bomRow.version || '—'}</DetailRow>
+            {/* Same pill the BOM list's status column renders. */}
+            <DetailRow label="Status">
+              {bomRow.status ? renderBadge(bomRow.status) : '—'}
+            </DetailRow>
+            <div className="md:col-span-2">
+              <DetailRow label="Description">
+                <span className="whitespace-pre-wrap">{bomRow.description || '—'}</span>
+              </DetailRow>
+            </div>
+          </div>
+        </div>
+      )}
 
         {/* Status panel — the BOM's rolled-up cost; the same figure the Asset's panel shows. */}
         <aside className="w-full min-w-0 rounded-lg border border-[#27272a] bg-[#1c1c1f] p-5">
           <h3 className="text-sm font-semibold text-[#e4e4e7]">Status</h3>
           <div className="text-[10px] uppercase text-[#71717a] mt-4">Rolled-up Cost</div>
           <div className="text-3xl font-semibold text-[#34d399] mt-1">
-            {(bomRow.unpriced_count ?? 0) > 0 && <ArrowUp className="inline w-[0.75em] h-[0.75em] align-baseline mr-1 text-[#f87171]" />}{formatMoney(bomRow.rolled_up_cost)}
+            {(bomRow.unpriced_count ?? 0) > 0 && <LowerBoundArrow small sizeClass="w-[0.75em] h-[0.75em]" />}{formatMoney(bomRow.rolled_up_cost)}
           </div>
           {(bomRow.unpriced_count ?? 0) > 0 && (
             <p className="text-xs text-[#a1a1aa] mt-2">
@@ -741,11 +912,11 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
             if (col === 'quantity_price') return p?.total ?? null;
             return undefined;
           }}
-          addButtonLabel="New Item"
-          onAddClick={() => moduleNavigator.navigateTo(`/boms/${bom.id}/items/new`)}
+          // Mutations live behind Edit; row click (the item's read-only view) stays.
+          addButtonLabel={editing ? 'New Item' : undefined}
+          onAddClick={editing ? () => moduleNavigator.navigateTo(`/boms/${bom.id}/items/new`) : undefined}
           onRowClick={(item) => moduleNavigator.navigateTo(`/boms/${bom.id}/items/${item.id}`)}
-          // Delete-only action column, same shape as Assets: row click owns edit.
-          onRowAction={(item) => (
+          onRowAction={editing ? (item) => (
             <button
               className="inline-flex items-center justify-center w-7 h-7 rounded opacity-0 group-hover:opacity-100 transition-all duration-150 hover:bg-red-500/20 text-red-400 hover:text-red-500"
               onClick={(e: React.MouseEvent) => { e.stopPropagation(); handleDelete(item.id); }}
@@ -753,20 +924,32 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack }) => {
             >
               <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6" /><path d="M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2" /></svg>
             </button>
-          )}
+          ) : undefined}
         />
       </div>
 
       {/* `form=` because the button must sit below the items panel, outside the
           fields' own <form> — and DataPage's Add button would otherwise submit it. */}
-      <button
-        type="submit"
-        form="xbom-fields"
-        disabled={saving}
-        className="mt-4 inline-flex items-center gap-2 px-6 py-2 bg-violet-600 text-white rounded-md text-sm font-medium hover:bg-violet-700 transition-all duration-200 disabled:opacity-50"
-      >
-        {saving ? 'Updating…' : 'Update BOM'}
-      </button>
+      {editing && (
+        <div className="mt-4 flex items-center gap-3">
+          <button
+            type="submit"
+            form="xbom-fields"
+            disabled={saving}
+            className="inline-flex items-center gap-2 px-6 py-2 bg-violet-600 text-white rounded-md text-sm font-medium hover:bg-violet-700 transition-all duration-200 disabled:opacity-50"
+          >
+            {saving ? 'Updating…' : 'Update BOM'}
+          </button>
+          <button
+            type="button"
+            onClick={handleCancel}
+            disabled={saving}
+            className="px-4 py-2 text-sm text-[#a1a1aa] hover:text-[#fafafa] transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,7 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "Bash(docker compose -f /FULL/PATH/TO/docker-compose.yml up -d --force-recreate qdrant-indexer*)",
+      "Bash(docker compose -f /Users/shuvo/projects/claude-code-indexer/docker-compose.yml up -d --force-recreate qdrant-indexer && docker wait qdrant-code-indexer)",
+      "Bash(docker compose -f /Users/shuvo/projects/claude-code-indexer/docker-compose.yml up -d --force-recreate qdrant-indexer && docker wait qdrant-code-indexer && docker exec crucible-dev-container sh -c \"cd /workspace/frontend && npm run build && npm test\")",
       "mcp__qdrant__qdrant-find",
       "mcp__qdrant__qdrant-store"
     ]

@@ -14,6 +14,8 @@ export interface AssetGenealogyNodeBase {
   uid: string;
   /** Quantity on the edge from the parent (roots carry none). */
   quantity?: number;
+  /** BOM level of the referencing item (wire `bom_level`, serde variant name); roots carry none. */
+  bomLevel?: string;
   children: AssetGenealogyNode[];
 }
 
@@ -31,11 +33,8 @@ export interface AssetNode extends AssetGenealogyNodeBase {
   category?: string;
   procurementType?: string;
   vendorId?: number;
-  versionId?: number;
   rolledUpCost?: number | string | null;
   unpricedCount?: number | null;
-  /** Component-line count of the asset's own BOM (wire `item_count`); null when it has none. */
-  bomItemCount?: number | null;
 }
 
 /** Reserved for future drawing/doc nodes — nothing produces these yet. */
@@ -61,8 +60,6 @@ export interface AssetRow {
   /** The list endpoint keeps these snake_case; by-id renames to camel — read both. */
   vendorId?: number | null;
   vendor_id?: number | null;
-  versionId?: number | null;
-  version_id?: number | null;
   rolledUpCost?: number | string | null;
   unpricedCount?: number | null;
 }
@@ -70,7 +67,6 @@ export interface AssetRow {
 export interface BomRow {
   id: number;
   asset_id?: number | null;
-  item_count?: number | null;
 }
 
 export interface BomItemRow {
@@ -78,6 +74,8 @@ export interface BomItemRow {
   xbomId?: number;
   component_asset_id?: number | null;
   quantity?: number | null;
+  /** Serde variant name of the item's BOMLevel ('SubAssembly' etc.). */
+  bom_level?: string | null;
 }
 
 /** Safety cap on walk depth — real data is ~4 levels deep. */
@@ -97,12 +95,6 @@ export function buildGenealogyForest(
     if (b.asset_id != null && !bomOfAsset.has(b.asset_id)) bomOfAsset.set(b.asset_id, b.id);
   }
 
-  // BOM -> served item_count (the tree-table ITEMS column).
-  const itemCountOfBom = new Map<number, number>();
-  for (const b of boms) {
-    if (b.item_count != null) itemCountOfBom.set(b.id, b.item_count);
-  }
-
   // BOM -> its items that name a component asset (NULL component lines skipped).
   const itemsOfBom = new Map<number, BomItemRow[]>();
   for (const it of items) {
@@ -114,12 +106,12 @@ export function buildGenealogyForest(
     else itemsOfBom.set(bomId, [it]);
   }
 
-  const childrenOf = (assetId: number): Array<{ id: number; quantity: number }> => {
+  const childrenOf = (assetId: number): Array<{ id: number; quantity: number; bomLevel?: string }> => {
     const bomId = bomOfAsset.get(assetId);
     if (bomId == null) return [];
     return (itemsOfBom.get(bomId) ?? [])
       .filter((it) => it.component_asset_id != null && assetById.has(it.component_asset_id))
-      .map((it) => ({ id: it.component_asset_id as number, quantity: it.quantity ?? 1 }));
+      .map((it) => ({ id: it.component_asset_id as number, quantity: it.quantity ?? 1, bomLevel: it.bom_level ?? undefined }));
   };
 
   // Roots: assets no BOM item names as a component (in-degree 0).
@@ -127,7 +119,7 @@ export function buildGenealogyForest(
   for (const it of items) if (it.component_asset_id != null) isComponent.add(it.component_asset_id);
 
   const seen = new Set<number>();
-  const walk = (assetId: number, path: number[], depth: number, quantity?: number): AssetNode | null => {
+  const walk = (assetId: number, path: number[], depth: number, quantity?: number, bomLevel?: string): AssetNode | null => {
     if (depth > MAX_WALK_DEPTH) return null;
     // Cycle cut — path-local visited set, mirroring rolled_up_costs().
     if (path.includes(assetId)) return null;
@@ -138,13 +130,12 @@ export function buildGenealogyForest(
     const children: AssetNode[] = [];
     if (depth < MAX_WALK_DEPTH) {
       for (const c of childrenOf(assetId)) {
-        const child = walk(c.id, path, depth + 1, c.quantity);
+        const child = walk(c.id, path, depth + 1, c.quantity, c.bomLevel);
         if (child) children.push(child);
       }
     }
     path.pop();
     seen.add(assetId);
-    const bomId = bomOfAsset.get(assetId);
     return {
       uid,
       kind: 'asset',
@@ -158,11 +149,10 @@ export function buildGenealogyForest(
       category: a.category ?? undefined,
       procurementType: a.procurementType ?? undefined,
       vendorId: a.vendorId ?? a.vendor_id ?? undefined,
-      versionId: a.versionId ?? a.version_id ?? undefined,
       rolledUpCost: a.rolledUpCost,
       unpricedCount: a.unpricedCount,
-      bomItemCount: bomId != null ? (itemCountOfBom.get(bomId) ?? null) : null,
       quantity,
+      bomLevel,
       children,
     };
   };
