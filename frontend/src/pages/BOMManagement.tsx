@@ -246,7 +246,7 @@ const BOMManagement: React.FC = () => {
   }
 
   if (selectedBom) {
-    return <XBomItem bom={selectedBom} onBack={() => moduleNavigator.navigateTo('/boms')} />;
+    return <XBomItem bom={selectedBom} onBack={() => moduleNavigator.navigateTo('/boms')} onUpdated={() => setRefreshKey(k => k + 1)} />;
   }
 
   const visibleItems = assetFilter === null ? items : items.filter((i) => i.asset_id === assetFilter);

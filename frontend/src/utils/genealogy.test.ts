@@ -109,6 +109,16 @@ describe('buildGenealogyForest', () => {
     expect(forest[0].children[0].quantity).toBe(4);
   });
 
+  it('marks the child edge with the referencing item BOM level; roots carry none', () => {
+    const forest = buildGenealogyForest(
+      [asset(1), asset(2)],
+      [bom(10, 1)],
+      [{ xbom_id: 10, component_asset_id: 2, quantity: 3, bom_level: 'SubAssembly' }],
+    );
+    expect(forest[0].bomLevel).toBeUndefined();
+    expect(forest[0].children[0].bomLevel).toBe('SubAssembly');
+  });
+
   it('ignores unclaimed BOMs but still surfaces their component assets as roots', () => {
     const forest = buildGenealogyForest([asset(7)], [bom(50, null)], [item(50, 7, 2)]);
     // 7 is named by an unclaimed BOM, so it has no in-degree-0 ancestor —
@@ -146,11 +156,10 @@ describe('node metadata passthrough', () => {
           statusShort: 'Work',
           categoryShort: 'Production',
           vendorId: 9,
-          versionId: 2,
         }),
         asset(2, { vendor_id: 3 }),
       ],
-      [{ id: 10, asset_id: 1, item_count: 4 }],
+      [{ id: 10, asset_id: 1 }],
       [item(10, 2, 3)],
     );
     const root = forest[0];
@@ -159,21 +168,12 @@ describe('node metadata passthrough', () => {
     expect(root.statusShort).toBe('Work');
     expect(root.categoryShort).toBe('Production');
     expect(root.vendorId).toBe(9);
-    expect(root.versionId).toBe(2);
-    expect(root.bomItemCount).toBe(4);
     // The walk only ever produces AssetNodes; the union's children typing needs the cast.
     const child = root.children[0] as AssetNode;
     // The list endpoint keeps vendor/version snake_case — both spellings read.
     expect(child.vendorId).toBe(3);
-    // No BOM of its own → no item count.
-    expect(child.bomItemCount).toBeNull();
     expect(child.statusLabel).toBeUndefined();
     expect(child.statusShort).toBeUndefined();
-  });
-
-  it('leaves bomItemCount null when the BOM row omits item_count', () => {
-    const forest = buildGenealogyForest([asset(1)], [bom(10, 1)], []);
-    expect(forest[0].bomItemCount).toBeNull();
   });
 });
 

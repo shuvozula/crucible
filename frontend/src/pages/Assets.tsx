@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowUp, ListTree } from 'lucide-react';
+import { ListTree } from 'lucide-react';
 import { api, moduleNavigator } from '../services/api';
 import { useDialog } from '../components/dialog';
 import SearchSelect from '../components/SearchSelect';
@@ -36,7 +36,7 @@ const Assets: React.FC = () => {
   const [refreshKey, setRefreshKey] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [searchQ, setSearchQ] = useState('');
-  // /asset/{id} opens straight on that asset's edit form.
+  // /asset/{id} opens straight on that asset's read-only view; Edit flips it to the form.
   const [deepLinkId, setDeepLinkId] = useState<number | null>(readAssetId);
 
   // Keep the route in sync with the URL (back/forward + moduleNavigator).
@@ -126,7 +126,7 @@ const Assets: React.FC = () => {
   }
 
   if (editingAsset) {
-    return <AssetForm asset={editingAsset} onBack={handleBack} />;
+    return <AssetForm asset={editingAsset} onBack={handleBack} onUpdated={(a) => setEditingAsset(a)} />;
   }
 
   const renderAssetCell = (col: string, item: Record<string, unknown>) => {
@@ -287,6 +287,8 @@ interface BomPanelProps {
   asset: AssetFull;
   /** The form's current state says this asset should own a BOM — advisory only. */
   wantsBom: boolean;
+  /** Link/unlink exist only in edit mode — the read-only view stays inert. */
+  editable: boolean;
 }
 
 /**
@@ -297,7 +299,7 @@ interface BomPanelProps {
  * ever offers BOMs no asset has claimed. Unlinking clears `xboms.asset_id` —
  * the BOM itself stays, free to be claimed again.
  */
-const BomPanel: React.FC<BomPanelProps> = ({ asset, wantsBom }) => {
+const BomPanel: React.FC<BomPanelProps> = ({ asset, wantsBom, editable }) => {
   const [boms, setBoms] = useState<Array<{ id: number; name: string; version: string; status: string; item_count?: number; rolled_up_cost?: number | string | null; unpriced_count?: number | null }>>([]);
   const [loading, setLoading] = useState(true);
   const [panelError, setPanelError] = useState<string | null>(null);
@@ -382,23 +384,26 @@ const BomPanel: React.FC<BomPanelProps> = ({ asset, wantsBom }) => {
                 </span>
                 <span className="block text-xs text-[#71717a]">v{b.version} · {b.status}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => handleUnlink(b)}
-                className="shrink-0 text-red-400 hover:text-red-500 transition-colors duration-150"
-                title="Unlink BOM"
-                aria-label="Unlink BOM"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
-              </button>
+              {editable && (
+                <button
+                  type="button"
+                  onClick={() => handleUnlink(b)}
+                  className="shrink-0 text-red-400 hover:text-red-500 transition-colors duration-150"
+                  title="Unlink BOM"
+                  aria-label="Unlink BOM"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+                </button>
+              )}
             </li>
           ))}
         </ul>
       )}
 
       {/* One BOM per asset: the picker only exists while the asset is unlinked —
-          the server narrows the pool to BOMs no asset has claimed. */}
-      {boms.length === 0 && (
+          the server narrows the pool to BOMs no asset has claimed. Edit mode only:
+          linking mutates, and the read-only view stays inert. */}
+      {boms.length === 0 && editable && (
         <SearchSelect
           fetchQuery={(q) => api.xboms.getAvailable(q).then((data) =>
             (Array.isArray(data) ? data : [])
@@ -415,16 +420,107 @@ const BomPanel: React.FC<BomPanelProps> = ({ asset, wantsBom }) => {
   );
 };
 
+/** Label/value row for the read-only detail view — mirrors a form grid cell. */
+const DetailRow: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <div>
+    <div className="block text-sm font-medium text-[#a1a1aa] mb-1">{label}</div>
+    <div className="text-sm text-[#e4e4e7] break-words">{children}</div>
+  </div>
+);
+
+/**
+ * Read-only view of the asset's fields: the edit form's grid mirrored as
+ * label/value rows, stored keys resolved to display labels. The right column
+ * (cost card, BOM panel, genealogy) is shared with edit mode — only the left
+ * column swaps.
+ */
+const AssetDetailView: React.FC<{
+  asset: AssetFull;
+  uoms: Array<{ id: number; code: string; name: string }>;
+  vendors: Array<{ id: number; name: string }>;
+  versions: Array<{ id: number; label: string }>;
+}> = ({ asset, uoms, vendors, versions }) => {
+  const ptKey = asset.procurementType ?? '';
+  const isBuy = ptKey.toLowerCase() === 'buy';
+  const isMake = ptKey.toLowerCase() === 'make';
+  const categoryLabel = ASSET_CATEGORIES.find(c => c.key === asset.category)?.label ?? (asset.category || '—');
+  const statusLabel = ASSET_STATUSES.find(s => s.key === asset.statusKey)?.label ?? (asset.statusKey || '—');
+  const ptLabel = PROCUREMENT_TYPES.find(pt => pt.key === ptKey.toLowerCase())?.label ?? (ptKey || '—');
+  const uom = uoms.find(u => u.id === asset.unitOfMeasureId);
+  const vendor = vendors.find(v => v.id === asset.vendorId);
+  const version = versions.find(v => v.id === asset.versionId);
+  // Same bubbles + colors as the list page's Category/Status/Procurement columns.
+  const cat = CATEGORY_MAP[(asset.category ?? '').toLowerCase().replace(/[\s_-]+/g, '_')];
+  const statusColor = asset.statusKey ? STATUS_COLORS[asset.statusKey as keyof typeof STATUS_COLORS] : null;
+
+  return (
+    <div className="min-w-0">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <DetailRow label="Asset Code">{asset.assetCode || '—'}</DetailRow>
+        <DetailRow label="Name">{asset.name || '—'}</DetailRow>
+        <DetailRow label="Category">
+          {cat ? <LabelBubble label={cat.label} short={(asset as any).categoryShort} color={cat} /> : categoryLabel}
+        </DetailRow>
+        <DetailRow label="Status">
+          <LabelBubble label={statusLabel} short={(asset as any).statusShort} color={statusColor ?? undefined} />
+        </DetailRow>
+        <DetailRow label="Procurement Type">
+          <LabelBubble label={ptLabel} color={PROCUREMENT_COLORS[ptKey]} />
+        </DetailRow>
+        <DetailRow label="Unit of Measure">{uom ? `${uom.code} — ${uom.name}` : '—'}</DetailRow>
+        <DetailRow label="Weight">{asset.weight != null ? String(asset.weight) : '—'}</DetailRow>
+        <DetailRow label="Dimensions">{asset.dimensions || '—'}</DetailRow>
+        {isBuy && (
+          <>
+            <DetailRow label="Vendor">{asset.vendorId == null ? '— None —' : (vendor?.name ?? '—')}</DetailRow>
+            <DetailRow label="Product URL">
+              {asset.productUrl ? (
+                <a href={asset.productUrl} target="_blank" rel="noreferrer" className="text-violet-400 hover:text-violet-300 break-all">
+                  {asset.productUrl}
+                </a>
+              ) : '—'}
+            </DetailRow>
+          </>
+        )}
+        <DetailRow label="Unit Cost (USD)">{asset.unitCost != null ? String(asset.unitCost) : '—'}</DetailRow>
+        <DetailRow label="Asset Version">{asset.versionId == null ? '— None —' : (version?.label ?? '—')}</DetailRow>
+      </div>
+      <div className="mt-4">
+        <DetailRow label="Description">
+          <span className="whitespace-pre-wrap">{asset.description || '—'}</span>
+        </DetailRow>
+      </div>
+      {/* CAD drawing — Make assets only, mirroring the form's conditional section. */}
+      {isMake && (
+        <div className="mt-4">
+          <DetailRow label="CAD Drawing">
+            {asset.cadDrawingFilename ? (
+              <span className="inline-flex items-baseline gap-2 min-w-0">
+                <span className="truncate">{asset.cadDrawingFilename}</span>
+                <a href={`/api/assets/${asset.id}/drawing`} className="shrink-0 text-xs text-violet-400 hover:text-violet-300">
+                  Download current drawing
+                </a>
+              </span>
+            ) : '—'}
+          </DetailRow>
+        </div>
+      )}
+    </div>
+  );
+};
+
 interface AssetFormProps {
   asset: AssetFull;
   onBack: () => void;
+  /** Fresh server row after a successful update — keeps view, header and cost card in sync. */
+  onUpdated: (asset: AssetFull) => void;
 }
 
 /**
- * Edit-only form for an existing asset. Creating assets goes through
- * AddAssetWizard instead (the old flat "New Asset" form was replaced).
+ * Read-only detail view of an existing asset; Edit flips the left column to
+ * the edit form in place. Creating assets goes through AddAssetWizard.
  */
-const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
+const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack, onUpdated }) => {
   const [categories, setCategories] = useState<Array<{ key: string; label: string }>>(ASSET_CATEGORIES);
   const [statuses, setStatuses] = useState<Array<{ key: string; label: string }>>([]);
   const [uoms, setUoms] = useState<Array<{ id: number; code: string; name: string }>>([]);
@@ -481,39 +577,54 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Read-only is the default — a row click lands here; Edit flips to the form.
+  const [editing, setEditing] = useState(false);
 
   // Categories are pre-populated from constants; only fetch statuses if API succeeds.
 
+  // A re-targeted asset (genealogy name click, deep link) always opens read-only.
+  useEffect(() => { setEditing(false); }, [asset.id]);
+
   // Initialize form from the existing asset
-  useEffect(() => {
-    if (asset) {
-      // API returns category/status/statusKey in camelCase
-      isFormPopulating.current = true;
-      // A Buy asset's pair is forced, overriding whatever the row holds.
-      const isBuy = ((asset as any).procurementType ?? '').toLowerCase() === 'buy';
-      const cat = isBuy ? BUY_CATEGORY : ((asset as any).category ?? '');
-      setForm({
-        assetCode: asset.assetCode,
-        name: asset.name,
-        category: cat,
-        status: isBuy ? BUY_STATUS : (asset.statusKey ?? ''),
-        description: asset.description ?? '',
-        uomId: (asset as any).unitOfMeasureId ?? 1,
-        procurementType: ((asset as any).procurementType ?? '').toLowerCase(),
-        weight: asset.weight != null ? String(asset.weight) : '',
-        dimensions: asset.dimensions ?? '',
-        vendorId: asset.vendorId,
-        unitCost: asset.unitCost != null ? String(asset.unitCost) : '',
-        productUrl: asset.productUrl ?? '',
-        cadDrawing: null,
-      });
-      isFormPopulating.current = false;
-      // Use hardcoded statuses filtered by category (matches backend behavior).
-      if (cat) {
-        setStatuses(statusesForCategory(cat));
-      }
+  const initFromAsset = (a: AssetFull) => {
+    // API returns category/status/statusKey in camelCase
+    isFormPopulating.current = true;
+    // A Buy asset's pair is forced, overriding whatever the row holds.
+    const isBuy = ((a as any).procurementType ?? '').toLowerCase() === 'buy';
+    const cat = isBuy ? BUY_CATEGORY : ((a as any).category ?? '');
+    setForm({
+      assetCode: a.assetCode,
+      name: a.name,
+      category: cat,
+      status: isBuy ? BUY_STATUS : (a.statusKey ?? ''),
+      description: a.description ?? '',
+      uomId: (a as any).unitOfMeasureId ?? 1,
+      procurementType: ((a as any).procurementType ?? '').toLowerCase(),
+      weight: a.weight != null ? String(a.weight) : '',
+      dimensions: a.dimensions ?? '',
+      vendorId: a.vendorId,
+      unitCost: a.unitCost != null ? String(a.unitCost) : '',
+      productUrl: a.productUrl ?? '',
+      cadDrawing: null,
+    });
+    isFormPopulating.current = false;
+    // Use hardcoded statuses filtered by category (matches backend behavior).
+    if (cat) {
+      setStatuses(statusesForCategory(cat));
     }
+  };
+
+  useEffect(() => {
+    if (asset) initFromAsset(asset);
   }, [asset]);
+
+  // Cancel: drop unsaved changes, the staged drawing and any error, back to read-only.
+  const handleCancel = () => {
+    initFromAsset(asset);
+    setEditing(false);
+    setError(null);
+    clearDrawing();
+  };
 
   const handleCategoryChange = (category: string) => {
     setForm((prev) => ({ ...prev, category, status: '' })); // clear status when category changes
@@ -601,9 +712,14 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
         return;
       }
 
-      await api.assets.update(asset.id, payload);
+      const updated = await api.assets.update(asset.id, payload);
+      // Stay on the page: refetch for server-normalized values; if the refetch fails,
+      // the PUT's own row (spread over the stale prop) keeps saved values winning.
+      const fresh = await api.assets.getById(asset.id).catch(() => null);
+      onUpdated({ ...asset, ...((fresh as AssetFull) ?? (updated as AssetFull)) });
+      setEditing(false);
       setSuccess(true);
-      setTimeout(() => { onBack(); }, 1500);
+      setTimeout(() => setSuccess(false), 2000);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to save asset');
     } finally {
@@ -637,14 +753,23 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
           Back to Assets
         </button>
         <h2 className="text-xl font-semibold text-[#fafafa]">
-          Edit Asset{asset.name && <span className="text-violet-400"> | {asset.name}</span>}
+          {editing ? 'Edit Asset' : 'Asset'}{asset.name && <span className="text-violet-400"> | {asset.name}</span>}
         </h2>
+        {!editing && (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="ml-auto px-4 py-1.5 rounded-md border border-violet-500/50 text-sm font-medium text-violet-400 hover:bg-violet-500/10 hover:border-violet-500 transition-colors duration-150"
+          >
+            Edit
+          </button>
+        )}
       </div>
 
       {/* Success message */}
       {success && (
         <div className="p-4 border-l-2 border-[#10b981] bg-[rgba(16,185,129,0.06)] text-[#34d399] rounded-lg text-sm mb-4">
-          ✓ Asset updated successfully! Redirecting...
+          ✓ Asset updated successfully!
         </div>
       )}
 
@@ -657,6 +782,7 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
 
       {/* Form fields left, linked BOM right — equal halves at lg */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:items-start">
+      {editing ? (
       <form onSubmit={handleSubmit} className="min-w-0">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Asset Code */}
@@ -922,8 +1048,19 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
               'Update Asset'
             )}
           </button>
+          <button
+            type="button"
+            onClick={handleCancel}
+            disabled={submitting}
+            className="px-4 py-2 text-sm text-[#a1a1aa] hover:text-[#fafafa] transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Cancel
+          </button>
         </div>
       </form>
+      ) : (
+      <AssetDetailView asset={asset} uoms={uoms} vendors={vendors} versions={versions} />
+      )}
       <div className="space-y-6">
         {/* One card, two columns: what the asset costs, and the BOM that drives it. */}
         <aside className="min-w-0 rounded-lg border border-[#27272a] bg-[#1c1c1f] p-4">
@@ -931,7 +1068,12 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
             <div className="min-w-0">
               <h3 className="text-sm font-semibold text-[#e4e4e7]">Rolled-up Cost</h3>
               <div className="text-3xl font-semibold text-[#34d399] mt-4">
-                {(asset.unpricedCount ?? 0) > 0 && <ArrowUp className="inline w-[0.75em] h-[0.75em] align-baseline mr-1 text-[#f87171]" />}{formatMoney(asset.rolledUpCost)}
+                {(asset.unpricedCount ?? 0) > 0 && <LowerBoundArrow small sizeClass="w-[0.75em] h-[0.75em]" />}{formatMoney(asset.rolledUpCost)}
+                {/* "/ unit" = this figure is the cost of ONE unit of the asset. Hidden
+                    when there is no value, so it never reads "— / unit". */}
+                {asset.rolledUpCost != null && (
+                  <span className="ml-1.5 align-baseline text-sm font-normal text-[#71717a]">/ unit</span>
+                )}
               </div>
               {(asset.unpricedCount ?? 0) > 0 && (
                 <p className="text-xs text-[#a1a1aa] mt-2">
@@ -939,7 +1081,7 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack }) => {
                 </p>
               )}
             </div>
-            <BomPanel asset={asset} wantsBom={wantsBom} />
+            <BomPanel asset={asset} wantsBom={wantsBom} editable={editing} />
           </div>
         </aside>
         <AssetGenealogyTree rootId={asset.id} />

@@ -6,6 +6,27 @@ import { sortRows, type SortDir } from '../utils/sort';
 // Sticky header cells. `bg` must match this component's root, or rows show through.
 const TH = 'sticky top-0 z-10 bg-[#18181b] text-xs font-semibold text-[#a1a1aa] uppercase tracking-wider border-b border-[#27272a]';
 
+/** Status pill — the one coloring rule shared by every list's default status
+ *  column and the read-only detail views (Edit-BOM's Status row). */
+export const renderBadge = (status: string) => {
+  // Case-insensitive: some endpoints serialise enum variants as "Active".
+  const key = status.toLowerCase();
+  const isSuccess = key === 'active' || key === 'completed' || key === 'approved';
+  const isWarning = key === 'pending' || key === 'in-progress';
+  const isError = key === 'error' || key === 'failed' || key === 'reject';
+
+  if (isSuccess) {
+    return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-[#34d399] bg-[rgba(16,185,129,0.15)]">{status}</span>;
+  }
+  if (isWarning) {
+    return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-[#fbbf24] bg-[rgba(245,158,11,0.15)]">{status}</span>;
+  }
+  if (isError) {
+    return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-[#f87171] bg-[rgba(239,68,68,0.15)]">{status}</span>;
+  }
+  return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-[#60a5fa] bg-[rgba(59,130,246,0.15)]">{status}</span>;
+};
+
 interface DataPageProps {
   title: string;
   addButtonLabel?: string;
@@ -90,25 +111,6 @@ const DataPage: React.FC<DataPageProps> = ({
   const caret = (key: string) => sort?.key === key && (
     <ChevronDown aria-hidden className={`ml-1 inline w-3 h-3 text-violet-400 ${sort.dir === 'asc' ? 'rotate-180' : ''}`} />
   );
-
-  const renderBadge = (status: string) => {
-    // Case-insensitive: some endpoints serialise enum variants as "Active".
-    const key = status.toLowerCase();
-    const isSuccess = key === 'active' || key === 'completed' || key === 'approved';
-    const isWarning = key === 'pending' || key === 'in-progress';
-    const isError = key === 'error' || key === 'failed' || key === 'reject';
-
-    if (isSuccess) {
-      return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-[#34d399] bg-[rgba(16,185,129,0.15)]">{status}</span>;
-    }
-    if (isWarning) {
-      return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-[#fbbf24] bg-[rgba(245,158,11,0.15)]">{status}</span>;
-    }
-    if (isError) {
-      return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-[#f87171] bg-[rgba(239,68,68,0.15)]">{status}</span>;
-    }
-    return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-[#60a5fa] bg-[rgba(59,130,246,0.15)]">{status}</span>;
-  };
 
   const categoryColors = CATEGORY_MAP;
 

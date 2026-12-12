@@ -7,18 +7,17 @@ import {
   type AssetGenealogyNode,
   type VisibleGenealogyRow,
 } from '../utils/genealogy';
-import { formatPrice } from '../utils/money';
 import { CATEGORY_MAP } from '../constants/categoryMap';
 import { STATUS_COLORS } from '../constants/statusColors';
 import { PROCUREMENT_COLORS, PROCUREMENT_TYPES } from '../constants/assetOptions';
+import { BOM_LEVEL_COLORS, BOM_LEVEL_LABELS } from '../constants/bomLevels';
 import LabelBubble from './LabelBubble';
-import LowerBoundArrow from './LowerBoundArrow';
 
 // Grid templates shared by the sticky header and every row so columns align
-// across depths. Widget (trimmed): Asset | Unit | Total | BOM. Page adds
-// Procurement | Category | Status | Version | Items between Asset and prices.
-const WIDGET_GRID = 'minmax(0,1fr) 5.5rem 6rem 2.75rem';
-const PAGE_GRID = 'minmax(0,1fr) 6rem 4.5rem 4.5rem 4.5rem 3rem 5.5rem 6rem 2.75rem';
+// across depths. Widget (trimmed): Asset | BOM Level | Qty. Page adds
+// Procurement | Category | Status between Asset and the level.
+const WIDGET_GRID = 'minmax(0,1fr) 6rem 2.75rem';
+const PAGE_GRID = 'minmax(0,1fr) 6rem 4.5rem 4.5rem 6rem 2.75rem';
 
 const flattenNodes = (nodes: AssetGenealogyNode[]): AssetGenealogyNode[] =>
   nodes.flatMap((n) => [n, ...flattenNodes(n.children)]);
@@ -43,8 +42,7 @@ const GenealogyRow: React.FC<{
   grid: string;
   full: boolean;
   vendorNames: Map<number, string>;
-  versionLabels: Map<number, string>;
-}> = ({ row, st, grid, full, vendorNames, versionLabels }) => {
+}> = ({ row, st, grid, full, vendorNames }) => {
   const { node, depth } = row;
   const open = st.expanded.has(node.uid);
   const hasKids = node.children.length > 0;
@@ -52,13 +50,13 @@ const GenealogyRow: React.FC<{
   const isAsset = node.kind === 'asset';
   const label = isAsset ? node.code : node.title;
 
-  // Price pair mirrors XBomItem: lime unit roll-up, green unit × edge qty,
-  // lower-bound arrow while the subtree still holds unpriced items.
-  const unit = isAsset ? node.rolledUpCost : undefined;
-  const unitNum = unit == null ? NaN : Number(unit);
-  const lb = isAsset && (node.unpricedCount ?? 0) > 0;
+  // BOM level of the edge that references this asset, bubbled as the BOM
+  // pages bubble it; roots — no referencing BOM item — carry none.
+  const level =
+    node.bomLevel != null
+      ? { key: node.bomLevel, label: BOM_LEVEL_LABELS[node.bomLevel] ?? node.bomLevel }
+      : undefined;
   const qty = isAsset ? node.quantity : undefined;
-  const totalNum = Number.isFinite(unitNum) && qty != null ? unitNum * qty : null;
 
   const statusKey = isAsset ? node.status : undefined;
   const statusLabel = (isAsset ? node.statusLabel ?? node.status : undefined) ?? '—';
@@ -69,8 +67,6 @@ const GenealogyRow: React.FC<{
   const ptKey = (isAsset ? node.procurementType : undefined) ?? '';
   const ptLabel = PROCUREMENT_TYPES.find((pt) => pt.key === ptKey)?.label ?? ptKey;
   const vendorName = isAsset && node.vendorId != null ? vendorNames.get(node.vendorId) : undefined;
-  const versionLabel = isAsset && node.versionId != null ? versionLabels.get(node.versionId) : undefined;
-  const bomItemCount = isAsset ? node.bomItemCount : null;
 
   const metaCls = 'truncate text-xs text-[#a1a1aa]';
   return (
@@ -140,15 +136,16 @@ const GenealogyRow: React.FC<{
             <span className={metaCls}>
               {statusKey ? <LabelBubble label={statusLabel} short={statusShort} color={STATUS_COLORS[statusKey]} /> : statusLabel}
             </span>
-            <span className={metaCls}>{versionLabel ?? '—'}</span>
-            <span className="text-right text-xs text-[#a1a1aa]">{bomItemCount ?? '—'}</span>
           </>
         )}
-        <span className="truncate text-right text-xs text-[#a3e635]">{lb && <LowerBoundArrow small />}{formatPrice(unit)}</span>
-        <span className="truncate text-right text-xs text-[#34d399]">
-          {qty == null ? '—' : <>{lb && <LowerBoundArrow small />}{formatPrice(totalNum)}</>}
+        <span className={metaCls}>
+          {level ? (
+            <LabelBubble label={level.label} short={level.label} color={BOM_LEVEL_COLORS[level.key]} />
+          ) : (
+            '—'
+          )}
         </span>
-        <span className="shrink-0 text-right text-[10px] text-[#71717a]">{qty != null ? `×${qty}` : ''}</span>
+        <span className="truncate text-right text-xs text-[#a1a1aa]">{qty != null ? `×${qty}` : '—'}</span>
       </div>
     </li>
   );
@@ -172,7 +169,6 @@ const AssetGenealogyTree: React.FC<AssetGenealogyTreeProps> = ({
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [vendorNames, setVendorNames] = useState<Map<number, string>>(new Map());
-  const [versionLabels, setVersionLabels] = useState<Map<number, string>>(new Map());
   const scrolledToEntry = useRef(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -199,8 +195,8 @@ const AssetGenealogyTree: React.FC<AssetGenealogyTreeProps> = ({
     return () => { cancelled = true; };
   }, [rootId]);
 
-  // Vendor/version lookups for the full-page metadata columns; both endpoints
-  // serialize snake_case. The widget shows neither column, so it skips these.
+  // Vendor lookup for the full-page Procurement column's tooltip; the endpoint
+  // serializes snake_case. The widget shows no such column, so it skips this.
   useEffect(() => {
     if (rootId != null) return;
     let cancelled = false;
@@ -208,16 +204,6 @@ const AssetGenealogyTree: React.FC<AssetGenealogyTreeProps> = ({
       .then((data: any) => {
         if (cancelled || !Array.isArray(data)) return;
         setVendorNames(new Map(data.map((v: any): [number, string] => [v.id, v.vendor_name])));
-      })
-      .catch(() => {});
-    api.assetVersions.getAll()
-      .then((data: any) => {
-        if (cancelled || !Array.isArray(data)) return;
-        // Same label expression as the Assets page.
-        setVersionLabels(new Map(data.map((av: any): [number, string] => [
-          av.id,
-          av.format_type ? `${av.version_string} (${av.format_type})` : String(av.version_string),
-        ])));
       })
       .catch(() => {});
     return () => { cancelled = true; };
@@ -267,14 +253,14 @@ const AssetGenealogyTree: React.FC<AssetGenealogyTreeProps> = ({
   const mode = rootId != null
     ? {
         grid: WIDGET_GRID,
-        headers: ['Asset', 'Unit Price', 'Total Price', 'BOM'],
-        right: [1, 2, 3],
+        headers: ['Asset', 'BOM Level', 'Qty'],
+        right: [2],
         full: false,
       }
     : {
         grid: PAGE_GRID,
-        headers: ['Asset', 'Procurement', 'Category', 'Status', 'Version', 'Items', 'Unit Price', 'Total Price', 'BOM'],
-        right: [5, 6, 7, 8],
+        headers: ['Asset', 'Procurement', 'Category', 'Status', 'BOM Level', 'Qty'],
+        right: [5],
         full: true,
       };
 
@@ -319,7 +305,6 @@ const AssetGenealogyTree: React.FC<AssetGenealogyTreeProps> = ({
                   grid={mode.grid}
                   full={mode.full}
                   vendorNames={vendorNames}
-                  versionLabels={versionLabels}
                 />
               ))}
             </ul>
