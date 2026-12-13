@@ -27,6 +27,11 @@ export const renderBadge = (status: string) => {
   return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-[#60a5fa] bg-[rgba(59,130,246,0.15)]">{status}</span>;
 };
 
+/** The one plain-value cell: absent → a darker dash than data (absence shouldn't
+ *  glow), else the value as text — shared by defaultRenderCell and custom renderCells. */
+export const renderValue = (value: unknown) =>
+  value == null ? <span className="text-[#52525b]">—</span> : <span>{String(value)}</span>;
+
 interface DataPageProps {
   title: string;
   addButtonLabel?: string;
@@ -41,6 +46,8 @@ interface DataPageProps {
   items: any[];
   renderCell?: (col: string, item: any) => unknown;
   headerAction?: React.ReactNode;
+  /** Optional panel between the header and the search box — a page's status strip. */
+  headerPanel?: React.ReactNode;
   feedbackMessage?: string | null;
   infoMessage?: string;
   infoMessageType?: 'default' | 'blue' | 'green';
@@ -56,6 +63,8 @@ interface DataPageProps {
    *  `undefined` to fall back to `item[col]`, so only the columns you name
    *  change behaviour. */
   sortValue?: (item: any, col: string) => string | number | null | undefined;
+  /** Optional class per row — e.g. dimming rows whose stock is absent. */
+  rowClassName?: (item: any) => string;
 }
 
 const DataPage: React.FC<DataPageProps> = ({
@@ -71,6 +80,7 @@ const DataPage: React.FC<DataPageProps> = ({
   items,
   renderCell,
   headerAction,
+  headerPanel,
   feedbackMessage,
   infoMessage,
   infoMessageType = 'default',
@@ -81,6 +91,7 @@ const DataPage: React.FC<DataPageProps> = ({
   onSearch,
   searchPlaceholder,
   sortValue,
+  rowClassName,
 }) => {
   const [searchText, setSearchText] = React.useState('');
 
@@ -132,7 +143,7 @@ const DataPage: React.FC<DataPageProps> = ({
     if (col === 'category' || col === 'Category') {
       return renderCategoryBadge(strVal);
     }
-    return <span>{strVal}</span>;
+    return renderValue(value);
   };
 
   const cellRenderer = (col: string, item: any) => {
@@ -144,7 +155,9 @@ const DataPage: React.FC<DataPageProps> = ({
     if (extraColumns && extraColumns[col]) {
       return <span className="text-[#a1a1aa]">{defaultRenderCell(col, item)}</span>;
     }
-    return result as React.ReactNode;
+    // No custom render for this column: fall through to the default cell, so a
+    // page can omit `renderCell` entirely and still show its values.
+    return result === undefined ? defaultRenderCell(col, item) : (result as React.ReactNode);
   };
 
   return (
@@ -164,6 +177,8 @@ const DataPage: React.FC<DataPageProps> = ({
           )}
         </div>
       </div>
+
+      {headerPanel}
 
       {/* Search */}
       {onSearch && (
@@ -260,7 +275,7 @@ const DataPage: React.FC<DataPageProps> = ({
             </thead>
             <tbody>
               {sortedItems.map((item, idx) => (
-                <tr key={(item.id as number) ?? idx} onClick={() => onRowClick?.(item)} className="group cursor-pointer hover:bg-[#27272a] transition-colors duration-150">
+                <tr key={(item.id as number) ?? idx} onClick={() => onRowClick?.(item)} className={`group cursor-pointer hover:bg-[#27272a] transition-colors duration-150 ${rowClassName?.(item) ?? ''}`}>
                   {columns.map((col) => (
                     <td key={col} className="py-3 px-4 text-sm text-[#e4e4e7]">
                       {cellRenderer(col, item)}

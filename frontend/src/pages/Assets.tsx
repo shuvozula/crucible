@@ -4,7 +4,7 @@ import { api, moduleNavigator } from '../services/api';
 import { useDialog } from '../components/dialog';
 import SearchSelect from '../components/SearchSelect';
 import Tooltip from '../components/Tooltip';
-import DataPage from './DataPage';
+import DataPage, { renderValue } from './DataPage';
 import AddAssetWizard from './AddAssetWizard';
 import AssetGenealogyTree from '../components/AssetGenealogyTree';
 import { CATEGORY_MAP } from '../constants/categoryMap';
@@ -147,7 +147,7 @@ const Assets: React.FC = () => {
       return (
         <span title={strVal} className="inline-flex items-baseline gap-2">
           <span>{strVal.length > 35 ? `${strVal.slice(0, 35)}...` : strVal}</span>
-          <span className="text-xs text-[#34d399]">{((item as any).unpricedCount ?? 0) > 0 && <LowerBoundArrow small />}{formatMoney((item as any).rolledUpCost)}</span>
+          <span className="text-xs text-[#34d399]">{((item as any).unpricedCount ?? 0) > 0 && <LowerBoundArrow small />}{(item as any).rolledUpCost == null ? renderValue(null) : formatMoney((item as any).rolledUpCost)}</span>
         </span>
       );
     }

@@ -101,11 +101,6 @@ const UOMManagement: React.FC = () => {
     ? ['code', 'name', 'description']
     : [];
 
-  const renderCell = (col: string, item: Record<string, unknown>): React.ReactNode => {
-    const value = (item as any)[col];
-    return <span>{String(value ?? '—')}</span>;
-  };
-
   const inputClass = "w-full px-3 py-2 bg-[#27272a] border border-[#3f3f46] rounded-md text-[#fafafa] text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent placeholder:text-[#71717a]";
   const labelClass = "block text-sm font-medium text-[#a1a1aa] mb-1";
 
@@ -214,7 +209,6 @@ const UOMManagement: React.FC = () => {
       emptyMessage="No units of measure found."
       columns={columns}
       items={items}
-      renderCell={renderCell}
       onRowAction={(item) => {
         const id = (item as any).id as number | undefined;
         const name = String((item as any).name ?? '');
