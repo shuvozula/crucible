@@ -12,12 +12,13 @@ import { STATUS_COLORS } from '../constants/statusColors';
 import { PROCUREMENT_COLORS, PROCUREMENT_TYPES } from '../constants/assetOptions';
 import { BOM_LEVEL_COLORS, BOM_LEVEL_LABELS } from '../constants/bomLevels';
 import LabelBubble from './LabelBubble';
+import { renderValue } from '../pages/DataPage';
 
 // Grid templates shared by the sticky header and every row so columns align
-// across depths. Widget (trimmed): Asset | BOM Level | Qty. Page adds
-// Procurement | Category | Status between Asset and the level.
-const WIDGET_GRID = 'minmax(0,1fr) 6rem 2.75rem';
-const PAGE_GRID = 'minmax(0,1fr) 6rem 4.5rem 4.5rem 6rem 2.75rem';
+// across depths. Widget (trimmed): Asset | BOM Level | BOM Qty | On Hand. Page
+// adds Procurement | Category | Status between Asset and the level.
+const WIDGET_GRID = 'minmax(0,1fr) 6rem 3rem 3.25rem';
+const PAGE_GRID = 'minmax(0,1fr) 6rem 4.5rem 4.5rem 6rem 3rem 3.25rem';
 
 const flattenNodes = (nodes: AssetGenealogyNode[]): AssetGenealogyNode[] =>
   nodes.flatMap((n) => [n, ...flattenNodes(n.children)]);
@@ -42,7 +43,9 @@ const GenealogyRow: React.FC<{
   grid: string;
   full: boolean;
   vendorNames: Map<number, string>;
-}> = ({ row, st, grid, full, vendorNames }) => {
+  /** On-hand inventory counts by asset id — an uncounted asset reads as 0. */
+  stock: Map<number, number>;
+}> = ({ row, st, grid, full, vendorNames, stock }) => {
   const { node, depth } = row;
   const open = st.expanded.has(node.uid);
   const hasKids = node.children.length > 0;
@@ -57,6 +60,8 @@ const GenealogyRow: React.FC<{
       ? { key: node.bomLevel, label: BOM_LEVEL_LABELS[node.bomLevel] ?? node.bomLevel }
       : undefined;
   const qty = isAsset ? node.quantity : undefined;
+  // No inventory row reads as 0 — nothing on hand, same as a counted zero.
+  const onHand = node.kind === 'asset' ? stock.get(node.id) ?? 0 : undefined;
 
   const statusKey = isAsset ? node.status : undefined;
   const statusLabel = (isAsset ? node.statusLabel ?? node.status : undefined) ?? '—';
@@ -82,7 +87,7 @@ const GenealogyRow: React.FC<{
             : isEntry
               ? 'ring-1 ring-violet-500/60 hover:bg-[#27272a]'
               : 'hover:bg-[#27272a]'
-        }`}
+        } ${onHand === 0 ? 'opacity-50' : ''}`}
       >
         <div className="flex min-w-0 items-center gap-1.5" style={{ paddingLeft: depth * 12 }}>
           {hasKids ? (
@@ -146,6 +151,9 @@ const GenealogyRow: React.FC<{
           )}
         </span>
         <span className="truncate text-right text-xs text-[#a1a1aa]">{qty != null ? `×${qty}` : '—'}</span>
+        {onHand == null ? renderValue(null) : (
+          <span className={`truncate text-right text-xs tabular-nums ${onHand === 0 ? 'font-semibold text-red-400' : 'text-[#34d399]'}`}>{onHand}</span>
+        )}
       </div>
     </li>
   );
@@ -169,14 +177,16 @@ const AssetGenealogyTree: React.FC<AssetGenealogyTreeProps> = ({
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [vendorNames, setVendorNames] = useState<Map<number, string>>(new Map());
+  const [stock, setStock] = useState<Map<number, number>>(new Map());
   const scrolledToEntry = useRef(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.assets.getAll(), api.xboms.getAll(), api.xbomItems.getAll()])
-      .then(([assets, boms, items]) => {
+    Promise.all([api.assets.getAll(), api.xboms.getAll(), api.xbomItems.getAll(), api.inventory.getAll()])
+      .then(([assets, boms, items, inventory]) => {
         if (cancelled) return;
+        setStock(new Map((Array.isArray(inventory) ? inventory : []).map((r: any): [number, number] => [r.asset_id, r.quantity])));
         const built = buildGenealogyForest(
           Array.isArray(assets) ? assets : [],
           Array.isArray(boms) ? boms : [],
@@ -253,14 +263,14 @@ const AssetGenealogyTree: React.FC<AssetGenealogyTreeProps> = ({
   const mode = rootId != null
     ? {
         grid: WIDGET_GRID,
-        headers: ['Asset', 'BOM Level', 'Qty'],
-        right: [2],
+        headers: ['Asset', 'BOM Level', 'BOM Qty', 'On Hand'],
+        right: [2, 3],
         full: false,
       }
     : {
         grid: PAGE_GRID,
-        headers: ['Asset', 'Procurement', 'Category', 'Status', 'BOM Level', 'Qty'],
-        right: [5],
+        headers: ['Asset', 'Procurement', 'Category', 'Status', 'BOM Level', 'BOM Qty', 'On Hand'],
+        right: [5, 6],
         full: true,
       };
 
@@ -305,6 +315,7 @@ const AssetGenealogyTree: React.FC<AssetGenealogyTreeProps> = ({
                   grid={mode.grid}
                   full={mode.full}
                   vendorNames={vendorNames}
+                  stock={stock}
                 />
               ))}
             </ul>
