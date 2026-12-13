@@ -18,6 +18,10 @@ pub mod vendors;
 pub mod reference_designators;
 pub mod asset_versions;
 pub mod mcmaster;
+pub mod inventory;
+pub mod inventory_items;
+pub mod cages;
+pub mod inventory_lots;
 
 pub fn config(cfg: &mut web::ServiceConfig) {
     cfg.configure(users::config)
@@ -37,5 +41,9 @@ pub fn config(cfg: &mut web::ServiceConfig) {
         .configure(vendors::config)
         .configure(reference_designators::config)
         .configure(asset_versions::config)
-        .configure(mcmaster::config);
+        .configure(mcmaster::config)
+        .configure(inventory::config)
+        .configure(inventory_items::config)
+        .configure(cages::config)
+        .configure(inventory_lots::config);
 }

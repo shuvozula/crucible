@@ -183,6 +183,77 @@ export const api = {
     getFormats: () =>
       fetch('/api/asset-versions/formats').then(r => jsonResponse<any[]>(r)),
   },
+  inventory: {
+    getAll: () => fetch('/api/inventory').then(r => jsonResponse<any[]>(r)),
+    create: (data: Record<string, unknown>) =>
+      fetch('/api/inventory', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    /** Both counts are required by the API; `asset_id` is immutable server-side. */
+    update: (id: number, counts: { quantity: number; quantity_allocated: number }) =>
+      fetch(`/api/inventory/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(counts),
+      }).then(r => jsonResponse<any>(r)),
+    delete: (id: number) =>
+      fetch(`/api/inventory/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
+  },
+  inventoryItems: {
+    getAll: () => fetch('/api/inventory-items').then(r => jsonResponse<any[]>(r)),
+    create: (data: Record<string, unknown>) =>
+      fetch('/api/inventory-items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    /** Both counts are required on a PUT; optional fields absent from the body
+     *  are nulled server-side (absent-means-null). */
+    update: (id: number, data: Record<string, unknown>) =>
+      fetch(`/api/inventory-items/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    delete: (id: number) =>
+      fetch(`/api/inventory-items/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
+  },
+  cages: {
+    getAll: () => fetch('/api/cages').then(r => jsonResponse<any[]>(r)),
+    create: (data: Record<string, unknown>) =>
+      fetch('/api/cages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    update: (id: number, data: Record<string, unknown>) =>
+      fetch(`/api/cages/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    delete: (id: number) =>
+      fetch(`/api/cages/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
+  },
+  inventoryLots: {
+    getAll: () => fetch('/api/inventory-lots').then(r => jsonResponse<any[]>(r)),
+    create: (data: Record<string, unknown>) =>
+      fetch('/api/inventory-lots', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    update: (id: number, data: Record<string, unknown>) =>
+      fetch(`/api/inventory-lots/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    delete: (id: number) =>
+      fetch(`/api/inventory-lots/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
+  },
 };
 
 // Stat-configured modules: maps frontend module IDs to backend endpoints

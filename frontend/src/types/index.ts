@@ -131,15 +131,6 @@ export interface User {
   isActive: boolean;
 }
 
-export interface InventoryItem {
-  id: number;
-  name: string;
-  sku: string;
-  quantity: number;
-  unitOfMeasure?: string;
-  location?: string;
-}
-
 export interface UnitOfMeasure {
   id: number;
   code: string;
@@ -153,4 +144,25 @@ export interface CreateUomRequest {
   code: string;
   name: string;
   description?: string;
+}
+
+/** A physical storage cage — the catalog the Edit-Lot dropdown draws from. */
+export interface Cage {
+  id: number;
+  code: string;
+  name: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** One row of `GET /api/inventory-lots`: a cage lot — physical identity +
+ *  location, no quantity. List/detail rows carry the cage's code and name. */
+export interface InventoryLot {
+  id: number;
+  cage_id: number;
+  cage_code?: string;
+  cage_name?: string;
+  lot_number: string;
+  created_at: string;
+  updated_at: string;
 }
