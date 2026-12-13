@@ -17,3 +17,7 @@ pub mod products;
 pub mod vendors;
 pub mod reference_designators;
 pub mod asset_versions;
+pub mod inventory;
+pub mod inventory_items;
+pub mod cages;
+pub mod inventory_lots;

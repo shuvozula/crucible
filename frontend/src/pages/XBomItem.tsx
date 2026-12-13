@@ -4,7 +4,7 @@ import { api, moduleNavigator } from '../services/api';
 import { useDialog } from '../components/dialog';
 import SearchSelect from '../components/SearchSelect';
 import LowerBoundArrow from '../components/LowerBoundArrow';
-import DataPage, { renderBadge } from './DataPage';
+import DataPage, { renderBadge, renderValue } from './DataPage';
 import LabelBubble from '../components/LabelBubble';
 import { formatMoney, formatPrice } from '../utils/money';
 import { BOM_LEVEL_COLORS, BOM_LEVEL_DB, BOM_LEVEL_LABELS } from '../constants/bomLevels';
@@ -655,30 +655,30 @@ const XBomItem: React.FC<XBomItemProps> = ({ bom, onBack, onUpdated }) => {
     switch (col) {
       case 'component': {
         const asset = assets.find((a) => a.id === item.component_asset_id);
-        if (!asset) return <span>—</span>;
+        if (!asset) return renderValue(null);
         return <span>{asset.assetCode} — {asset.name}</span>;
       }
       case 'unit_price': {
         const p = componentPrices(item);
-        if (!p) return <span>—</span>;
+        if (!p) return renderValue(null);
         return <span className="text-xs text-[#a3e635]">{p.lb && <LowerBoundArrow small />}{formatPrice(p.unit)}</span>;
       }
       case 'quantity_price': {
         const p = componentPrices(item);
-        if (!p) return <span>—</span>;
+        if (!p) return renderValue(null);
         return <span className="text-xs text-[#34d399]">{p.lb && <LowerBoundArrow small />}{formatPrice(p.total)}</span>;
       }
       case 'unit_of_measure': {
         const uom = uoms.find((u) => u.id === item.unit_of_measure_id);
-        return <span>{uom?.code ?? '—'}</span>;
+        return renderValue(uom?.code);
       }
       case 'bom_level': {
-        if (item.bom_level == null) return <span>—</span>;
+        if (item.bom_level == null) return renderValue(null);
         const label = BOM_LEVEL_LABELS[item.bom_level] ?? item.bom_level;
         return <LabelBubble label={label} short={label} color={BOM_LEVEL_COLORS[item.bom_level]} />;
       }
       default:
-        return <span>{String(item[col] ?? '—')}</span>;
+        return renderValue(item[col]);
     }
   };
 

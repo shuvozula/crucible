@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api, moduleNavigator } from '../services/api';
-import DataPage from './DataPage';
+import DataPage, { renderValue } from './DataPage';
 import XBomItem, { inputClass, labelClass, backButtonClass, backArrow } from './XBomItem';
 import { auditStamp, formatAuditTimestamp } from '../utils/relativeTime';
 import { useDialog } from '../components/dialog';
@@ -336,9 +336,7 @@ const BOMManagement: React.FC = () => {
         return { __delegate: true };
       }}
       extraColumns={{
-        audit: (item) => (
-          <span>{formatAuditTimestamp(item.created_at, item.updated_at) ?? '—'}</span>
-        ),
+        audit: (item) => renderValue(formatAuditTimestamp(item.created_at, item.updated_at)),
       }}
     />
   );

@@ -4,6 +4,8 @@ import MainLayout from './components/layout/MainLayout';
 import Home from './pages/Home';
 import Assets from './pages/Assets';
 import BOMManagement from './pages/BOMManagement';
+import Inventory from './pages/Inventory';
+import Cages from './pages/Cages';
 import NonConformances from './pages/NonConformances';
 import WorkOrders from './pages/WorkOrders';
 import PurchaseOrders from './pages/PurchaseOrders';
@@ -56,6 +58,8 @@ const App: React.FC = () => {
       case 'asset': return <Assets />;
       case 'asset-genealogy': return <AssetGenealogy />;
       case 'bom': return <BOMManagement />;
+      case 'inventory': return <Inventory />;
+      case 'cages': return <Cages />;
       case 'non-conformances': return <NonConformances />;
       case 'work-orders': return <WorkOrders />;
       case 'purchase-orders': return <PurchaseOrders />;

@@ -23,10 +23,16 @@ mod services {
     mod suppliers_service_test;
     mod unit_of_measures_service_test;
     mod vendors_service_test;
+    mod inventory_service_test;
+    mod inventory_items_service_test;
 }
 
 // Import API tests
 #[cfg(test)]
 mod api {
     mod assets_api_test;
+    mod cages_api_test;
+    mod inventory_api_test;
+    mod inventory_items_api_test;
+    mod inventory_lots_api_test;
 }

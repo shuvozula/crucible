@@ -20,3 +20,7 @@ pub mod vendors_service;
 pub mod reference_designators_service;
 pub mod asset_versions_service;
 pub mod mcmaster_service;
+pub mod inventory_service;
+pub mod inventory_items_service;
+pub mod cage_service;
+pub mod inventory_lot_service;
