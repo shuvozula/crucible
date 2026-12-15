@@ -27,18 +27,6 @@ pub async fn find_inventory_lot_by_cage(db: &DatabaseConnection, cage_id: i32, l
         .await
 }
 
-/// Finds the lot record assigned to a cage lot, if one is.
-///
-/// Backs the single-assignment 422: one cage lot belongs to at most one lot
-/// record, and the partial unique index would otherwise surface as a raw
-/// violation string in a 500.
-pub async fn find_inventory_item_by_lot(db: &DatabaseConnection, lot_id: i32) -> Result<Option<crate::models::inventory_items::Model>, DbErr> {
-    crate::models::inventory_items::Entity::find()
-        .filter(crate::models::inventory_items::Column::InventoryLotId.eq(lot_id))
-        .one(db)
-        .await
-}
-
 /// Creates a cage lot in the database.
 pub async fn create_inventory_lot(db: &DatabaseConnection, data: &ActiveModel) -> Result<InventoryLotModel, DbErr> {
     data.clone().insert(db).await

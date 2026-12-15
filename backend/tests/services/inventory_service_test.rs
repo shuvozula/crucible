@@ -147,10 +147,10 @@ mod inventory_service_tests {
         let rows = inventory_service::get_all_inventory(db).await.expect("Failed to list seeded stock");
         let seeded = assets_service::get_all_assets(db).await.expect("Failed to list seeded assets");
 
-        // Inventory:Assets is 1:1 — a row for every asset, and no row for an asset
-        // that is not one d015 planted.
+        // Inventory:Assets is 1:1 — a row for every planted asset, and none for
+        // an asset no migration planted.
         assert_eq!(rows.len(), seeded.len(), "every asset should have exactly one stock row");
-        assert_eq!(seeded.len(), 39, "d015 seeds ASSET-019..057");
+        assert_eq!(seeded.len(), 68, "d015 (39) + d019 engine (19) + d020 first-stage/vehicle (10)");
 
         let id_of = |code: &str| -> i32 {
             match seeded.iter().find(|a| a.asset_code == code) {
@@ -168,8 +168,18 @@ mod inventory_service_tests {
 
         // The one stocked MAKE sub-assembly, plus margin on fasteners and bulk.
         assert_eq!(qty_of("ASSET-050"), 6, "Fairing Hinge Bracket — the shallowest stocked sub-assembly");
-        assert_eq!(qty_of("ASSET-022"), 60, "Hex Bolt M6 — 48 packs needed for one of each");
+        assert_eq!(qty_of("ASSET-022"), 64, "Hex Bolt M6 — 60 + 4 packs for the engine frame");
         assert_eq!(qty_of("ASSET-035"), 300, "Shielded Wire — 250 FT needed, bulk margin");
+
+        // Full-rocket re-derivation (d021): the shared fasteners/actuators grow
+        // for the first-stage + engine draw, and the new stocked leaves land at
+        // their BOM-derived counts. (Make assets and unpriced leaves read 0.)
+        assert_eq!(qty_of("ASSET-024"), 72, "Stage Separation Nut — 48 + 24 for the first stage");
+        assert_eq!(qty_of("ASSET-028"), 10, "Servo Motor — 2 + 8 grid-fin hinge actuators");
+        assert_eq!(qty_of("ASSET-067"), 1, "Gimbal Actuator — big-ticket one-off");
+        assert_eq!(qty_of("ASSET-076"), 110, "Regen Cooling Tubing — 90 FT needed, bulk margin");
+        assert_eq!(qty_of("ASSET-083"), 10, "2219 Aluminium Sheet — 8 needed, +margin");
+        assert_eq!(qty_of("ASSET-086"), 1, "Engine Mount Ring — big-ticket one-off");
 
         // Unpriced ⇒ the purchase was never finalized ⇒ nothing can have been received.
         for code in ["ASSET-029", "ASSET-033", "ASSET-036", "ASSET-044", "ASSET-046"] {

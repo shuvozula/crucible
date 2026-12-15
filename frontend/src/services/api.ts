@@ -239,6 +239,9 @@ export const api = {
   },
   inventoryLots: {
     getAll: () => fetch('/api/inventory-lots').then(r => jsonResponse<any[]>(r)),
+    /** The lot records sitting in one cage lot — many records per cage lot. */
+    getItems: (id: number) =>
+      fetch(`/api/inventory-lots/${id}/items`).then(r => jsonResponse<any[]>(r)),
     create: (data: Record<string, unknown>) =>
       fetch('/api/inventory-lots', {
         method: 'POST',

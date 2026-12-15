@@ -129,6 +129,50 @@ mod cages_api_tests {
         let resp = test::call_service(&app, req).await;
         assert_eq!(resp.status(), 422, "an empty PUT body must not pass silently");
 
+        // ── Floor-plan positions (m20261213_023) ─────────────────────────
+        // The first cage was created without a position: NULL — the map's
+        // auto-grid handles it.
+        let req = test::TestRequest::get().uri(&format!("/api/cages/{id}")).to_request();
+        let resp = test::call_service(&app, req).await;
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        assert!(body["data"]["pos_x"].is_null(), "a cage created without a position is NULL");
+
+        // A POST round-trips a position.
+        let resp = post(serde_json::json!({ "code": "CAGE-API-03", "name": "Placed Cage", "pos_x": 320, "pos_y": 240 })).await;
+        assert_eq!(resp.status(), 201);
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        let placed = body["data"]["id"].as_i64().expect("POST should return the placed cage");
+        assert_eq!(body["data"]["pos_x"], 320);
+        assert_eq!(body["data"]["pos_y"], 240);
+
+        // A position-only PUT is valid — the floor-plan editor's drag-save
+        // sends nothing else — and an absent field keeps its stored value.
+        let req = test::TestRequest::put()
+            .uri(&format!("/api/cages/{placed}"))
+            .set_json(serde_json::json!({ "pos_x": 480 }))
+            .to_request();
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), 200, "a position-only PUT must be valid");
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        assert_eq!(body["data"]["pos_x"], 480);
+        assert_eq!(body["data"]["pos_y"], 240, "an absent pos_y keeps its stored value");
+
+        // An explicit null clears back to auto-layout.
+        let req = test::TestRequest::put()
+            .uri(&format!("/api/cages/{placed}"))
+            .set_json(serde_json::json!({ "pos_x": serde_json::Value::Null }))
+            .to_request();
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), 200);
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        assert!(body["data"]["pos_x"].is_null(), "an explicit null clears the position");
+
+        // A non-number position is a readable 422, never a 500.
+        let resp = post(serde_json::json!({ "code": "CAGE-API-04", "name": "Bad Pos", "pos_x": "east" })).await;
+        assert_eq!(resp.status(), 422, "a non-number pos_x must be a 422");
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        assert!(body["message"].as_str().unwrap_or_default().contains("pos_x"));
+
         // ── DELETE -> 200, then 404s ──────────────────────────────────────
         let req = test::TestRequest::delete().uri(&format!("/api/cages/{id}")).to_request();
         let resp = test::call_service(&app, req).await;

@@ -36,7 +36,6 @@ interface LotRow {
   quantity_allocated: number;
   quantity_available: number;
   license_plate_number: string | null;
-  lot_number: string | null;
   serial_number: string | null;
   supplier_lot_number: string | null;
   manufacture_date: string | null;
@@ -73,10 +72,9 @@ const COLUMN_LABELS: Record<string, string> = {
 /** The Lots & Containers panel's columns. `cage_lot` is not a served field —
  *  it is resolved from the cage-lot catalog, so it needs a `renderCell` and a
  *  `sortValue`; the rest fall through to DataPage's default cell. */
-const LOT_COLUMNS = ['lot_number', 'cage_lot', 'license_plate_number', 'serial_number', 'supplier_lot_number', 'quantity', 'quantity_allocated', 'manufacture_date', 'expiration_date', 'parent_work_order_id'];
+const LOT_COLUMNS = ['cage_lot', 'license_plate_number', 'serial_number', 'supplier_lot_number', 'quantity', 'quantity_allocated', 'manufacture_date', 'expiration_date', 'parent_work_order_id'];
 
 const LOT_COLUMN_LABELS: Record<string, string> = {
-  lot_number: 'Lot',
   cage_lot: 'Cage Lot',
   license_plate_number: 'License Plate',
   serial_number: 'Serial',
@@ -140,7 +138,7 @@ const Inventory: React.FC = () => {
   const [refreshKey, setRefreshKey] = useState(0);
   /** Every lot record, or null until the first fetch lands — a failed fetch
    *  must not read as "0 lots". Feeds the status strip's total, the detail's
-   *  Lots panel and the lot page's cage-lot picker. */
+   *  Lots panel and the lot page's open record. */
   const [allLots, setAllLots] = useState<LotRow[] | null>(null);
   /** Cage-lot catalog for the "Cage Lot" column and the lot page's picker. */
   const [cageLots, setCageLots] = useState<InventoryLot[]>([]);
@@ -179,7 +177,7 @@ const Inventory: React.FC = () => {
   }, []);
 
   // Every lot record: the status strip's total, the detail's Lots panel and the
-  // lot page's cage-lot picker all read it. Re-fetched after any write.
+  // lot page's open record all read it. Re-fetched after any write.
   useEffect(() => {
     let cancelled = false;
     api.inventoryItems.getAll()
@@ -189,11 +187,11 @@ const Inventory: React.FC = () => {
   }, [refreshKey]);
 
   // Cage-lot catalog for the detail's "Cage Lot" labels. Assignment changes
-  // don't alter labels, and leaving the page re-mounts it — mount-only fetch.
+  // don't alter it — mount-only fetch.
   useEffect(() => {
     let cancelled = false;
     api.inventoryLots.getAll()
-      .then((data) => { if (!cancelled && Array.isArray(data)) setCageLots(data); })
+      .then((rows) => { if (!cancelled && Array.isArray(rows)) setCageLots(rows); })
       .catch(() => {});
     return () => { cancelled = true; };
   }, []);
@@ -516,8 +514,8 @@ const Inventory: React.FC = () => {
 /**
  * Read-only view of one stock record with an Edit button, plus the lots behind
  * it — the XBomItem shape: a `DetailRow` grid that swaps to a form on Edit, the
- * Update button at the bottom of the page, and lot rows that open their own
- * page while editing.
+ * Update button at the bottom of the page, and lot rows that deep-link to the
+ * lot's spot on the cage floor plan.
  */
 const InventoryDetail: React.FC<{
   row: StockRow;
@@ -556,7 +554,7 @@ const InventoryDetail: React.FC<{
     try {
       await showConfirm({
         title: 'Delete Lot Record',
-        message: `Remove the lot record${l.lot_number ? ` "${l.lot_number}"` : ` #${l.id}`} for "${row.asset_code}"?`,
+        message: `Remove lot record #${l.id} for "${row.asset_code}"?`,
         infoMessage: l.inventory_lot_id != null ? 'Its cage-lot assignment is freed with it.' : 'This action cannot be undone.',
         confirmLabel: 'Delete',
         confirmVariant: 'red',
@@ -642,7 +640,7 @@ const InventoryDetail: React.FC<{
         </div>
       )}
 
-      <div className="flex flex-col md:flex-row gap-6 items-start">
+      <div className="flex flex-col md:flex-row items-start gap-6">
         <div className="min-w-0 flex-1">
           {/* `id` because the Update button sits at the bottom of the page, below
               the lots panel — outside this <form>. */}
@@ -708,7 +706,7 @@ const InventoryDetail: React.FC<{
       {/* The physical stock behind the counts. Writes live on each lot's own page
           (`/inventory/{id}/lots/{lotId}`); Add and Delete appear only while
           editing — the same gate the BOM page puts on its items. */}
-      <section className="mt-8 max-w-5xl">
+      <section className="mt-8">
         {lots.length > 0 && (
           <p className="text-xs text-[#71717a] mb-3">
             {lots.length} record{lots.length === 1 ? '' : 's'} covering {lots.reduce((n, l) => n + l.quantity, 0)} units.
@@ -727,8 +725,12 @@ const InventoryDetail: React.FC<{
             items={lots}
             renderCell={renderLotCell}
             sortValue={(l: LotRow, col: string) => (col === 'cage_lot' ? cageLotLabel(l.inventory_lot_id) : undefined)}
-            // Mutations live behind Edit; in read-only mode a row click goes nowhere.
-            onRowClick={editing ? (l: LotRow) => moduleNavigator.navigateTo(`/inventory/${row.id}/lots/${l.id}`) : undefined}
+            // A row whose lot is assigned deep-links to its spot on the cage
+            // floor plan; an unassigned row has no location to show. Mutations
+            // stay behind Edit.
+            onRowClick={(l: LotRow) => {
+              if (l.inventory_lot_id != null) moduleNavigator.navigateTo(`/cages?lot=${l.inventory_lot_id}&item=${l.id}`);
+            }}
             addButtonLabel={editing ? 'Add Lot' : undefined}
             onAddClick={editing ? () => moduleNavigator.navigateTo(`/inventory/${row.id}/lots/new`) : undefined}
             onRowAction={editing ? (l: LotRow) => (
@@ -781,7 +783,6 @@ interface LotForm {
   quantity: string;
   quantity_allocated: string;
   license_plate_number: string;
-  lot_number: string;
   serial_number: string;
   supplier_lot_number: string;
   manufacture_date: string;
@@ -789,13 +790,12 @@ interface LotForm {
   inventory_lot_id: number | null;
 }
 
-const EMPTY_LOT_FORM: LotForm = { quantity: '', quantity_allocated: '', license_plate_number: '', lot_number: '', serial_number: '', supplier_lot_number: '', manufacture_date: '', expiration_date: '', inventory_lot_id: null };
+const EMPTY_LOT_FORM: LotForm = { quantity: '', quantity_allocated: '', license_plate_number: '', serial_number: '', supplier_lot_number: '', manufacture_date: '', expiration_date: '', inventory_lot_id: null };
 
 const lotFormFromRow = (l: LotRow): LotForm => ({
   quantity: String(l.quantity),
   quantity_allocated: String(l.quantity_allocated),
   license_plate_number: l.license_plate_number ?? '',
-  lot_number: l.lot_number ?? '',
   serial_number: l.serial_number ?? '',
   supplier_lot_number: l.supplier_lot_number ?? '',
   manufacture_date: dayOnly(l.manufacture_date) ?? '',
@@ -809,7 +809,6 @@ const lotPayload = (f: LotForm) => ({
   quantity: Number(f.quantity || 0),
   quantity_allocated: Number(f.quantity_allocated || 0),
   license_plate_number: f.license_plate_number.trim(),
-  lot_number: f.lot_number.trim(),
   serial_number: f.serial_number.trim(),
   supplier_lot_number: f.supplier_lot_number.trim(),
   manufacture_date: f.manufacture_date,
@@ -855,24 +854,16 @@ const LotItem: React.FC<{
     setFormError(null);
   }, [lot?.id]);
 
-  // Cage lots claimed by *other* lot records — the picker offers the complement.
-  const heldElsewhere = new Set(
-    (allLots ?? [])
-      .filter((l) => l.id !== lot?.id && l.inventory_lot_id != null)
-      .map((l) => l.inventory_lot_id as number),
-  );
   const cageLotLabel = (id: number | null) => {
     if (id == null) return null;
     const c = cageLots.find((l) => l.id === id);
     return c ? `${c.cage_code} · ${c.lot_number}` : null;
   };
 
-  /** Picker options: unassigned cage lots ∪ this form's current pick. One cage
-   *  lot belongs to one lot record, so anything held elsewhere is not offered. */
+  /** Picker options: the whole cage-lot catalog — a cage lot can hold many
+   *  lot records, so nothing is excluded; the search narrows the list. */
   const pickOptions = (q: string): Array<{ id: number; label: string; sublabel?: string }> => {
-    const current = form.inventory_lot_id;
     return cageLots
-      .filter((l) => !heldElsewhere.has(l.id) || l.id === current)
       .filter((l) => !q || `${l.lot_number} ${l.cage_code ?? ''}`.toLowerCase().includes(q.toLowerCase()))
       .slice(0, 50)
       .map((l) => ({ id: l.id, label: l.lot_number, sublabel: l.cage_code }));
@@ -970,10 +961,6 @@ const LotItem: React.FC<{
               <input type="text" value={form.license_plate_number} onChange={(e) => setForm((p) => ({ ...p, license_plate_number: e.target.value }))} className={inputClass} placeholder="Barcode/RFID on the tote, pallet, reel or bin" />
             </div>
             <div>
-              <label className={labelClass}>Lot number</label>
-              <input type="text" value={form.lot_number} onChange={(e) => setForm((p) => ({ ...p, lot_number: e.target.value }))} className={inputClass} />
-            </div>
-            <div>
               <label className={labelClass}>Serial number</label>
               <input type="text" value={form.serial_number} onChange={(e) => setForm((p) => ({ ...p, serial_number: e.target.value }))} className={inputClass} />
             </div>
@@ -1001,7 +988,7 @@ const LotItem: React.FC<{
               placeholder="Search cage lots…"
             />
             <p className="mt-1 text-xs text-[#71717a]">
-              Only unassigned cage lots are offered — one cage lot belongs to one lot record.
+              Every cage lot is offered — a cage lot can hold many lot records.
             </p>
           </div>
 
@@ -1037,7 +1024,6 @@ const LotItem: React.FC<{
             </button>
           </DetailRow>
           <DetailRow label="Cage Lot">{renderValue(cageLotLabel(lot.inventory_lot_id))}</DetailRow>
-          <DetailRow label="Lot Number">{renderValue(lot.lot_number)}</DetailRow>
           <DetailRow label="License Plate">{renderValue(lot.license_plate_number)}</DetailRow>
           <DetailRow label="Serial Number">{renderValue(lot.serial_number)}</DetailRow>
           <DetailRow label="Supplier Lot">{renderValue(lot.supplier_lot_number)}</DetailRow>

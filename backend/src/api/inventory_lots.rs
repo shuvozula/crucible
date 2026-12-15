@@ -11,7 +11,8 @@ pub fn config(cfg: &mut web::ServiceConfig) {
         .route("/api/inventory-lots", web::post().to(create_inventory_lot))
         .route("/api/inventory-lots/{id}", web::get().to(get_inventory_lot_by_id))
         .route("/api/inventory-lots/{id}", web::put().to(update_inventory_lot))
-        .route("/api/inventory-lots/{id}", web::delete().to(delete_inventory_lot));
+        .route("/api/inventory-lots/{id}", web::delete().to(delete_inventory_lot))
+        .route("/api/inventory-lots/{id}/items", web::get().to(get_inventory_lot_items));
 }
 
 // ── Response helpers ────────────────────────────────────────────────────────
@@ -41,6 +42,23 @@ fn opt_str(data: &serde_json::Value, field: &str) -> Option<String> {
         .map(str::to_string)
 }
 
+/// A floor-plan coordinate (`m20261213_023`): absent → `None` (keep the stored
+/// value on a PUT, insert NULL on a POST), explicit `null` → `Some(None)`
+/// (clear back to the auto-stack inside the cage), a number → `Some(Some(v))`,
+/// rounded — the canvas snaps positions to integers. Same helper as in
+/// `api/cages.rs`; anything else is a readable error, never a silent ignore.
+fn parse_pos(data: &serde_json::Value, field: &str) -> std::result::Result<Option<Option<i32>>, String> {
+    match data.get(field) {
+        None => Ok(None),
+        Some(serde_json::Value::Null) => Ok(Some(None)),
+        Some(v) => v
+            .as_f64()
+            .filter(|f| f.is_finite())
+            .map(|f| Some(Some(f.round() as i32)))
+            .ok_or_else(|| format!("{field} must be a number")),
+    }
+}
+
 /// cage id -> (code, name). A cages failure degrades to unnamed rows rather
 /// than failing the whole list — the same shape as `asset_map` in
 /// `api/inventory_items.rs`.
@@ -61,6 +79,8 @@ fn to_json(r: &InventoryLotModel, cage_map: &HashMap<i32, (String, String)>) -> 
         "cage_code": cage_code,
         "cage_name": cage_name,
         "lot_number": r.lot_number,
+        "pos_x": r.pos_x,
+        "pos_y": r.pos_y,
         "created_at": r.created_at,
         "updated_at": r.updated_at,
     })
@@ -88,6 +108,26 @@ async fn get_inventory_lot_by_id(db: web::Data<DatabaseConnection>, path: web::P
     }
 }
 
+/// Every lot record sitting in one cage lot — many may share one now that
+/// `m20261214_024` dropped the single-assignment index. An unknown lot is a
+/// 404, not an empty list. Rows carry the same shape as `GET /api/inventory-items`
+/// through the shared `asset_map` + `to_json`.
+async fn get_inventory_lot_items(db: web::Data<DatabaseConnection>, path: web::Path<i32>) -> Result<HttpResponse> {
+    match crate::services::inventory_lot_service::get_inventory_lot_by_id(&db, *path).await {
+        Ok(Some(_)) => {}
+        Ok(None) => return Ok(not_found("Cage lot not found")),
+        Err(e) => return Ok(server_error(&format!("Failed to fetch cage lot: {e}"))),
+    }
+    match crate::services::inventory_items_service::find_inventory_items_for_lot(&db, *path).await {
+        Ok(rows) => {
+            let map = crate::api::inventory_items::asset_map(&db).await;
+            let data: Vec<Value> = rows.iter().map(|r| crate::api::inventory_items::to_json(r, &map)).collect();
+            Ok(HttpResponse::Ok().json(json!({ "status": "success", "data": data })))
+        }
+        Err(e) => Ok(server_error(&format!("Failed to fetch items for cage lot: {e}"))),
+    }
+}
+
 async fn create_inventory_lot(db: web::Data<DatabaseConnection>, body: web::Json<serde_json::Value>) -> Result<HttpResponse> {
     use crate::models::inventory_lots::ActiveModel;
     use sea_orm::ActiveValue;
@@ -102,12 +142,18 @@ async fn create_inventory_lot(db: web::Data<DatabaseConnection>, body: web::Json
     if let Err(msg) = validate_lot_place(&db, cage_id, &lot_number, i32::MIN).await {
         return Ok(unprocessable(&msg));
     }
+    let (pos_x, pos_y) = match (parse_pos(&data, "pos_x"), parse_pos(&data, "pos_y")) {
+        (Ok(x), Ok(y)) => (x.flatten(), y.flatten()),
+        (Err(e), _) | (_, Err(e)) => return Ok(unprocessable(&e)),
+    };
 
     let now = Utc::now().naive_utc();
     let active_model = ActiveModel {
         id: ActiveValue::NotSet,
         cage_id: ActiveValue::Set(cage_id),
         lot_number: ActiveValue::Set(lot_number),
+        pos_x: ActiveValue::Set(pos_x),
+        pos_y: ActiveValue::Set(pos_y),
         created_at: ActiveValue::Set(now),
         updated_at: ActiveValue::Set(now),
     };
@@ -120,7 +166,9 @@ async fn create_inventory_lot(db: web::Data<DatabaseConnection>, body: web::Json
 /// Merge semantics: an absent field keeps its stored value, so a PUT may
 /// rename a lot or move it between cages without resending both. The effective
 /// (cage, number) pair is re-validated for uniqueness against every *other*
-/// catalog entry — that is the "move" case the spec calls out.
+/// catalog entry — that is the "move" case the spec calls out. A position-only
+/// PUT is valid — the floor-plan editor's drag-save sends nothing else, and an
+/// explicit `null` clears a position back to the auto-stack.
 async fn update_inventory_lot(db: web::Data<DatabaseConnection>, path: web::Path<i32>, body: web::Json<serde_json::Value>) -> Result<HttpResponse> {
     use sea_orm::ActiveValue;
 
@@ -133,8 +181,12 @@ async fn update_inventory_lot(db: web::Data<DatabaseConnection>, path: web::Path
 
     let supplied_cage = data["cage_id"].as_i64().map(|v| v as i32);
     let supplied_number = opt_str(&data, "lot_number");
-    if supplied_cage.is_none() && supplied_number.is_none() {
-        return Ok(unprocessable("nothing to update: send cage_id and/or lot_number"));
+    let (supplied_pos_x, supplied_pos_y) = match (parse_pos(&data, "pos_x"), parse_pos(&data, "pos_y")) {
+        (Ok(x), Ok(y)) => (x, y),
+        (Err(e), _) | (_, Err(e)) => return Ok(unprocessable(&e)),
+    };
+    if supplied_cage.is_none() && supplied_number.is_none() && supplied_pos_x.is_none() && supplied_pos_y.is_none() {
+        return Ok(unprocessable("nothing to update: send cage_id, lot_number, and/or pos_x/pos_y"));
     }
     let cage_id = supplied_cage.unwrap_or(existing.cage_id);
     let lot_number = supplied_number.unwrap_or_else(|| existing.lot_number.clone());
@@ -146,6 +198,12 @@ async fn update_inventory_lot(db: web::Data<DatabaseConnection>, path: web::Path
     let mut active: crate::models::inventory_lots::ActiveModel = existing.into();
     active.cage_id = ActiveValue::Set(cage_id);
     active.lot_number = ActiveValue::Set(lot_number);
+    if let Some(v) = supplied_pos_x {
+        active.pos_x = ActiveValue::Set(v);
+    }
+    if let Some(v) = supplied_pos_y {
+        active.pos_y = ActiveValue::Set(v);
+    }
     active.updated_at = ActiveValue::Set(Utc::now().naive_utc());
 
     // Existence was settled above; SeaORM's `update` answers Ok regardless.

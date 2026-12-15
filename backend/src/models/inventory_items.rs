@@ -21,8 +21,6 @@ pub struct Model {
     pub quantity_allocated: i32,
     /// Barcode/RFID on the physical tote, pallet, reel or bin.
     pub license_plate_number: Option<String>,
-    /// Groups items produced or received under the same conditions.
-    pub lot_number: Option<String>,
     /// One specific physical unit. Nullable — a lot of counterscrews has none.
     /// The unique index is partial, so any number of unserialised lots coexist.
     pub serial_number: Option<String>,
@@ -36,9 +34,9 @@ pub struct Model {
     /// The work order that produced this WIP or finished good — the backward
     /// genealogy link. Null for stock received from a vendor rather than built.
     pub parent_work_order_id: Option<i32>,
-    /// The cage lot this stock physically sits in. One cage lot belongs to at
-    /// most one lot record (`uq_inventory_items_inventory_lot_id` enforces it);
-    /// deleting the cage lot nulls this link and keeps the stock row.
+    /// The cage lot this stock physically sits in — many lot records may share
+    /// one cage lot, and the lot identity lives on the cage lot's own
+    /// `lot_number`. Deleting the cage lot nulls this link and keeps the rows.
     pub inventory_lot_id: Option<i32>,
     /// When this lot was received or produced. Unlike the aggregate row, that
     /// moment carries information.

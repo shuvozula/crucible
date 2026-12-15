@@ -11,7 +11,7 @@ mod inventory_items_service_tests {
     use super::*;
     use chrono::{NaiveDate, Utc};
     use crucible_backend::models::{assets, assets::AssetStatus, inventory_items};
-    use crucible_backend::services::{assets_service, inventory_items_service};
+    use crucible_backend::services::{assets_service, cage_service, inventory_items_service, inventory_lot_service};
     use sea_orm::ActiveValue;
 
     /// Minimal asset fixture — mirrors inventory_service_test.rs's helper.
@@ -50,7 +50,6 @@ mod inventory_items_service_tests {
             quantity: ActiveValue::Set(quantity),
             quantity_allocated: ActiveValue::Set(0),
             license_plate_number: ActiveValue::Set(Some("PLT-SVC-001".to_string())),
-            lot_number: ActiveValue::Set(Some("LOT-SVC-001".to_string())),
             serial_number: ActiveValue::Set(None),
             supplier_lot_number: ActiveValue::Set(None),
             manufacture_date: ActiveValue::Set(None),
@@ -171,7 +170,7 @@ mod inventory_items_service_tests {
             .await
             .expect("Failed to list seeded stock");
 
-        assert_eq!(lots.len(), 28, "25 stocked assets: 23 ×1, ASSET-019 ×2, ASSET-030 ×3");
+        assert_eq!(lots.len(), 41, "35 stocked assets: 30 ×1, ASSET-019/022/024/028 ×2, ASSET-030 ×3");
 
         // Every seeded lot belongs to an asset, and to one that is stocked.
         for lot in &lots {
@@ -201,7 +200,6 @@ mod inventory_items_service_tests {
         assert_eq!(serialized.len(), 3, "ASSET-030 is the serial-number case");
         assert!(serialized.iter().all(|l| l.quantity == 1), "a serialized unit is one item");
         assert!(lots.iter().all(|l| l.license_plate_number.is_some()), "every container has a plate");
-        assert!(lots.iter().all(|l| l.lot_number.is_some()));
 
         // The make item has no *supplier* lot — the shop built it.
         let bracket = seeded.iter().find(|a| a.asset_code == "ASSET-050").unwrap();
@@ -217,5 +215,36 @@ mod inventory_items_service_tests {
         assert!(lots.iter().all(|l| l.expiration_date.is_none()));
         assert!(lots.iter().all(|l| l.parent_work_order_id.is_none()), "d015 seeds no work orders to point at");
         assert!(lots.iter().all(|l| l.quantity_allocated == 0), "nothing reserves stock until work orders exist");
+
+        // d022 seeds the cage catalog: 3 cages + 9 cage lots. d025 then
+        // assigns the ledger items whose number matches a cage lot — the
+        // many-items-per-lot world `m20261214_024` allows — and the rest stay
+        // unassigned until the UI assigns them.
+        let cages = cage_service::get_all_cages(db).await.expect("Failed to list seeded cages");
+        let cage_lots = inventory_lot_service::get_all_inventory_lots(db).await.expect("Failed to list seeded cage lots");
+        assert_eq!(cages.len(), 3, "CAGE-A1 / CAGE-A2 / CAGE-B1");
+        assert_eq!(cage_lots.len(), 9, "three trays per cage");
+        for cl in &cage_lots {
+            assert!(cages.iter().any(|c| c.id == cl.cage_id), "cage lot {} names an unknown cage", cl.id);
+        }
+
+        // The d025 bridge landed: ASSET-030's three trays — all carrying the
+        // number the CAGE-A2 catalog reuses — share the one cage lot, the
+        // many-items-per-lot case the v2 cut used to skip.
+        let tray_asset = seeded.iter().find(|a| a.asset_code == "ASSET-030").expect("ASSET-030 is seeded").id;
+        let trays: Vec<_> = lots.iter().filter(|l| l.asset_id == tray_asset).collect();
+        assert_eq!(trays.len(), 3, "ASSET-030 is the three-tray serialized case");
+        assert!(trays.iter().all(|l| l.inventory_lot_id.is_some()), "d025 assigns the trays to their cage lot");
+        assert!(
+            trays.windows(2).all(|w| w[0].inventory_lot_id == w[1].inventory_lot_id),
+            "the three trays share one cage lot"
+        );
+        // Seed assignments only ever point at the catalog — nothing else moved.
+        assert!(
+            lots.iter()
+                .filter(|l| l.inventory_lot_id.is_some())
+                .all(|l| cage_lots.iter().any(|cl| cl.id == l.inventory_lot_id.unwrap())),
+            "every seeded assignment points at a seeded cage lot"
+        );
     }
 }

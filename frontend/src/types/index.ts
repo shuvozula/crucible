@@ -151,6 +151,9 @@ export interface Cage {
   id: number;
   code: string;
   name: string;
+  /** Floor-plan canvas position; null falls back to auto-layout. */
+  pos_x: number | null;
+  pos_y: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -163,6 +166,19 @@ export interface InventoryLot {
   cage_code?: string;
   cage_name?: string;
   lot_number: string;
+  /** Position relative to the parent cage; null falls back to auto-layout. */
+  pos_x: number | null;
+  pos_y: number | null;
   created_at: string;
   updated_at: string;
+}
+
+/** One row of `GET /api/inventory-lots/{id}/items`: a lot record stored in a
+ *  cage lot, enriched with the asset identity its popover row navigates by. */
+export interface LotItemRow {
+  id: number;
+  asset_id: number;
+  asset_code?: string;
+  asset_name?: string;
+  quantity: number;
 }
