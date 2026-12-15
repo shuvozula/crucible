@@ -1,7 +1,7 @@
 # Inventory Cages & Editable Lots — Design and Work Plan
 
-**Date:** 2026-12-12 · **Branch:** `feauture/add-inventory` (note the branch-name spelling)
-**Status:** Plan approved (v2, after an ultra-mode review pass). **Implemented 2026-12-12 — backend and frontend both shipped inline** (a parallel-agent workflow died before doing any work — both agents failed instantly, 0 tokens, 0 tool calls, platform-side; inline implementation was the reliable path). Backend: migrations 016–018, models, services, APIs, tests — `cargo test` green. Frontend: `Cages.tsx`, the Edit-Lot page, clients/types/nav — `npm run build` (`tsc && vite build`) green. **Remaining: the §7 manual pass.** (2026-12-13: re-verified in the devcontainer — `cargo test` 116 passed / 0 failed, `npm run build` green; this spec amended to match the shipped Step-8 UX, route table, and service/migration naming per user decision.) **Scope adjustment (user, 2026-12-12): ALL data seeding is deferred** — current focus is schema + backend + frontend ("for now, lets focus on the schema stuff and the frontend"); seeding is the next step and gets a plan of its own (decision 6, §9). This document is the single source of truth for continuing the work across sessions; absorb the old session plan file and update the **Status** line here as work progresses.
+**Date:** 2026-12-12 · **Branch:** `feature/seed-inventory-cage-data`
+**Status:** Plan approved (v2, after an ultra-mode review pass). **Implemented 2026-12-12 — backend and frontend both shipped inline** (a parallel-agent workflow died before doing any work — both agents failed instantly, 0 tokens, 0 tool calls, platform-side; inline implementation was the reliable path). Backend: migrations 016–018, models, services, APIs, tests — `cargo test` green. Frontend: `Cages.tsx`, the Edit-Lot page, clients/types/nav — `npm run build` (`tsc && vite build`) green. **Remaining: the §7 manual pass.** (2026-12-13: re-verified in the devcontainer — `cargo test` 116 passed / 0 failed, `npm run build` green; this spec amended to match the shipped Step-8 UX, route table, and service/migration naming per user decision.) **Scope adjustment (user, 2026-12-12): ALL data seeding is deferred** — current focus is schema + backend + frontend ("for now, lets focus on the schema stuff and the frontend"); seeding is the next step and gets a plan of its own (decision 6, §9). This document is the single source of truth for continuing the work across sessions; absorb the old session plan file and update the **Status** line here as work progresses. **2026-12-13: the deferred full-rocket seed's session-sized work breakdown lives in the companion [2026-12-13-full-rocket-seed-work-breakdown.md](2026-12-13-full-rocket-seed-work-breakdown.md).** **2026-12-13 (later): the deferred seeding shipped** — the full-rocket dataset + cage seed landed as `d20261213_019`–`_022` per that work breakdown (68 assets / 25 BOMs / 81 BOM items / 41 lots / 3 cages + 9 unassigned cage lots), verified on a throwaway fresh DB (full `up` + `down` round-trip) and against the live API. §9's cage-seed deferral is discharged. **2026-12-13 (evening): the floor-plan editor shipped** — migration `m20261213_023` adds `pos_x`/`pos_y` (INTEGER NULL) to `cages` + `inventory_lots` with a tri-state position-only PUT (absent keeps, explicit null clears to auto-layout, finite number rounds); `/cages` gains a React Flow block view (drag-to-position persists) and the Asset page gains a scoped read-only copy of the plan plus TOTAL/CAGED/NOT-CAGED counts linking to the stock detail page. **2026-12-14: many lot records per cage lot shipped** — `m20261214_024` drops the partial UNIQUE index (single-assignment superseded), `m20261214_026` drops `inventory_items.lot_number` (lot identity lives on the cage lot; registered last in the `Migrator` so the seeds' inserts and d025's number-match run first), `d20261214_025` assigns every ledger item whose (former) number matches a cage lot — including ASSET-030's three `LOT-STM32H7-331` trays — SeaORM relations completed both directions, and `GET /api/inventory-lots/{id}/items` + the Cages page's lot-items popover deep-link rows to `/inventory/{inventory-id}/lots/{item-id}` (§8 amendment). `cargo test` green; `npm run build` green. **Remaining: the manual UI pass (user), now including the block view and the lot-items popover.** **2026-12-14 (later): the cage-map UX touch-ups shipped** — the lot-items popover became a right-side "Assets in Lot" info-window (speech-bubble tail pointing at the lot, px-4 padding); the cage map moved off the Asset page onto the stock-detail page (read-only, in the top row between the item's fields and the Cost panel; the Lots & Containers table stays the record view below); the Asset page's panel is renamed "Inventory" (counts + links only), the right column keeping its stacked order — Cost/BOM card, Genealogy, Inventory; cage-lot nodes are non-draggable and a click — or Enter/Space while focused — on a lot toggles its popover (the search-glass button is gone). `npm run build` green. **2026-12-14 (later still): the stock-detail map panel is removed** — the cage map lives on the Cages page only; the Lots & Containers rows deep-link to `/cages?lot=<cage lot id>&item=<item record id>`, which selects the lot's cage, rings the lot, and opens its items popover with the clicked record tinted; unassigned rows click nowhere. `npm run build` green.
 
 ---
 
@@ -43,12 +43,14 @@ So: the lot *ledger* already exists and needs no replacement — what's missing 
 - `id` SERIAL PK
 - `code` VARCHAR(64) NOT NULL UNIQUE — e.g. `CAGE-A1`
 - `name` VARCHAR(255) NOT NULL
+- `pos_x` / `pos_y` INTEGER NULL (`m20261213_023`) — floor-plan canvas position; NULL = auto-layout
 - `created_at` / `updated_at` TIMESTAMP NOT NULL DEFAULT NOW()
 
 ### `inventory_lots`
 - `id` SERIAL PK
 - `cage_id` INTEGER NOT NULL → `cages(id)` ON DELETE CASCADE (no ON UPDATE — SERIAL PKs never change; m018 omits it)
 - `lot_number` VARCHAR(128) NOT NULL
+- `pos_x` / `pos_y` INTEGER NULL (`m20261213_023`) — position relative to the parent cage; NULL = auto-layout
 - UNIQUE (`cage_id`, `lot_number`)
 - `created_at` / `updated_at` TIMESTAMP NOT NULL DEFAULT NOW()
 - **No quantity/date columns.** Counts and shelf life live solely in `inventory_items`; a cage lot is physical identity + location, so the two tables can never disagree about quantity.
@@ -66,14 +68,14 @@ All handlers return `Ok(HttpResponse)` with a `{status: "success"|"error", data|
 
 | Route | Body / row shape | Errors |
 |---|---|---|
-| `GET /api/cages` | `[{id, code, name, created_at, updated_at}]` | — |
+| `GET /api/cages` | `[{id, code, name, pos_x, pos_y, created_at, updated_at}]` — `pos_x`/`pos_y` number\|null | — |
 | `POST /api/cages` | `{code, name}` → 201 `{status, data}` | duplicate code → 422 |
 | `GET /api/cages/{id}` | `{status, data}` | unknown → 404 |
-| `PUT /api/cages/{id}` | `{code?, name?}` → 200 | duplicate code → 422; unknown → 404 |
+| `PUT /api/cages/{id}` | `{code?, name?, pos_x?, pos_y?}` → 200 — position-only `{pos_x, pos_y}` is the drag-save contract; pos fields are tri-state (absent keeps, explicit null clears to auto-layout, finite number rounds to i32) | duplicate code → 422; bad pos → 422; unknown → 404 |
 | `DELETE /api/cages/{id}` | 200 `{status, message}` | unknown → 404. Lots cascade; assignments null. |
-| `GET /api/inventory-lots` | `[{id, cage_id, cage_code, cage_name, lot_number, created_at, updated_at}]` — cage join via a map, exact shape of `asset_map` in `api/inventory_items.rs:36-42` | — |
+| `GET /api/inventory-lots` | `[{id, cage_id, cage_code, cage_name, lot_number, pos_x, pos_y, created_at, updated_at}]` — cage join via a map, exact shape of `asset_map` in `api/inventory_items.rs:36-42` | — |
 | `POST /api/inventory-lots` | `{cage_id, lot_number}` → 201 | unknown cage → 422; duplicate `(cage_id, lot_number)` → 422 |
-| `GET/PUT/DELETE /api/inventory-lots/{id}` | PUT may move a lot between cages (re-validate uniqueness excluding self) | 422/404 as above |
+| `GET/PUT/DELETE /api/inventory-lots/{id}` | PUT may move a lot between cages (re-validate uniqueness excluding self); same tri-state `pos_x`/`pos_y` as cages (position-only PUT = drag-save) | 422/404 as above |
 | `/api/inventory-items` (existing) | rows gain `inventory_lot_id` (number\|null) in `to_json`; create/update accept it | unknown lot → 422; lot already assigned to a **different** record → 422 `"Cage lot N is already assigned to lot record M."`; null/absent on PUT → unassign (absent-means-null house semantics); PUT still requires `quantity` + `quantity_allocated`; `asset_id` stays immutable |
 
 ## 5. Work breakdown — build order
@@ -163,9 +165,20 @@ docker exec crucible-dev-container sh -c "cd /workspace/frontend && npm run buil
 - **Minimal field sets** (§3): no description/notes on cages, no quantity/dates on cage lots.
 - **SearchSelect over a native `<select>`** — the house picker; needed for the `selectedLabel`/`onClear` (show-current / unassign) semantics.
 
+**2026-12-14 amendment — many lot records per cage lot** (user: "make sure the FKs between inventory_lot and cages need to be specified correctly. There's no Relation setup at the moment between those models. Also remove inventory_items.lot_number. there's already inventory_lot.lot_number."). This supersedes the §3 single-assignment invariant, the §2 v2 partial-UNIQUE-index add, §4's double-assignment 422 row, and §7 manual-pass step 1's double-assignment expectation:
+
+- **`m20261214_024`** drops `uq_inventory_items_inventory_lot_id`: any number of lot records may share one cage lot. The API's conflict 422 is gone; the unknown-lot existence 422 stays.
+- **`m20261214_026`** drops `inventory_items.lot_number`: lot identity lives on the cage lot's own `lot_number`, and the ledger links through `inventory_lot_id` alone (`supplier_lot_number` is a different field and stays). Registered **last** in the `Migrator` — the seeds insert the column and d025 matches on it, so the drop must run after the data migrations.
+- **`d20261214_025`** seeds the bridge: every ledger item whose (former) number matches a cage lot's is assigned to it (`MIN(lot.id)` tie-break) — including ASSET-030's three `LOT-STM32H7-331` trays, the exact case the v2 cut used to skip. §9's "cut by the ultra pass" pre-assignment is thereby discharged, on number-matching rather than unambiguous `(asset_code, lot_number)` pairs.
+- **SeaORM relations** completed both directions — `cages` has_many `inventory_lots`, `inventory_lots` has_many `inventory_items`; the DB foreign keys already existed (m018).
+- **New route `GET /api/inventory-lots/{id}/items`**: the lot records sitting in one cage lot, asset-enriched, the same row shape as `GET /api/inventory-items` — the Cages page's lot-items popover reads it.
+
 ## 9. Follow-up / deferred work (cut or out of scope — not forgotten)
 
 **Deferred by the user 2026-12-12 — the next step after schema + frontend, and it needs a plan of its own:**
+
+→ **Session-sized work breakdown: [2026-12-13-full-rocket-seed-work-breakdown.md](2026-12-13-full-rocket-seed-work-breakdown.md) (added 2026-12-13).**
+
 - ***Data seeding done properly* — the full-rocket dataset.** Requirements, in the user's words: "a lot more assets need to be added, eg: first-stage and then rocket-engine and engine frames, etc. I want to be able to seed all the data for a full rocket, for a turbo-pump fuel-injected rocket-engine, developed inhouse as well." That is: a complete rocket — first stage, a turbo-pump fuel-injected rocket engine developed in-house, engine frames, and the rest of the stack — superseding/extending the current seed migrations (`d20261208_015_seed_rocket_factory`, `d20261212_017_seed_inventory`).
 - ***The cage/lots seed (d019) folds into that effort*** so seeded cage lots carry lot numbers coherent with the new rocket dataset. Original d019 spec, for when it is written: ~3 cages (e.g. `CAGE-A1`, `CAGE-A2`, `CAGE-B1`) + ~8-10 lots reusing planted lot numbers, all unassigned; the ultra-pass cut on pre-assignment still applies unless the user asks for it.
 

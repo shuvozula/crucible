@@ -38,6 +38,23 @@ fn opt_str(data: &serde_json::Value, field: &str) -> Option<String> {
         .map(str::to_string)
 }
 
+/// A floor-plan coordinate (`m20261213_023`): absent → `None` (keep the stored
+/// value on a PUT, insert NULL on a POST), explicit `null` → `Some(None)`
+/// (clear back to auto-layout), a number → `Some(Some(v))`, rounded — the
+/// canvas snaps positions to integers. Anything else is a readable error,
+/// never a silent ignore.
+fn parse_pos(data: &serde_json::Value, field: &str) -> std::result::Result<Option<Option<i32>>, String> {
+    match data.get(field) {
+        None => Ok(None),
+        Some(serde_json::Value::Null) => Ok(Some(None)),
+        Some(v) => v
+            .as_f64()
+            .filter(|f| f.is_finite())
+            .map(|f| Some(Some(f.round() as i32)))
+            .ok_or_else(|| format!("{field} must be a number")),
+    }
+}
+
 async fn get_cages(db: web::Data<DatabaseConnection>) -> Result<HttpResponse> {
     match crate::services::cage_service::get_all_cages(&db).await {
         Ok(rows) => Ok(HttpResponse::Ok().json(json!({ "status": "success", "data": rows }))),
@@ -70,11 +87,18 @@ async fn create_cage(db: web::Data<DatabaseConnection>, body: web::Json<serde_js
         Err(e) => return Ok(server_error(&format!("Failed to check cage code {code}: {e}"))),
     }
 
+    let (pos_x, pos_y) = match (parse_pos(&data, "pos_x"), parse_pos(&data, "pos_y")) {
+        (Ok(x), Ok(y)) => (x.flatten(), y.flatten()),
+        (Err(e), _) | (_, Err(e)) => return Ok(unprocessable(&e)),
+    };
+
     let now = Utc::now().naive_utc();
     let active_model = ActiveModel {
         id: ActiveValue::NotSet,
         code: ActiveValue::Set(code),
         name: ActiveValue::Set(name),
+        pos_x: ActiveValue::Set(pos_x),
+        pos_y: ActiveValue::Set(pos_y),
         created_at: ActiveValue::Set(now),
         updated_at: ActiveValue::Set(now),
     };
@@ -85,8 +109,10 @@ async fn create_cage(db: web::Data<DatabaseConnection>, body: web::Json<serde_js
 }
 
 /// Merge semantics: an absent field keeps its stored value — `code`/`name` are
-/// NOT NULL, so "clear" is not a thing here. A supplied code is re-checked for
-/// uniqueness against every *other* cage.
+/// NOT NULL, so "clear" is not a thing there, but a position can be cleared
+/// with an explicit `null` (back to auto-layout). A supplied code is re-checked
+/// for uniqueness against every *other* cage. A position-only PUT is valid —
+/// the floor-plan editor's drag-save sends nothing else.
 async fn update_cage(db: web::Data<DatabaseConnection>, path: web::Path<i32>, body: web::Json<serde_json::Value>) -> Result<HttpResponse> {
     use sea_orm::ActiveValue;
 
@@ -99,8 +125,12 @@ async fn update_cage(db: web::Data<DatabaseConnection>, path: web::Path<i32>, bo
 
     let supplied_code = opt_str(&data, "code");
     let supplied_name = opt_str(&data, "name");
-    if supplied_code.is_none() && supplied_name.is_none() {
-        return Ok(unprocessable("nothing to update: send code and/or name"));
+    let (supplied_pos_x, supplied_pos_y) = match (parse_pos(&data, "pos_x"), parse_pos(&data, "pos_y")) {
+        (Ok(x), Ok(y)) => (x, y),
+        (Err(e), _) | (_, Err(e)) => return Ok(unprocessable(&e)),
+    };
+    if supplied_code.is_none() && supplied_name.is_none() && supplied_pos_x.is_none() && supplied_pos_y.is_none() {
+        return Ok(unprocessable("nothing to update: send code, name, and/or pos_x/pos_y"));
     }
 
     let code = match supplied_code {
@@ -123,6 +153,12 @@ async fn update_cage(db: web::Data<DatabaseConnection>, path: web::Path<i32>, bo
     }
     if let Some(name) = supplied_name {
         active.name = ActiveValue::Set(name);
+    }
+    if let Some(v) = supplied_pos_x {
+        active.pos_x = ActiveValue::Set(v);
+    }
+    if let Some(v) = supplied_pos_y {
+        active.pos_y = ActiveValue::Set(v);
     }
     active.updated_at = ActiveValue::Set(Utc::now().naive_utc());
 

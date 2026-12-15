@@ -420,6 +420,66 @@ const BomPanel: React.FC<BomPanelProps> = ({ asset, wantsBom, editable }) => {
   );
 };
 
+/** TOTAL/CAGED/NOT-CAGED counts for this asset, plus links to the cage floor
+ *  plan and to the stock detail page. */
+const AssetCageLotsPanel: React.FC<{ assetId: number }> = ({ assetId }) => {
+  const [items, setItems] = useState<any[]>([]);
+  const [stockRows, setStockRows] = useState<any[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([api.inventoryItems.getAll(), api.inventory.getAll()])
+      .then(([itemRows, stockRowRows]) => {
+        if (cancelled) return;
+        setItems(Array.isArray(itemRows) ? itemRows : []);
+        setStockRows(Array.isArray(stockRowRows) ? stockRowRows : []);
+        setLoaded(true);
+      })
+      .catch(() => { if (!cancelled) setLoaded(true); });
+    return () => { cancelled = true; };
+  }, [assetId]);
+
+  const assetItems = items.filter((r) => r.asset_id === assetId);
+  const stockRow = stockRows.find((r) => r.asset_id === assetId) ?? null;
+  const caged = assetItems.filter((r) => r.inventory_lot_id != null).length;
+
+  return (
+    <aside className="w-full min-w-0 rounded-lg border border-[#27272a] bg-[#1c1c1f] p-4">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-[#e4e4e7]">Inventory</h3>
+        <button
+          type="button"
+          onClick={() => moduleNavigator.navigateTo('/cages')}
+          className="text-xs text-violet-400 transition-colors hover:text-violet-300"
+        >
+          Open cage floor plan →
+        </button>
+      </div>
+      {!loaded ? (
+        <p className="text-xs text-[#71717a]">Loading…</p>
+      ) : assetItems.length === 0 ? (
+        <p className="text-xs text-[#71717a]">No inventory items yet.</p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#a1a1aa]">
+          <span>Total <span className="font-semibold tabular-nums text-[#fafafa]">{assetItems.length}</span></span>
+          <span>Caged <span className="font-semibold tabular-nums text-[#fafafa]">{caged}</span></span>
+          <span>Not caged <span className="font-semibold tabular-nums text-[#fafafa]">{assetItems.length - caged}</span></span>
+          {stockRow && (
+            <button
+              type="button"
+              onClick={() => moduleNavigator.navigateTo(`/inventory/${stockRow.id}`)}
+              className="text-xs text-violet-400 transition-colors hover:text-violet-300"
+            >
+              View inventory items →
+            </button>
+          )}
+        </div>
+      )}
+    </aside>
+  );
+};
+
 /** Label/value row for the read-only detail view — mirrors a form grid cell. */
 const DetailRow: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div>
@@ -1085,6 +1145,7 @@ const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack, onUpdated }) => {
           </div>
         </aside>
         <AssetGenealogyTree rootId={asset.id} />
+        <AssetCageLotsPanel assetId={asset.id} />
       </div>
       </div>
     </div>

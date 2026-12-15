@@ -23,6 +23,17 @@ pub async fn find_inventory_items_for_asset(db: &DatabaseConnection, asset_id: i
         .await
 }
 
+/// Every lot record sitting in one cage lot — many may share one now that
+/// `m20261214_024` dropped the single-assignment index. Backs
+/// `GET /api/inventory-lots/{id}/items`.
+pub async fn find_inventory_items_for_lot(db: &DatabaseConnection, lot_id: i32) -> Result<Vec<InventoryItemModel>, DbErr> {
+    InventoryItem::find()
+        .filter(Column::InventoryLotId.eq(lot_id))
+        .order_by(Column::Id, Order::Asc)
+        .all(db)
+        .await
+}
+
 /// Finds the lot carrying `serial_number`, if one is recorded.
 ///
 /// Backs the 422 that stops two rows claiming one serial: the partial unique

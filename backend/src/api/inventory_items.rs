@@ -33,7 +33,8 @@ fn server_error(message: &str) -> HttpResponse {
 
 /// asset id -> (code, name). An assets failure degrades to unnamed rows rather
 /// than failing the whole list — the same shape as `bom_map` in `api/assets.rs`.
-async fn asset_map(db: &DatabaseConnection) -> HashMap<i32, (String, String)> {
+/// `pub(crate)`: `api/inventory_lots.rs` reuses it for the items-by-lot route.
+pub(crate) async fn asset_map(db: &DatabaseConnection) -> HashMap<i32, (String, String)> {
     crate::services::assets_service::get_all_assets(db)
         .await
         .map(|assets| assets.into_iter().map(|a| (a.id, (a.asset_code, a.name))).collect())
@@ -42,7 +43,9 @@ async fn asset_map(db: &DatabaseConnection) -> HashMap<i32, (String, String)> {
 
 /// One lot record on the wire. `quantity_available` is derived, never stored —
 /// it is the figure a Work Order will check before promising stock.
-fn to_json(r: &InventoryItemModel, asset_map: &HashMap<i32, (String, String)>) -> Value {
+/// `pub(crate)`: `api/inventory_lots.rs` reuses it so the items-by-lot rows are
+/// identical in shape to this list.
+pub(crate) fn to_json(r: &InventoryItemModel, asset_map: &HashMap<i32, (String, String)>) -> Value {
     let (asset_code, asset_name) = asset_map.get(&r.asset_id).cloned().unwrap_or_default();
     json!({
         "id": r.id,
@@ -53,7 +56,6 @@ fn to_json(r: &InventoryItemModel, asset_map: &HashMap<i32, (String, String)>) -
         "quantity_allocated": r.quantity_allocated,
         "quantity_available": r.quantity - r.quantity_allocated,
         "license_plate_number": r.license_plate_number,
-        "lot_number": r.lot_number,
         "serial_number": r.serial_number,
         "supplier_lot_number": r.supplier_lot_number,
         "manufacture_date": r.manufacture_date,
@@ -75,7 +77,6 @@ struct LotInput {
     quantity: i32,
     quantity_allocated: i32,
     license_plate_number: Option<String>,
-    lot_number: Option<String>,
     serial_number: Option<String>,
     supplier_lot_number: Option<String>,
     manufacture_date: Option<NaiveDateTime>,
@@ -135,7 +136,6 @@ fn parse_lot(data: &serde_json::Value) -> Result<LotInput, String> {
         quantity,
         quantity_allocated: allocated,
         license_plate_number: opt_str(data, "license_plate_number"),
-        lot_number: opt_str(data, "lot_number"),
         serial_number: opt_str(data, "serial_number"),
         supplier_lot_number: opt_str(data, "supplier_lot_number"),
         manufacture_date,
@@ -170,22 +170,15 @@ async fn check_serial_free(db: &DatabaseConnection, serial: Option<&String>, sel
     }
 }
 
-/// One cage lot belongs to one lot record — a tray named after two parts is
-/// how stock drifts. Checked here rather than left to the partial unique
-/// index so the answer is a readable 422, not a 500. `self_id` lets a PUT
-/// keep its own assignment without tripping the check.
-async fn check_lot_free(db: &DatabaseConnection, lot_id: Option<i32>, self_id: i32) -> std::result::Result<(), String> {
+/// An assignment must point at a cage lot the database knows. Many lot
+/// records may share one cage lot (`m20261214_024` dropped the unique index),
+/// so existence is the whole check — a bad id would otherwise surface as a
+/// raw FK-violation 500 instead of a readable 422.
+async fn validate_lot_assignment(db: &DatabaseConnection, lot_id: Option<i32>) -> std::result::Result<(), String> {
     let Some(lot_id) = lot_id else { return Ok(()); };
     match crate::services::inventory_lot_service::get_inventory_lot_by_id(db, lot_id).await {
-        Ok(Some(_)) => {}
-        Ok(None) => return Err(format!("Cage lot {lot_id} does not exist")),
-        Err(e) => return Err(format!("Failed to check cage lot {lot_id}: {e}")),
-    }
-    match crate::services::inventory_lot_service::find_inventory_item_by_lot(db, lot_id).await {
-        Ok(Some(existing)) if existing.id != self_id => {
-            Err(format!("Cage lot {lot_id} is already assigned to lot record {}.", existing.id))
-        }
-        Ok(_) => Ok(()),
+        Ok(Some(_)) => Ok(()),
+        Ok(None) => Err(format!("Cage lot {lot_id} does not exist")),
         Err(e) => Err(format!("Failed to check cage lot {lot_id}: {e}")),
     }
 }
@@ -233,7 +226,7 @@ async fn create_inventory_item(db: web::Data<DatabaseConnection>, body: web::Jso
     if let Err(msg) = check_serial_free(&db, input.serial_number.as_ref(), i32::MIN).await {
         return Ok(unprocessable(&msg));
     }
-    if let Err(msg) = check_lot_free(&db, input.inventory_lot_id, i32::MIN).await {
+    if let Err(msg) = validate_lot_assignment(&db, input.inventory_lot_id).await {
         return Ok(unprocessable(&msg));
     }
 
@@ -244,7 +237,6 @@ async fn create_inventory_item(db: web::Data<DatabaseConnection>, body: web::Jso
         quantity: ActiveValue::Set(input.quantity),
         quantity_allocated: ActiveValue::Set(input.quantity_allocated),
         license_plate_number: ActiveValue::Set(input.license_plate_number),
-        lot_number: ActiveValue::Set(input.lot_number),
         serial_number: ActiveValue::Set(input.serial_number),
         supplier_lot_number: ActiveValue::Set(input.supplier_lot_number),
         manufacture_date: ActiveValue::Set(input.manufacture_date),
@@ -283,7 +275,7 @@ async fn update_inventory_item(db: web::Data<DatabaseConnection>, path: web::Pat
     if let Err(msg) = check_serial_free(&db, input.serial_number.as_ref(), *path).await {
         return Ok(unprocessable(&msg));
     }
-    if let Err(msg) = check_lot_free(&db, input.inventory_lot_id, *path).await {
+    if let Err(msg) = validate_lot_assignment(&db, input.inventory_lot_id).await {
         return Ok(unprocessable(&msg));
     }
 
@@ -299,7 +291,6 @@ async fn update_inventory_item(db: web::Data<DatabaseConnection>, path: web::Pat
     active.quantity = ActiveValue::Set(input.quantity);
     active.quantity_allocated = ActiveValue::Set(input.quantity_allocated);
     active.license_plate_number = ActiveValue::Set(input.license_plate_number);
-    active.lot_number = ActiveValue::Set(input.lot_number);
     active.serial_number = ActiveValue::Set(input.serial_number);
     active.supplier_lot_number = ActiveValue::Set(input.supplier_lot_number);
     active.manufacture_date = ActiveValue::Set(input.manufacture_date);

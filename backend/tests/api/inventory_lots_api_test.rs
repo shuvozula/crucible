@@ -1,7 +1,7 @@
 //! Route-level tests for the cage-lot catalog API.
 //!
 //! Same reasoning as `inventory_items_api_test.rs`: these drive the real actix
-//! router so all five methods are proven reachable, and so every validation
+//! router so every route is proven reachable, and so every validation
 //! path answers 422/404 readably rather than a 500 carrying a driver error
 //! string. The (cage, lot_number) uniqueness check is proven in both directions:
 //! a duplicate pair is refused, the same number in a different cage is fine.
@@ -25,6 +25,8 @@ mod inventory_lots_api_tests {
             id: ActiveValue::NotSet,
             code: ActiveValue::Set(code.to_string()),
             name: ActiveValue::Set(name.to_string()),
+            pos_x: ActiveValue::Set(None),
+            pos_y: ActiveValue::Set(None),
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         }
@@ -156,6 +158,83 @@ mod inventory_lots_api_tests {
             .to_request();
         let resp = test::call_service(&app, req).await;
         assert_eq!(resp.status(), 422, "an empty PUT body must not pass silently");
+
+        // ── Floor-plan positions (m20261213_023) ─────────────────────────
+        // The first lot was created without a position: NULL — the map's
+        // auto-stack inside the cage handles it.
+        let req = test::TestRequest::get().uri(&format!("/api/inventory-lots/{id}")).to_request();
+        let resp = test::call_service(&app, req).await;
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        assert!(body["data"]["pos_x"].is_null(), "a lot created without a position is NULL");
+
+        // A POST round-trips a position.
+        let resp = post(serde_json::json!({ "cage_id": cage.id, "lot_number": "LOT-API-POS", "pos_x": 24, "pos_y": 96 })).await;
+        assert_eq!(resp.status(), 201);
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        let placed = body["data"]["id"].as_i64().expect("POST should return the placed lot");
+        assert_eq!(body["data"]["pos_x"], 24);
+        assert_eq!(body["data"]["pos_y"], 96);
+
+        // A position-only PUT is valid — the floor-plan editor's drag-save
+        // sends nothing else — and an absent field keeps its stored value.
+        let req = test::TestRequest::put()
+            .uri(&format!("/api/inventory-lots/{placed}"))
+            .set_json(serde_json::json!({ "pos_y": 144 }))
+            .to_request();
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), 200, "a position-only PUT must be valid");
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        assert_eq!(body["data"]["pos_x"], 24, "an absent pos_x keeps its stored value");
+        assert_eq!(body["data"]["pos_y"], 144);
+
+        // An explicit null clears back to the auto-stack.
+        let req = test::TestRequest::put()
+            .uri(&format!("/api/inventory-lots/{placed}"))
+            .set_json(serde_json::json!({ "pos_x": serde_json::Value::Null }))
+            .to_request();
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), 200);
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        assert!(body["data"]["pos_x"].is_null(), "an explicit null clears the position");
+
+        // A non-number position is a readable 422, never a 500.
+        let resp = post(serde_json::json!({ "cage_id": cage.id, "lot_number": "LOT-API-BAD", "pos_x": "east" })).await;
+        assert_eq!(resp.status(), 422, "a non-number pos_x must be a 422");
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        assert!(body["message"].as_str().unwrap_or_default().contains("pos_x"));
+
+        // ── GET /{id}/items: many lot records may share one cage lot ─────
+        // d025 assigns the seeded ledger items whose number matches a cage
+        // lot — ASSET-030's three LOT-STM32H7-331 trays land in the one cage
+        // lot that reuses their number.
+        let seeded_lots = inventory_lot_service::get_all_inventory_lots(db).await.expect("Failed to list seeded cage lots");
+        let tray = seeded_lots.iter().find(|l| l.lot_number == "LOT-STM32H7-331").expect("the d022 seed plants this cage lot");
+        let req = test::TestRequest::get().uri(&format!("/api/inventory-lots/{}/items", tray.id)).to_request();
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), 200, "GET /api/inventory-lots/{{id}}/items must be reachable");
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        let items = body["data"].as_array().expect("data should be an array");
+        assert_eq!(items.len(), 3, "the three trays share the one cage lot");
+        assert!(
+            items.iter().all(|r| r["asset_code"] == "ASSET-030"),
+            "rows carry asset identity, like GET /api/inventory-items"
+        );
+
+        // A lot nothing is assigned to answers an empty list, not a 404.
+        let resp = post(serde_json::json!({ "cage_id": cage.id, "lot_number": "LOT-API-EMPTY" })).await;
+        assert_eq!(resp.status(), 201);
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        let empty_id = body["data"]["id"].as_i64().expect("POST should return the new lot");
+        let req = test::TestRequest::get().uri(&format!("/api/inventory-lots/{empty_id}/items")).to_request();
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), 200);
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        assert_eq!(body["data"].as_array().expect("data should be an array").len(), 0, "an unassigned cage lot holds no lot records");
+
+        // An unknown lot is a 404, not an empty list.
+        let req = test::TestRequest::get().uri("/api/inventory-lots/999999/items").to_request();
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), 404, "items on an unknown lot must be a 404");
 
         // ── DELETE -> 200, then 404s ──────────────────────────────────────
         let req = test::TestRequest::delete().uri(&format!("/api/inventory-lots/{id}")).to_request();

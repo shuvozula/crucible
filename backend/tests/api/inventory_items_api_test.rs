@@ -43,14 +43,16 @@ mod inventory_items_api_tests {
         }
     }
 
-    /// Cage-lot fixtures for the assignment section — the catalog starts empty
-    /// (no seed migration), so each test builds its own.
+    /// Cage-lot fixtures for the assignment section — unique codes keep them
+    /// clear of the catalog `d20261213_022` seeds.
     fn fixture_cage(code: &str, name: &str) -> cages::ActiveModel {
         let now = Utc::now().naive_utc();
         cages::ActiveModel {
             id: ActiveValue::NotSet,
             code: ActiveValue::Set(code.to_string()),
             name: ActiveValue::Set(name.to_string()),
+            pos_x: ActiveValue::Set(None),
+            pos_y: ActiveValue::Set(None),
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         }
@@ -62,6 +64,8 @@ mod inventory_items_api_tests {
             id: ActiveValue::NotSet,
             cage_id: ActiveValue::Set(cage_id),
             lot_number: ActiveValue::Set(lot_number.to_string()),
+            pos_x: ActiveValue::Set(None),
+            pos_y: ActiveValue::Set(None),
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         }
@@ -100,7 +104,6 @@ mod inventory_items_api_tests {
             "asset_id": asset.id,
             "quantity": 10,
             "quantity_allocated": 4,
-            "lot_number": "LOT-API-001",
             "license_plate_number": "PLT-API-001",
             "supplier_lot_number": "SUP-API-001",
             "serial_number": "SN-API-0001",
@@ -113,7 +116,6 @@ mod inventory_items_api_tests {
         let id = body["data"]["id"].as_i64().expect("POST should return the new row");
         assert_eq!(body["data"]["quantity"], 10);
         assert_eq!(body["data"]["quantity_allocated"], 4);
-        assert_eq!(body["data"]["lot_number"], "LOT-API-001");
         // A date-only body lands as midnight that day.
         assert!(
             body["data"]["manufacture_date"].as_str().unwrap_or_default().starts_with("2026-06-01"),
@@ -167,7 +169,6 @@ mod inventory_items_api_tests {
             .set_json(serde_json::json!({
                 "quantity": 30,
                 "quantity_allocated": 12,
-                "lot_number": "LOT-API-001",
                 "license_plate_number": "PLT-API-001",
                 "serial_number": "SN-API-0001",
                 "supplier_lot_number": "SUP-API-001",
@@ -190,7 +191,7 @@ mod inventory_items_api_tests {
         let resp = test::call_service(&app, req).await;
         assert_eq!(resp.status(), 422, "an omitted quantity_allocated must not default to zero");
 
-        // ── Cage-lot assignment: one cage lot, one lot record ────────────
+        // ── Cage-lot assignment: many lot records per cage lot ───────────
         let cage = cage_service::create_cage(db, &fixture_cage("CAGE-API-01", "Routed Cage"))
             .await
             .expect("Failed to create cage fixture");
@@ -241,20 +242,18 @@ mod inventory_items_api_tests {
         let resp = test::call_service(&app, req).await;
         assert_eq!(resp.status(), 422, "an unknown cage lot must be a 422");
 
-        // A second record claiming the held lot is refused — the
-        // single-assignment invariant, answered readably.
+        // Many lot records may sit in one cage lot (`m20261214_024` dropped
+        // the single-assignment index): a second record claiming the held lot
+        // is accepted — it shares `lot_b` with the record above.
         let resp = post(serde_json::json!({
             "asset_id": asset.id,
             "quantity": 1,
             "inventory_lot_id": lot_b.id,
         }))
         .await;
-        assert_eq!(resp.status(), 422, "double-assigning a cage lot must be a 422");
+        assert_eq!(resp.status(), 201, "a cage lot may hold many lot records");
         let body: serde_json::Value = test::read_body_json(resp).await;
-        assert!(
-            body["message"].as_str().unwrap_or_default().contains("already assigned"),
-            "the 422 must name the holder, got {body}"
-        );
+        assert_eq!(body["data"]["inventory_lot_id"], lot_b.id);
 
         // A PUT that omits the field unassigns — absent-means-null house
         // semantics, same as every other optional field on this route.
@@ -270,7 +269,7 @@ mod inventory_items_api_tests {
             "an omitted inventory_lot_id must clear the assignment"
         );
 
-        // lot_a was freed by the reassignment above: a create can claim it.
+        // A create can claim a cage lot directly — assignment is not exclusive.
         let resp = post(serde_json::json!({
             "asset_id": asset.id,
             "quantity": 2,
