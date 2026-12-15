@@ -136,6 +136,17 @@ lots-sum-to-on-hand still holds (the design doc's Step-5 deferral note).
 rows; the Cages page renders the catalog on first paint; the Edit-Lot dropdown offers them
 (unassigned pool).
 
+> **Amended 2026-12-14** (user: "make sure all purchased parts have a cage and a lot
+> assigned", then "scale down the number of Lots and then have multiple Assets per Lot, so
+> that there is less number of cages (3-4)"): `d20261213_022` ships as **4 cages + 12 bins**
+> — a bin is a physical container holding several part numbers, not one tray per lot number
+> `d017`/`d021` plant — and `d20261214_025` assigns all 41 ledger rows by **asset code**,
+> since an item's own lot number is the vendor's batch (one per receipt) and cannot key a
+> shared bin. The "all unassigned" goal above, the "must not be assigned" scope note (that
+> partial unique index was dropped outright by `m20261214_024`), and the seeded-floor test's
+> unassigned expectation are all superseded; the test now asserts every lot record *is*
+> assigned and that every bin holds stock from more than one asset.
+
 ### Task 6 — End-to-end verification, manual pass, close-out `[~]` *(automated verification + doc close-out done; the manual UI pass stands with the user)*
 
 **Goal:** prove the whole reseed on a fresh database and close the documents.
