@@ -15,7 +15,7 @@ mod inventory_lots_api_tests {
     use actix_web::{test, web, App};
     use chrono::Utc;
     use crucible_backend::models::cages;
-    use crucible_backend::services::{cage_service, inventory_lot_service};
+    use crucible_backend::services::{cage_service, inventory_items_service, inventory_lot_service};
     use sea_orm::ActiveValue;
 
     /// Cage fixture — the catalog under test hangs off these.
@@ -204,19 +204,23 @@ mod inventory_lots_api_tests {
         assert!(body["message"].as_str().unwrap_or_default().contains("pos_x"));
 
         // ── GET /{id}/items: many lot records may share one cage lot ─────
-        // d025 assigns the seeded ledger items whose number matches a cage
-        // lot — ASSET-030's three LOT-STM32H7-331 trays land in the one cage
-        // lot that reuses their number.
+        // d025 maps each stocked asset to one bin, and a bin holds several
+        // part numbers — so resolve a seeded bin through the ledger rather than
+        // hardcoding a lot number the seed may rename again.
+        let seeded_items = inventory_items_service::get_all_inventory_items(db).await.expect("Failed to list seeded lot records");
+        let bin_id = seeded_items[0].inventory_lot_id.expect("d025 places every seeded lot record in a cage lot");
+        let expected = seeded_items.iter().filter(|l| l.inventory_lot_id == Some(bin_id)).count();
+        assert!(expected > 1, "the seed shares this bin between several part numbers");
         let seeded_lots = inventory_lot_service::get_all_inventory_lots(db).await.expect("Failed to list seeded cage lots");
-        let tray = seeded_lots.iter().find(|l| l.lot_number == "LOT-STM32H7-331").expect("the d022 seed plants this cage lot");
+        let tray = seeded_lots.iter().find(|l| l.id == bin_id).expect("the assignment points at a seeded cage lot");
         let req = test::TestRequest::get().uri(&format!("/api/inventory-lots/{}/items", tray.id)).to_request();
         let resp = test::call_service(&app, req).await;
         assert_eq!(resp.status(), 200, "GET /api/inventory-lots/{{id}}/items must be reachable");
         let body: serde_json::Value = test::read_body_json(resp).await;
         let items = body["data"].as_array().expect("data should be an array");
-        assert_eq!(items.len(), 3, "the three trays share the one cage lot");
+        assert_eq!(items.len(), expected, "the route returns every record sharing the bin");
         assert!(
-            items.iter().all(|r| r["asset_code"] == "ASSET-030"),
+            items.iter().all(|r| r["asset_code"].as_str().is_some()),
             "rows carry asset identity, like GET /api/inventory-items"
         );
 

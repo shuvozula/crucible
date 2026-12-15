@@ -216,21 +216,21 @@ mod inventory_items_service_tests {
         assert!(lots.iter().all(|l| l.parent_work_order_id.is_none()), "d015 seeds no work orders to point at");
         assert!(lots.iter().all(|l| l.quantity_allocated == 0), "nothing reserves stock until work orders exist");
 
-        // d022 seeds the cage catalog: 3 cages + 9 cage lots. d025 then
-        // assigns the ledger items whose number matches a cage lot — the
-        // many-items-per-lot world `m20261214_024` allows — and the rest stay
-        // unassigned until the UI assigns them.
+        // d022 seeds the cage catalog: 4 cages + 12 bins. A bin holds several
+        // part numbers — `inventory_lots` carries no `asset_id` and
+        // `m20261214_024` dropped the unique index — so d025 maps by **asset
+        // code**, not by the item's own lot number.
         let cages = cage_service::get_all_cages(db).await.expect("Failed to list seeded cages");
         let cage_lots = inventory_lot_service::get_all_inventory_lots(db).await.expect("Failed to list seeded cage lots");
-        assert_eq!(cages.len(), 3, "CAGE-A1 / CAGE-A2 / CAGE-B1");
-        assert_eq!(cage_lots.len(), 9, "three trays per cage");
+        assert_eq!(cages.len(), 4, "CAGE-A1 structures, CAGE-A2 avionics, CAGE-B1 engine, CAGE-C1 compute");
+        assert_eq!(cage_lots.len(), 12, "bins, not one tray per part");
         for cl in &cage_lots {
             assert!(cages.iter().any(|c| c.id == cl.cage_id), "cage lot {} names an unknown cage", cl.id);
         }
 
-        // The d025 bridge landed: ASSET-030's three trays — all carrying the
-        // number the CAGE-A2 catalog reuses — share the one cage lot, the
-        // many-items-per-lot case the v2 cut used to skip.
+        // The d025 bridge landed: ASSET-030's three serialized units all sit in
+        // the one bin their part is mapped to — the many-items-per-lot case the
+        // v2 cut used to skip.
         let tray_asset = seeded.iter().find(|a| a.asset_code == "ASSET-030").expect("ASSET-030 is seeded").id;
         let trays: Vec<_> = lots.iter().filter(|l| l.asset_id == tray_asset).collect();
         assert_eq!(trays.len(), 3, "ASSET-030 is the three-tray serialized case");
@@ -246,5 +246,29 @@ mod inventory_items_service_tests {
                 .all(|l| cage_lots.iter().any(|cl| cl.id == l.inventory_lot_id.unwrap())),
             "every seeded assignment points at a seeded cage lot"
         );
+
+        // Completeness, which the assert above does not check: it proves
+        // assignments point *into* the catalog, not that everything got *in*.
+        // A part with no cage lot has no location at all. ASSET-050 (the make
+        // item) carries no vendor batch but is mapped like the rest, so the
+        // stronger form holds — every record placed, and every bin earns its
+        // place rather than sitting empty.
+        assert!(
+            lots.iter().all(|l| l.inventory_lot_id.is_some()),
+            "every seeded lot record sits in a cage lot"
+        );
+
+        // The point of the 2026-12-14 reshape: bins are shared across part
+        // numbers, not one tray per part. 41 records over 12 bins, and each bin
+        // holds stock from more than one asset — a bin of M6 bolts alone would
+        // mean the reshape did not happen.
+        for cl in &cage_lots {
+            let in_bin: Vec<_> = lots.iter().filter(|l| l.inventory_lot_id == Some(cl.id)).collect();
+            assert!(
+                in_bin.iter().map(|l| l.asset_id).collect::<std::collections::HashSet<_>>().len() > 1,
+                "bin {} holds stock from more than one asset",
+                cl.lot_number
+            );
+        }
     }
 }

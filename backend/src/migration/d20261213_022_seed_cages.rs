@@ -2,15 +2,26 @@
 /// folded into the full-rocket dataset effort so the cage-lot numbers stay
 /// coherent with the planted ledger.
 ///
-/// Three cages + nine cage lots, **all unassigned**: no
-/// `inventory_items.inventory_lot_id` points at them (the v2 pre-assignment
-/// cut stands; the partial unique index stays untripped). The lot numbers
-/// reuse ones the seed already plants — a mix of d017's and d021's — so the
-/// Cages page's first paint tells the same story as the Inventory ledger.
+/// Four cages + twelve bins — **bins, not per-part trays**. A cage lot is a
+/// physical container with no `asset_id` of its own (`inventory_lots` carries
+/// only `cage_id` + `lot_number`), and `m20261214_024` dropped the unique index
+/// on `inventory_items.inventory_lot_id`, so any number of lot records — for
+/// *different part numbers* — may sit in one bin. The first cut of this seed
+/// planted one tray per lot number the ledger carries (39 of them), which is
+/// schema-legal but wasteful: a bin holding a single box of M6 bolts. The
+/// 2026-12-14 "scale down the lots, several assets per lot" request supersedes
+/// it, and `d20261214_025` now maps by **asset code** instead of joining on the
+/// item's own lot number.
+///
+/// Lot numbers are unique across the **whole** catalog, not merely per cage.
+/// `uq_inventory_lots_cage_lot` is `UNIQUE (cage_id, lot_number)`, so one number
+/// in two cages is legal — but `d025`'s `MIN(lot.id)` tie-break would then
+/// silently funnel every item to whichever cage got the lower id.
 ///
 /// Idempotent: `ON CONFLICT DO NOTHING` on both tables, cages resolved by
 /// code, lots by `(cage_id, lot_number)` — never hardcoded ids. `down()`
-/// enumerates exactly the codes and pairs inserted.
+/// enumerates exactly the codes and pairs inserted; both helpers read the same
+/// two consts, so the rollback grows with the catalog.
 
 use sea_orm_migration::prelude::*;
 
@@ -19,24 +30,41 @@ use crate::migration::exec_raw_sql;
 #[derive(DeriveMigrationName)]
 pub struct Migration;
 
-/// `(code, name)` — dataset spec §Cages.
+/// `(code, name)` — four cages, grouped so everything in a cage belongs
+/// together: A1 takes all structural stock (fasteners, sheet, bar), A2 the
+/// ESD-controlled electronics, B1 the in-house engine's hardware plus the
+/// big-ticket buys, C1 the compute and panel gear.
 const CAGES: &[(&str, &str)] = &[
-    ("CAGE-A1", "Forward bay — structures & fasteners"),
-    ("CAGE-A2", "Avionics — ESD-controlled"),
-    ("CAGE-B1", "Heavy hardware — brackets & big-ticket"),
+    ("CAGE-A1", "Structures — fasteners, sheet & bar stock"),
+    ("CAGE-A2", "Avionics & electro-mechanical — ESD-controlled"),
+    ("CAGE-B1", "Engine hardware & heavy structures"),
+    ("CAGE-C1", "Compute, networking & panel control"),
 ];
 
-/// `(cage code, lot number)` — the nine trays, reusing planted lot numbers.
+/// `(cage code, bin number)` — the twelve bins. Each holds several part numbers;
+/// the trailing comment lists the assets that land in it, which is exactly what
+/// `d20261214_025`'s `BIN_MAP` mirrors (35 assets across 12 bins). Grouped by
+/// cage: A1 ×4, A2 ×3, B1 ×3, C1 ×2.
 const CAGE_LOTS: &[(&str, &str)] = &[
-    ("CAGE-A1", "LOT-24T6-2401"),
-    ("CAGE-A1", "LOT-M6-1188"),
-    ("CAGE-A1", "LOT-2219-0815"),
-    ("CAGE-A2", "LOT-STM32H7-331"),
-    ("CAGE-A2", "LOT-NUC-0342"),
-    ("CAGE-A2", "LOT-PCBA-0517"),
-    ("CAGE-B1", "LOT-FHB-0007"),
-    ("CAGE-B1", "LOT-MZ1-0002"),
-    ("CAGE-B1", "LOT-TIG-0817"),
+    // ── CAGE-A1 — structures: fasteners, sheet & bar stock ──
+    ("CAGE-A1", "LOT-FAST-01"),  // 022 Hex Bolt M6 · 023 Counterscrew M4 · 024 Stage Separation Nut · 026 Fairing Hinge Pin
+    ("CAGE-A1", "LOT-FAST-02"),  // 025 Linear Bushing 8mm · 027 Titanium Fastener Kit
+    ("CAGE-A1", "LOT-SHEET-01"), // 019 2024-T6 sheet · 021 304 Stainless Sheet · 083 2219 aluminium
+    ("CAGE-A1", "LOT-BAR-01"),   // 020 6061 Aluminium Block · 085 Ti Grid Fin Stock · 084 Cryogenic Insulation
+
+    // ── CAGE-A2 — avionics & electro-mechanical, ESD-controlled ──
+    ("CAGE-A2", "LOT-ESD-01"),   // 030 STM32H7 boards ×3 · 037 Nucleo Board · 038 PCBA Bare Board
+    ("CAGE-A2", "LOT-ESD-02"),   // 031 Proximity Sensor PZ-88 · 034 D-Sub Connector Pack · 035 Shielded Wire 22AWG
+    ("CAGE-A2", "LOT-MECH-01"),  // 028 Servo Motor SM-220 · 032 Ruggedized Avionics Enclosure
+
+    // ── CAGE-B1 — engine hardware & heavy structures ──
+    ("CAGE-B1", "LOT-ENG-01"),   // 067 Gimbal Actuator · 068 Main Fuel Valve · 069 Main Oxidizer Valve · 070 Ignition System
+    ("CAGE-B1", "LOT-ENG-02"),   // 086 Engine Mount Ring · 075 Plumbing Fittings · 076 Regen Cooling Tubing
+    ("CAGE-B1", "LOT-HVY-01"),   // 047 Mainframe Z1 · 042 Linear Rail Set LR-450 · 050 Fairing Hinge Bracket (the make item)
+
+    // ── CAGE-C1 — compute, networking & panel control ──
+    ("CAGE-C1", "LOT-IT-01"),    // 045 Rack Server 2U · 039 24-Port Network Switch
+    ("CAGE-C1", "LOT-PANEL-01"), // 040 Industrial Floor PC (HMI) · 041 Industrial PLC · 043 E-Stop Button Module
 ];
 
 fn cage_values() -> String {
