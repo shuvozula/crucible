@@ -35,3 +35,4 @@ frontend/node_modules/
 
 # Code coverage
 lcov.info
+sim/teardown-out/
