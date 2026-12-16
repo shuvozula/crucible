@@ -17,6 +17,7 @@ import { formatMoney } from '../utils/money';
 import { lazy, Suspense } from 'react';
 
 import { AssetFull } from '../types';
+import AssetBoard from '../components/AssetBoard';
 
 // Lazy-load CAD viewer to enable code splitting (three.js + wasm ~7.7 MB)
 const CadViewer = lazy(() => import('../components/CadViewer'));
@@ -42,6 +43,8 @@ const Assets: React.FC = () => {
   const [searchQ, setSearchQ] = useState('');
   // /asset/{id} opens straight on that asset's read-only view; Edit flips it to the form.
   const [deepLinkId, setDeepLinkId] = useState<number | null>(readAssetId);
+  // Which index view shows: the list, or the swimlane board (local, not a route).
+  const [viewTab, setViewTab] = useState<'list' | 'swimlanes'>('list');
 
   // Keep the route in sync with the URL (back/forward + moduleNavigator).
   useEffect(() => {
@@ -216,7 +219,39 @@ const Assets: React.FC = () => {
     return { __delegate: true, col, item };
   };
 
+  // Top-level view tabs (List | Swimlanes) — the wizard/detail views above never show them.
+  const viewTabs = (
+    <div className="flex items-center gap-6 border-b border-[#27272a] bg-[#18181b] px-6 pt-3">
+      {([['list', 'List'], ['swimlanes', 'Swimlanes']] as const).map(([key, label]) => (
+        <button
+          key={key}
+          type="button"
+          onClick={() => setViewTab(key)}
+          className={`border-b-2 pb-2 text-sm font-medium transition-colors ${
+            viewTab === key
+              ? 'border-violet-400 text-[#fafafa]'
+              : 'border-transparent text-[#a1a1aa] hover:text-[#e4e4e7]'
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  // The board is a sibling of the list below — same page, second tab.
+  if (viewTab === 'swimlanes') {
+    return (
+      <>
+        {viewTabs}
+        <AssetBoard onChanged={() => setRefreshKey(k => k + 1)} />
+      </>
+    );
+  }
+
   return (
+    <>
+      {viewTabs}
     <DataPage
       title="Assets"
       addButtonLabel="New Asset"
@@ -251,6 +286,7 @@ const Assets: React.FC = () => {
         );
       }}
     />
+    </>
   );
 };
 
