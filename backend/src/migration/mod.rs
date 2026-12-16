@@ -40,6 +40,7 @@ mod d20261213_020_seed_first_stage_vehicle;
 mod d20261213_021_seed_inventory_alignment;
 mod d20261213_022_seed_cages;
 mod d20261214_025_seed_lot_assignments;
+mod d20261215_027_seed_cad_drawings;
 
 // Re-export plumbing at crate root so submodules can access it.
 pub use schema_util::exec_raw_sql;
@@ -79,6 +80,7 @@ impl MigratorTrait for Migrator {
             Box::new(d20261213_021_seed_inventory_alignment::Migration) as Box<dyn MigrationTrait>,
             Box::new(d20261213_022_seed_cages::Migration) as Box<dyn MigrationTrait>,
             Box::new(d20261214_025_seed_lot_assignments::Migration) as Box<dyn MigrationTrait>,
+            Box::new(d20261215_027_seed_cad_drawings::Migration) as Box<dyn MigrationTrait>,
             // A schema migration deliberately placed after the data migrations:
             // the seeds insert `inventory_items.lot_number` and d025 matches on
             // it, so the column drop must run last. See the file header.
