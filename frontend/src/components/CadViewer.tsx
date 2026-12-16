@@ -38,6 +38,10 @@ export default function CadViewer({
     let camera: THREE.PerspectiveCamera | null = null;
     let renderer: THREE.WebGLRenderer | null = null;
     let controls: OrbitControls | null = null;
+    let rafId = 0;
+    let handleResize: (() => void) | null = null;
+    // Cleanup can run while loadAndRender's awaits are pending — then it misses a renderer not built yet.
+    let disposed = false;
 
     async function loadAndRender() {
       try {
@@ -50,6 +54,7 @@ export default function CadViewer({
 
         // Initialize occt-import-js
         const occt = await occtimportjs({ locateFile: () => wasmUrl });
+        if (disposed) return; // modal closed mid-load: building now would leak past the already-run cleanup
         const result = occt.ReadStepFile(new Uint8Array(buffer), null);
 
         if (!result.success || !result.meshes || result.meshes.length === 0) {
@@ -153,14 +158,14 @@ export default function CadViewer({
 
         // Animation loop
         function animate() {
-          requestAnimationFrame(animate);
+          rafId = requestAnimationFrame(animate);
           controls!.update();
           renderer!.render(scene!, camera!);
         }
         animate();
 
         // Handle resize
-        const handleResize = () => {
+        handleResize = () => {
           if (!camera || !renderer) return;
           camera.aspect = container.clientWidth / container.clientHeight;
           camera.updateProjectionMatrix();
@@ -168,10 +173,6 @@ export default function CadViewer({
           edgeMaterial.resolution.set(container.clientWidth, container.clientHeight);
         };
         window.addEventListener('resize', handleResize);
-
-        return () => {
-          window.removeEventListener('resize', handleResize);
-        };
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load CAD model');
         setLoading(false);
@@ -181,10 +182,15 @@ export default function CadViewer({
     loadAndRender();
 
     return () => {
-      // Cleanup
+      disposed = true;
+      cancelAnimationFrame(rafId);
+      if (handleResize) window.removeEventListener('resize', handleResize);
       if (renderer && container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);
         renderer.dispose();
+        // dispose() frees GPU memory but keeps the context alive; without forceContextLoss each
+        // open leaks one of the browser's ~16 WebGL contexts until "Error creating WebGL context".
+        renderer.forceContextLoss();
       }
       if (controls) controls.dispose();
     };
