@@ -39,6 +39,10 @@ WORKDIR /home/crucible
 # Copy the built migration binary from the builder stage
 COPY --from=builder /home/crucible/target/release/migrate ./migrate
 
+# STEP catalog for d20261215_027 (assets.cad_drawing backfill): lives inside
+# backend/src, so the builder stage's `COPY backend/src ./src` already carries it
+COPY --from=builder /home/crucible/src/migration/cad ./src/migration/cad
+
 # Set environment variables
 ENV RUST_LOG=info
 

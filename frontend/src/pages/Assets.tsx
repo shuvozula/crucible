@@ -14,8 +14,12 @@ import LowerBoundArrow from '../components/LowerBoundArrow';
 import { ASSET_CATEGORIES, ASSET_STATUSES, statusesForCategory, PROCUREMENT_COLORS, PROCUREMENT_TYPES } from '../constants/assetOptions';
 import { auditStamp, formatAuditTimestamp } from '../utils/relativeTime';
 import { formatMoney } from '../utils/money';
+import { lazy, Suspense } from 'react';
 
 import { AssetFull } from '../types';
+
+// Lazy-load CAD viewer to enable code splitting (three.js + wasm ~7.7 MB)
+const CadViewer = lazy(() => import('../components/CadViewer'));
 
 // /asset/{id} — a real route, so row clicks, the BOM list's tooltip and
 // Back/Forward all agree on what is open. Mirrors parseBomRoute in BOMManagement:
@@ -500,6 +504,7 @@ const AssetDetailView: React.FC<{
   vendors: Array<{ id: number; name: string }>;
   versions: Array<{ id: number; label: string }>;
 }> = ({ asset, uoms, vendors, versions }) => {
+  const [showCadViewer, setShowCadViewer] = useState(false);
   const ptKey = asset.procurementType ?? '';
   const isBuy = ptKey.toLowerCase() === 'buy';
   const isMake = ptKey.toLowerCase() === 'make';
@@ -550,20 +555,38 @@ const AssetDetailView: React.FC<{
           <span className="whitespace-pre-wrap">{asset.description || '—'}</span>
         </DetailRow>
       </div>
-      {/* CAD drawing — Make assets only, mirroring the form's conditional section. */}
-      {isMake && (
+      {/* CAD drawing — show for any asset with a drawing, not just Make assets. */}
+      {asset.cadDrawingFilename && (
         <div className="mt-4">
           <DetailRow label="CAD Drawing">
-            {asset.cadDrawingFilename ? (
-              <span className="inline-flex items-baseline gap-2 min-w-0">
-                <span className="truncate">{asset.cadDrawingFilename}</span>
-                <a href={`/api/assets/${asset.id}/drawing`} className="shrink-0 text-xs text-violet-400 hover:text-violet-300">
-                  Download current drawing
-                </a>
-              </span>
-            ) : '—'}
+            <span className="inline-flex items-baseline gap-2 min-w-0">
+              <span className="truncate">{asset.cadDrawingFilename}</span>
+              <button
+                onClick={() => setShowCadViewer(true)}
+                className="shrink-0 text-xs text-violet-400 hover:text-violet-300"
+              >
+                View 3D
+              </button>
+              <a href={`/api/assets/${asset.id}/drawing`} className="shrink-0 text-xs text-violet-400 hover:text-violet-300">
+                Download
+              </a>
+            </span>
           </DetailRow>
         </div>
+      )}
+
+      {/* CAD Viewer modal — lazy-loaded, renders on demand */}
+      {showCadViewer && (
+        <Suspense fallback={<div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-75"><div className="text-white">Loading viewer...</div></div>}>
+          <CadViewer
+            assetId={asset.id}
+            assetCode={asset.assetCode}
+            assetName={asset.name}
+            assetDescription={asset.description}
+            assetCategory={asset.category}
+            onClose={() => setShowCadViewer(false)}
+          />
+        </Suspense>
       )}
     </div>
   );

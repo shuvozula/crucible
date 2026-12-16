@@ -1,0 +1,2311 @@
+{
+ "generated_by": "frontend/cad/tools/build_cad.py",
+ "units": "mm",
+ "note": "Seed dimensions/weight columns are random placeholders and were ignored. dims_mm/bbox_mm are measured from the built geometry; dimensions were chosen to be plausible and mutually consistent (core diameter 3700 mm, COTS hardware at real-world sizes) so the catalog assembles into a vehicle.",
+ "asset_count": 63,
+ "assets": [
+  {
+   "code": "ASSET-019",
+   "name": "2024-T6 Aluminium Sheet 4x8",
+   "file": "ASSET-019_2024_T6_ALUMINIUM_SHEET_4X8",
+   "dims_mm": {
+    "x": 2440.0,
+    "y": 1220.0,
+    "z": 2.0
+   },
+   "bbox_mm": {
+    "xmin": -1220.0,
+    "ymin": -610.0,
+    "zmin": 0.0,
+    "xmax": 1220.0,
+    "ymax": 610.0,
+    "zmax": 2.0
+   },
+   "description": "Aerospace-grade aluminium sheet for the fairing skin and stringers",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"148.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "flat-sheet",
+   "envelope": "2440 \u00d7 1220 \u00d7 2 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-020",
+   "name": "6061 Aluminium Block",
+   "file": "ASSET-020_6061_ALUMINIUM_BLOCK",
+   "dims_mm": {
+    "x": 300.0,
+    "y": 200.0,
+    "z": 50.0
+   },
+   "bbox_mm": {
+    "xmin": -150.0,
+    "ymin": -100.0,
+    "zmin": 0.0,
+    "xmax": 150.0,
+    "ymax": 100.0,
+    "zmax": 50.0
+   },
+   "description": "Machined block stock for the hinge brackets",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"86.50\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "stock-block",
+   "envelope": "300 \u00d7 200 \u00d7 50 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-021",
+   "name": "304 Stainless Sheet",
+   "file": "ASSET-021_304_STAINLESS_SHEET",
+   "dims_mm": {
+    "x": 2000.0,
+    "y": 1000.0,
+    "z": 1.5
+   },
+   "bbox_mm": {
+    "xmin": -1000.0,
+    "ymin": -500.0,
+    "zmin": 0.0,
+    "xmax": 1000.0,
+    "ymax": 500.0,
+    "zmax": 1.5
+   },
+   "description": "Stainless sheet for interstage ring shims",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "KG",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"4.85\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "flat-sheet",
+   "envelope": "2000 \u00d7 1000 \u00d7 1.5 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-022",
+   "name": "Hex Bolt M6 (PK/100)",
+   "file": "ASSET-022_HEX_BOLT_M6_PK_100",
+   "dims_mm": {
+    "x": 11.5,
+    "y": 10.0,
+    "z": 24.0
+   },
+   "bbox_mm": {
+    "xmin": -5.8,
+    "ymin": -5.0,
+    "zmin": 0.0,
+    "xmax": 5.8,
+    "ymax": 5.0,
+    "zmax": 24.0
+   },
+   "description": "Pack of 100 hex bolts for bracket fastening",
+   "category": "order_serialization",
+   "status": "kitted_allocated",
+   "uom": "PK",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"8.25\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "hex-bolt",
+   "envelope": "AF10 head \u00d7 \u00d86 shank \u00d7 H24 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-023",
+   "name": "Counterscrew M4 (PK/100)",
+   "file": "ASSET-023_COUNTERSCREW_M4_PK_100",
+   "dims_mm": {
+    "x": 8.0,
+    "y": 8.0,
+    "z": 15.0
+   },
+   "bbox_mm": {
+    "xmin": -4.0,
+    "ymin": -4.0,
+    "zmin": 0.0,
+    "xmax": 4.0,
+    "ymax": 4.0,
+    "zmax": 15.0
+   },
+   "description": "Pack of 100 counterscrews for the stringer skins",
+   "category": "order_serialization",
+   "status": "kitted_allocated",
+   "uom": "PK",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"6.40\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "countersunk-screw",
+   "envelope": "\u00d88 head \u00d7 H15 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-024",
+   "name": "Stage Separation Nut",
+   "file": "ASSET-024_STAGE_SEPARATION_NUT",
+   "dims_mm": {
+    "x": 21.9,
+    "y": 19.0,
+    "z": 10.0
+   },
+   "bbox_mm": {
+    "xmin": -11.0,
+    "ymin": -9.5,
+    "zmin": 0.0,
+    "xmax": 11.0,
+    "ymax": 9.5,
+    "zmax": 10.0
+   },
+   "description": "Separation nut for the stage bolt-up",
+   "category": "order_serialization",
+   "status": "kitted_allocated",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"12.75\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "hex-nut",
+   "envelope": "AF19 \u00d7 H10 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-025",
+   "name": "Linear Bushing 8mm",
+   "file": "ASSET-025_LINEAR_BUSHING_8MM",
+   "dims_mm": {
+    "x": 15.0,
+    "y": 15.0,
+    "z": 24.0
+   },
+   "bbox_mm": {
+    "xmin": -7.5,
+    "ymin": -7.5,
+    "zmin": 0.0,
+    "xmax": 7.5,
+    "ymax": 7.5,
+    "zmax": 24.0
+   },
+   "description": "Linear bushing for hinge bracket travel",
+   "category": "order_serialization",
+   "status": "kitted_allocated",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"9.80\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "tube-bushing",
+   "envelope": "\u00d815 \u00d7 L24 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-026",
+   "name": "Fairing Hinge Pin",
+   "file": "ASSET-026_FAIRING_HINGE_PIN",
+   "dims_mm": {
+    "x": 16.0,
+    "y": 15.9,
+    "z": 154.0
+   },
+   "bbox_mm": {
+    "xmin": -8.0,
+    "ymin": -7.9,
+    "zmin": 0.0,
+    "xmax": 8.0,
+    "ymax": 7.9,
+    "zmax": 154.0
+   },
+   "description": "Hinge pin for fairing half deployment",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"22.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "headed-pin",
+   "envelope": "\u00d816 head \u00d7 H154 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-027",
+   "name": "Titanium Fastener Kit",
+   "file": "ASSET-027_TITANIUM_FASTENER_KIT",
+   "dims_mm": {
+    "x": 150.0,
+    "y": 100.0,
+    "z": 40.0
+   },
+   "bbox_mm": {
+    "xmin": -75.0,
+    "ymin": -50.0,
+    "zmin": 0.0,
+    "xmax": 75.0,
+    "ymax": 50.0,
+    "zmax": 40.0
+   },
+   "description": "Titanium fastener kit for the upper-stage joints",
+   "category": "order_serialization",
+   "status": "kitted_allocated",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"145.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "fastener-tray-kit",
+   "envelope": "150 \u00d7 100 \u00d7 40 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-028",
+   "name": "Servo Motor SM-220",
+   "file": "ASSET-028_SERVO_MOTOR_SM_220",
+   "dims_mm": {
+    "x": 54.0,
+    "y": 25.0,
+    "z": 48.0
+   },
+   "bbox_mm": {
+    "xmin": -27.0,
+    "ymin": -12.5,
+    "zmin": 0.0,
+    "xmax": 27.0,
+    "ymax": 12.5,
+    "zmax": 48.0
+   },
+   "description": "Servo actuating the fairing hinges",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"310.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "servo-motor",
+   "envelope": "54 \u00d7 25 \u00d7 48 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-029",
+   "name": "Structural Epoxy Adhesive Film",
+   "file": "ASSET-029_STRUCTURAL_EPOXY_ADHESIVE_FILM",
+   "dims_mm": {
+    "x": 300.0,
+    "y": 400.0,
+    "z": 0.3
+   },
+   "bbox_mm": {
+    "xmin": -150.0,
+    "ymin": -200.0,
+    "zmin": 0.0,
+    "xmax": 150.0,
+    "ymax": 200.0,
+    "zmax": 0.3
+   },
+   "description": "Bonding film for the stringer skins - purchase not yet finalized",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": null,
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "adhesive-film-sheet",
+   "envelope": "300 \u00d7 400 \u00d7 0.3 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-030",
+   "name": "STM32H743 Avionics Controller Board",
+   "file": "ASSET-030_STM32H743_AVIONICS_CONTROLLER_BOARD",
+   "dims_mm": {
+    "x": 100.0,
+    "y": 60.0,
+    "z": 9.6
+   },
+   "bbox_mm": {
+    "xmin": -50.0,
+    "ymin": -30.0,
+    "zmin": 0.0,
+    "xmax": 50.0,
+    "ymax": 30.0,
+    "zmax": 9.6
+   },
+   "description": "STM32H743-based avionics controller board",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "NewEgg",
+   "unit_cost": "Some(\"24.90\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "pcb-assembled",
+   "envelope": "100 \u00d7 60 \u00d7 9.6 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-031",
+   "name": "Proximity Sensor PZ-88",
+   "file": "ASSET-031_PROXIMITY_SENSOR_PZ_88",
+   "dims_mm": {
+    "x": 27.7,
+    "y": 24.0,
+    "z": 83.0
+   },
+   "bbox_mm": {
+    "xmin": -13.9,
+    "ymin": -12.0,
+    "zmin": 0.0,
+    "xmax": 13.9,
+    "ymax": 12.0,
+    "zmax": 83.0
+   },
+   "description": "Inductive proximity sensor for stage position",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"65.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "proximity-sensor",
+   "envelope": "Hex AF24 \u00d7 H83 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-032",
+   "name": "Ruggedized Avionics Enclosure",
+   "file": "ASSET-032_RUGGEDIZED_AVIONICS_ENCLOSURE",
+   "dims_mm": {
+    "x": 250.0,
+    "y": 200.0,
+    "z": 118.0
+   },
+   "bbox_mm": {
+    "xmin": -125.0,
+    "ymin": -100.0,
+    "zmin": 0.0,
+    "xmax": 125.0,
+    "ymax": 100.0,
+    "zmax": 118.0
+   },
+   "description": "Ruggedized enclosure for the avionics bay",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "Amazon",
+   "unit_cost": "Some(\"31.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "envelope-stack",
+   "envelope": "250 \u00d7 200 \u00d7 118 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-033",
+   "name": "Ruggedized SSD Module 1TB",
+   "file": "ASSET-033_RUGGEDIZED_SSD_MODULE_1TB",
+   "dims_mm": {
+    "x": 100.0,
+    "y": 70.0,
+    "z": 15.0
+   },
+   "bbox_mm": {
+    "xmin": -50.0,
+    "ymin": -35.0,
+    "zmin": 0.0,
+    "xmax": 50.0,
+    "ymax": 35.0,
+    "zmax": 15.0
+   },
+   "description": "Ruggedized flight SSD - purchase not yet finalized",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "Amazon",
+   "unit_cost": null,
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "ssd-module",
+   "envelope": "100 \u00d7 70 \u00d7 15 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-034",
+   "name": "D-Sub Connector Pack",
+   "file": "ASSET-034_D_SUB_CONNECTOR_PACK",
+   "dims_mm": {
+    "x": 40.0,
+    "y": 16.0,
+    "z": 14.0
+   },
+   "bbox_mm": {
+    "xmin": -20.0,
+    "ymin": -8.0,
+    "zmin": 0.0,
+    "xmax": 20.0,
+    "ymax": 8.0,
+    "zmax": 14.0
+   },
+   "description": "Pack of D-Sub connectors for the harness",
+   "category": "order_serialization",
+   "status": "kitted_allocated",
+   "uom": "PK",
+   "vendor": "NewEgg",
+   "unit_cost": "Some(\"18.60\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "dsub-connector",
+   "envelope": "40 \u00d7 16 \u00d7 14 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-035",
+   "name": "Shielded Wire 22AWG",
+   "file": "ASSET-035_SHIELDED_WIRE_22AWG",
+   "dims_mm": {
+    "x": 200.0,
+    "y": 200.0,
+    "z": 75.0
+   },
+   "bbox_mm": {
+    "xmin": -100.0,
+    "ymin": -100.0,
+    "zmin": 0.0,
+    "xmax": 100.0,
+    "ymax": 100.0,
+    "zmax": 75.0
+   },
+   "description": "Shielded 22AWG wire sold by the foot",
+   "category": "order_serialization",
+   "status": "kitted_allocated",
+   "uom": "FT",
+   "vendor": "Amazon",
+   "unit_cost": "Some(\"0.35\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "wire-spool",
+   "envelope": "\u00d8200 \u00d7 H75 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-036",
+   "name": "EMI Ferrite Core Set",
+   "file": "ASSET-036_EMI_FERRITE_CORE_SET",
+   "dims_mm": {
+    "x": 80.0,
+    "y": 19.9,
+    "z": 12.0
+   },
+   "bbox_mm": {
+    "xmin": -40.0,
+    "ymin": -10.0,
+    "zmin": 0.0,
+    "xmax": 40.0,
+    "ymax": 9.9,
+    "zmax": 12.0
+   },
+   "description": "Ferrite EMI suppression cores - purchase not yet finalized",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "PK",
+   "vendor": "NewEgg",
+   "unit_cost": null,
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "ferrite-core-set",
+   "envelope": "80 \u00d7 34 \u00d7 12 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-037",
+   "name": "STM32H7 Nucleo Board",
+   "file": "ASSET-037_STM32H7_NUCLEO_BOARD",
+   "dims_mm": {
+    "x": 100.0,
+    "y": 76.0,
+    "z": 9.6
+   },
+   "bbox_mm": {
+    "xmin": -50.0,
+    "ymin": -38.0,
+    "zmin": 0.0,
+    "xmax": 50.0,
+    "ymax": 38.0,
+    "zmax": 9.6
+   },
+   "description": "STM32H7 Nucleo board for compute node I/O",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "NewEgg",
+   "unit_cost": "Some(\"17.85\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "pcb-assembled",
+   "envelope": "100 \u00d7 76 \u00d7 8.6 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-038",
+   "name": "STM32F4 PCBA Bare Board",
+   "file": "ASSET-038_STM32F4_PCBA_BARE_BOARD",
+   "dims_mm": {
+    "x": 160.0,
+    "y": 100.0,
+    "z": 2.6
+   },
+   "bbox_mm": {
+    "xmin": -80.0,
+    "ymin": -50.0,
+    "zmin": 0.0,
+    "xmax": 80.0,
+    "ymax": 50.0,
+    "zmax": 2.6
+   },
+   "description": "STM32F4 PCBA bare board for control electronics",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "NewEgg",
+   "unit_cost": "Some(\"42.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "pcb-bare",
+   "envelope": "160 \u00d7 100 \u00d7 2.6 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-039",
+   "name": "24-Port Network Switch",
+   "file": "ASSET-039_24_PORT_NETWORK_SWITCH",
+   "dims_mm": {
+    "x": 440.0,
+    "y": 204.0,
+    "z": 44.0
+   },
+   "bbox_mm": {
+    "xmin": -220.0,
+    "ymin": -104.0,
+    "zmin": 0.0,
+    "xmax": 220.0,
+    "ymax": 100.0,
+    "zmax": 44.0
+   },
+   "description": "Floor network switch for the control station",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "Amazon",
+   "unit_cost": "Some(\"289.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "network-switch",
+   "envelope": "440 \u00d7 204 \u00d7 44 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-040",
+   "name": "Industrial Floor PC (HMI)",
+   "file": "ASSET-040_INDUSTRIAL_FLOOR_PC_HMI",
+   "dims_mm": {
+    "x": 380.0,
+    "y": 300.0,
+    "z": 260.0
+   },
+   "bbox_mm": {
+    "xmin": -190.0,
+    "ymin": -150.0,
+    "zmin": 0.0,
+    "xmax": 190.0,
+    "ymax": 150.0,
+    "zmax": 260.0
+   },
+   "description": "Industrial HMI PC for the control console",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "Amazon",
+   "unit_cost": "Some(\"1149.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "hmi-terminal",
+   "envelope": "380 \u00d7 300 \u00d7 260 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-041",
+   "name": "Industrial PLC Controller",
+   "file": "ASSET-041_INDUSTRIAL_PLC_CONTROLLER",
+   "dims_mm": {
+    "x": 120.0,
+    "y": 111.5,
+    "z": 100.0
+   },
+   "bbox_mm": {
+    "xmin": -60.0,
+    "ymin": -61.5,
+    "zmin": 0.0,
+    "xmax": 60.0,
+    "ymax": 50.0,
+    "zmax": 100.0
+   },
+   "description": "PLC sequencing the floor control station",
+   "category": "order_serialization",
+   "status": "serialized_for_pre_production",
+   "uom": "EA",
+   "vendor": "Amazon",
+   "unit_cost": "Some(\"1240.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "plc-controller",
+   "envelope": "120 \u00d7 111.5 \u00d7 100 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-042",
+   "name": "Linear Rail Set LR-450",
+   "file": "ASSET-042_LINEAR_RAIL_SET_LR_450",
+   "dims_mm": {
+    "x": 450.0,
+    "y": 160.0,
+    "z": 35.0
+   },
+   "bbox_mm": {
+    "xmin": -225.0,
+    "ymin": -80.0,
+    "zmin": 0.0,
+    "xmax": 225.0,
+    "ymax": 80.0,
+    "zmax": 35.0
+   },
+   "description": "Linear rail set for the console gantry",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"215.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "linear-rail-set",
+   "envelope": "450 \u00d7 160 \u00d7 35 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-043",
+   "name": "E-Stop Button Module",
+   "file": "ASSET-043_E_STOP_BUTTON_MODULE",
+   "dims_mm": {
+    "x": 59.9,
+    "y": 60.0,
+    "z": 55.0
+   },
+   "bbox_mm": {
+    "xmin": -29.9,
+    "ymin": -30.0,
+    "zmin": 0.0,
+    "xmax": 30.0,
+    "ymax": 30.0,
+    "zmax": 55.0
+   },
+   "description": "E-stop button module for the console",
+   "category": "order_serialization",
+   "status": "kitted_allocated",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"18.75\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "e-stop-button",
+   "envelope": "\u00d860 \u00d7 H55 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-044",
+   "name": "Operator Panel Bezel",
+   "file": "ASSET-044_OPERATOR_PANEL_BEZEL",
+   "dims_mm": {
+    "x": 300.0,
+    "y": 200.0,
+    "z": 20.0
+   },
+   "bbox_mm": {
+    "xmin": -150.0,
+    "ymin": -100.0,
+    "zmin": 0.0,
+    "xmax": 150.0,
+    "ymax": 100.0,
+    "zmax": 20.0
+   },
+   "description": "Operator panel bezel - purchase not yet finalized",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "Amazon",
+   "unit_cost": null,
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "panel-bezel",
+   "envelope": "300 \u00d7 200 \u00d7 20 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-045",
+   "name": "Rack Server 2U",
+   "file": "ASSET-045_RACK_SERVER_2U",
+   "dims_mm": {
+    "x": 494.0,
+    "y": 657.0,
+    "z": 89.0
+   },
+   "bbox_mm": {
+    "xmin": -247.0,
+    "ymin": -332.0,
+    "zmin": 0.0,
+    "xmax": 247.0,
+    "ymax": 325.0,
+    "zmax": 89.0
+   },
+   "description": "2U rack server for the compute node",
+   "category": "order_serialization",
+   "status": "serialized_for_pre_production",
+   "uom": "EA",
+   "vendor": "Amazon",
+   "unit_cost": "Some(\"6499.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "rack-server-2u",
+   "envelope": "494 \u00d7 657 \u00d7 89 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-046",
+   "name": "10GbE Network Card",
+   "file": "ASSET-046_10GBE_NETWORK_CARD",
+   "dims_mm": {
+    "x": 169.0,
+    "y": 78.0,
+    "z": 35.0
+   },
+   "bbox_mm": {
+    "xmin": -84.0,
+    "ymin": -39.0,
+    "zmin": 0.0,
+    "xmax": 85.0,
+    "ymax": 39.0,
+    "zmax": 35.0
+   },
+   "description": "10GbE card for the compute node - purchase not yet finalized",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "NewEgg",
+   "unit_cost": null,
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "pcie-card",
+   "envelope": "169 \u00d7 78 \u00d7 35 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-047",
+   "name": "Mainframe Z1",
+   "file": "ASSET-047_MAINFRAME_Z1",
+   "dims_mm": {
+    "x": 1650.0,
+    "y": 850.0,
+    "z": 2100.0
+   },
+   "bbox_mm": {
+    "xmin": -825.0,
+    "ymin": -425.0,
+    "zmin": 0.0,
+    "xmax": 825.0,
+    "ymax": 425.0,
+    "zmax": 2100.0
+   },
+   "description": "Stand-alone mainframe - no BOM",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "Zenith Systems",
+   "unit_cost": "Some(\"1250000.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d015",
+   "archetype": "mainframe-cabinet",
+   "envelope": "1650 \u00d7 850 \u00d7 2100 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-048",
+   "name": "Rocket Upper Stage",
+   "file": "ASSET-048_ROCKET_UPPER_STAGE",
+   "dims_mm": {
+    "x": 3700.0,
+    "y": 3687.4,
+    "z": 12000.0
+   },
+   "bbox_mm": {
+    "xmin": -1850.0,
+    "ymin": -1843.7,
+    "zmin": 0.0,
+    "xmax": 1850.0,
+    "ymax": 1843.7,
+    "zmax": 12000.0
+   },
+   "description": "Top-level product: upper stage with fairing",
+   "category": "part_design",
+   "status": "released_to_production",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d015",
+   "archetype": "envelope-stack",
+   "envelope": "\u00d83700 \u00d7 12000 mm",
+   "bom_children": [
+    {
+     "subject": "ASSET-048",
+     "component": "ASSET-049",
+     "qty": 1,
+     "uom": "EA",
+     "level": "sub_assembly",
+     "notes": "Fairing half assembly"
+    },
+    {
+     "subject": "ASSET-048",
+     "component": "ASSET-051",
+     "qty": 1,
+     "uom": "EA",
+     "level": "sub_assembly",
+     "notes": "Interstage ring joint"
+    },
+    {
+     "subject": "ASSET-048",
+     "component": "ASSET-053",
+     "qty": 1,
+     "uom": "EA",
+     "level": "sub_assembly",
+     "notes": "Avionics bay install"
+    },
+    {
+     "subject": "ASSET-048",
+     "component": "ASSET-024",
+     "qty": 24,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Stage bolt-up nuts"
+    },
+    {
+     "subject": "ASSET-048",
+     "component": "ASSET-027",
+     "qty": 2,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Primary joint fasteners"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-049",
+   "name": "Fairing Assembly",
+   "file": "ASSET-049_FAIRING_ASSEMBLY",
+   "dims_mm": {
+    "x": 3740.0,
+    "y": 3696.7,
+    "z": 13150.0
+   },
+   "bbox_mm": {
+    "xmin": -1870.0,
+    "ymin": -1848.3,
+    "zmin": 0.0,
+    "xmax": 1870.0,
+    "ymax": 1848.3,
+    "zmax": 13150.0
+   },
+   "description": "Fairing halves, hinges and actuators",
+   "category": "part_design",
+   "status": "released_to_production",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d015",
+   "archetype": "ogive-fairing",
+   "envelope": "\u00d83700 x 13150 mm; long curved ogive shoulder (z 4000-12150) blending into a very short straight taper to a pointed apex (z 12150-13150), ~8:1 curve-to-tip; two hinge lugs on the skirt",
+   "bom_children": [
+    {
+     "subject": "ASSET-049",
+     "component": "ASSET-050",
+     "qty": 4,
+     "uom": "EA",
+     "level": "sub_assembly",
+     "notes": "Hinge brackets per half"
+    },
+    {
+     "subject": "ASSET-049",
+     "component": "ASSET-028",
+     "qty": 2,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Hinge actuators"
+    },
+    {
+     "subject": "ASSET-049",
+     "component": "ASSET-019",
+     "qty": 2,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Fairing skin sheets"
+    },
+    {
+     "subject": "ASSET-049",
+     "component": "ASSET-026",
+     "qty": 8,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Hinge pins"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-050",
+   "name": "Fairing Hinge Bracket",
+   "file": "ASSET-050_FAIRING_HINGE_BRACKET",
+   "dims_mm": {
+    "x": 120.0,
+    "y": 65.0,
+    "z": 80.0
+   },
+   "bbox_mm": {
+    "xmin": -60.0,
+    "ymin": -5.0,
+    "zmin": 0.0,
+    "xmax": 60.0,
+    "ymax": 60.0,
+    "zmax": 80.0
+   },
+   "description": "Machined bracket joining the fairing half to its hinge pin",
+   "category": "part_design",
+   "status": "released_as_prototype",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d015",
+   "archetype": "l-bracket",
+   "envelope": "120 \u00d7 65 \u00d7 80 mm",
+   "bom_children": [
+    {
+     "subject": "ASSET-050",
+     "component": "ASSET-020",
+     "qty": 1,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Machined block stock"
+    },
+    {
+     "subject": "ASSET-050",
+     "component": "ASSET-022",
+     "qty": 12,
+     "uom": "PK",
+     "level": "part",
+     "notes": "Bracket fastening"
+    },
+    {
+     "subject": "ASSET-050",
+     "component": "ASSET-025",
+     "qty": 2,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Bracket travel bushings"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-051",
+   "name": "Interstage Ring",
+   "file": "ASSET-051_INTERSTAGE_RING",
+   "dims_mm": {
+    "x": 3710.0,
+    "y": 3710.0,
+    "z": 1200.0
+   },
+   "bbox_mm": {
+    "xmin": -1855.0,
+    "ymin": -1855.0,
+    "zmin": 0.0,
+    "xmax": 1855.0,
+    "ymax": 1855.0,
+    "zmax": 1200.0
+   },
+   "description": "Ring joining the upper stage to the interstage",
+   "category": "part_design",
+   "status": "released_to_production",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d015",
+   "archetype": "ring-tube",
+   "envelope": "\u00d83700 \u00d7 1200 mm",
+   "bom_children": [
+    {
+     "subject": "ASSET-051",
+     "component": "ASSET-052",
+     "qty": 8,
+     "uom": "EA",
+     "level": "sub_assembly",
+     "notes": "Ring stiffeners"
+    },
+    {
+     "subject": "ASSET-051",
+     "component": "ASSET-021",
+     "qty": 4,
+     "uom": "KG",
+     "level": "part",
+     "notes": "Shim sheet"
+    },
+    {
+     "subject": "ASSET-051",
+     "component": "ASSET-024",
+     "qty": 16,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Ring bolt-up nuts"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-052",
+   "name": "Interstage Stringer",
+   "file": "ASSET-052_INTERSTAGE_STRINGER",
+   "dims_mm": {
+    "x": 81.1,
+    "y": 855.4,
+    "z": 50.0
+   },
+   "bbox_mm": {
+    "xmin": 1698.9,
+    "ymin": -427.7,
+    "zmin": 0.0,
+    "xmax": 1780.0,
+    "ymax": 427.7,
+    "zmax": 50.0
+   },
+   "description": "Bonded stringer stiffening the interstage ring",
+   "category": "part_design",
+   "status": "design_under_review",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d015",
+   "archetype": "arc-sector",
+   "envelope": "arc \u00d83560/\u00d83500 \u00d7 50 mm thick, ~920 mm arc",
+   "bom_children": [
+    {
+     "subject": "ASSET-052",
+     "component": "ASSET-019",
+     "qty": 2,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Stringer skin"
+    },
+    {
+     "subject": "ASSET-052",
+     "component": "ASSET-023",
+     "qty": 24,
+     "uom": "PK",
+     "level": "part",
+     "notes": "Skin fasteners"
+    },
+    {
+     "subject": "ASSET-052",
+     "component": "ASSET-029",
+     "qty": 1,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Bonding film (unpriced)"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-053",
+   "name": "Stage Avionics Bay",
+   "file": "ASSET-053_STAGE_AVIONICS_BAY",
+   "dims_mm": {
+    "x": 1000.0,
+    "y": 600.0,
+    "z": 500.0
+   },
+   "bbox_mm": {
+    "xmin": -500.0,
+    "ymin": -300.0,
+    "zmin": 0.0,
+    "xmax": 500.0,
+    "ymax": 300.0,
+    "zmax": 500.0
+   },
+   "description": "Avionics enclosure, boards and harness",
+   "category": "part_design",
+   "status": "design_under_review",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d015",
+   "archetype": "rack-frame",
+   "envelope": "1000 \u00d7 600 \u00d7 500 mm",
+   "bom_children": [
+    {
+     "subject": "ASSET-053",
+     "component": "ASSET-054",
+     "qty": 1,
+     "uom": "EA",
+     "level": "sub_assembly",
+     "notes": "Bay harness"
+    },
+    {
+     "subject": "ASSET-053",
+     "component": "ASSET-030",
+     "qty": 2,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Flight controllers"
+    },
+    {
+     "subject": "ASSET-053",
+     "component": "ASSET-031",
+     "qty": 4,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Position sensors"
+    },
+    {
+     "subject": "ASSET-053",
+     "component": "ASSET-032",
+     "qty": 1,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Bay enclosure"
+    },
+    {
+     "subject": "ASSET-053",
+     "component": "ASSET-033",
+     "qty": 1,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Flight storage (unpriced)"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-054",
+   "name": "Wiring Harness",
+   "file": "ASSET-054_WIRING_HARNESS",
+   "dims_mm": {
+    "x": 930.0,
+    "y": 30.0,
+    "z": 161.7
+   },
+   "bbox_mm": {
+    "xmin": -465.0,
+    "ymin": -15.0,
+    "zmin": 0.0,
+    "xmax": 465.0,
+    "ymax": 15.0,
+    "zmax": 161.7
+   },
+   "description": "Point-to-point harness for the avionics bay",
+   "category": "part_design",
+   "status": "design_draft",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d015",
+   "archetype": "wire-harness",
+   "envelope": "930 \u00d7 30 \u00d7 162 mm",
+   "bom_children": [
+    {
+     "subject": "ASSET-054",
+     "component": "ASSET-034",
+     "qty": 6,
+     "uom": "PK",
+     "level": "part",
+     "notes": "Harness connectors"
+    },
+    {
+     "subject": "ASSET-054",
+     "component": "ASSET-035",
+     "qty": 250,
+     "uom": "FT",
+     "level": "part",
+     "notes": "Harness wire"
+    },
+    {
+     "subject": "ASSET-054",
+     "component": "ASSET-036",
+     "qty": 3,
+     "uom": "PK",
+     "level": "part",
+     "notes": "EMI suppression (unpriced)"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-056",
+   "name": "Control Console",
+   "file": "ASSET-056_CONTROL_CONSOLE",
+   "dims_mm": {
+    "x": 800.0,
+    "y": 600.0,
+    "z": 974.8
+   },
+   "bbox_mm": {
+    "xmin": -400.0,
+    "ymin": -300.0,
+    "zmin": 0.0,
+    "xmax": 400.0,
+    "ymax": 300.0,
+    "zmax": 974.8
+   },
+   "description": "Operator console with HMI and E-stop",
+   "category": "part_design",
+   "status": "design_under_review",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d015",
+   "archetype": "operator-console",
+   "envelope": "800 \u00d7 600 \u00d7 975 mm",
+   "bom_children": [
+    {
+     "subject": "ASSET-056",
+     "component": "ASSET-040",
+     "qty": 2,
+     "uom": "EA",
+     "level": "part",
+     "notes": "HMI panels"
+    },
+    {
+     "subject": "ASSET-056",
+     "component": "ASSET-042",
+     "qty": 2,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Console gantry rails"
+    },
+    {
+     "subject": "ASSET-056",
+     "component": "ASSET-043",
+     "qty": 4,
+     "uom": "EA",
+     "level": "part",
+     "notes": "E-stop chain"
+    },
+    {
+     "subject": "ASSET-056",
+     "component": "ASSET-044",
+     "qty": 1,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Panel bezel (unpriced)"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-057",
+   "name": "Compute Node",
+   "file": "ASSET-057_COMPUTE_NODE",
+   "dims_mm": {
+    "x": 494.0,
+    "y": 618.5,
+    "z": 178.0
+   },
+   "bbox_mm": {
+    "xmin": -247.0,
+    "ymin": -318.5,
+    "zmin": 0.0,
+    "xmax": 247.0,
+    "ymax": 300.0,
+    "zmax": 178.0
+   },
+   "description": "Server-based compute node for floor control",
+   "category": "part_design",
+   "status": "released_as_prototype",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d015",
+   "archetype": "rack-chassis",
+   "envelope": "494 \u00d7 619 \u00d7 178 mm",
+   "bom_children": [
+    {
+     "subject": "ASSET-057",
+     "component": "ASSET-045",
+     "qty": 1,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Node server"
+    },
+    {
+     "subject": "ASSET-057",
+     "component": "ASSET-037",
+     "qty": 3,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Node I/O boards"
+    },
+    {
+     "subject": "ASSET-057",
+     "component": "ASSET-038",
+     "qty": 5,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Node controllers"
+    },
+    {
+     "subject": "ASSET-057",
+     "component": "ASSET-046",
+     "qty": 2,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Node network cards (unpriced)"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-060",
+   "name": "Engine Frame / Thrust Structure",
+   "file": "ASSET-060_ENGINE_FRAME_THRUST_STRUCTURE",
+   "dims_mm": {
+    "x": 1298.9,
+    "y": 1299.4,
+    "z": 950.0
+   },
+   "bbox_mm": {
+    "xmin": -648.9,
+    "ymin": -649.7,
+    "zmin": 0.0,
+    "xmax": 650.0,
+    "ymax": 649.7,
+    "zmax": 950.0
+   },
+   "description": "Structural frame carrying the thrust path",
+   "category": "part_design",
+   "status": "released_to_production",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d019",
+   "archetype": "weldment-frame",
+   "envelope": "\u00d81300 \u00d7 950 mm",
+   "bom_children": [
+    {
+     "subject": "ASSET-060",
+     "component": "ASSET-072",
+     "qty": 2,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Frame alloy stock (unpriced)"
+    },
+    {
+     "subject": "ASSET-060",
+     "component": "ASSET-022",
+     "qty": 4,
+     "uom": "PK",
+     "level": "part",
+     "notes": "Frame fastening"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-061",
+   "name": "Combustion Chamber",
+   "file": "ASSET-061_COMBUSTION_CHAMBER",
+   "dims_mm": {
+    "x": 500.0,
+    "y": 499.0,
+    "z": 530.0
+   },
+   "bbox_mm": {
+    "xmin": -250.0,
+    "ymin": -249.5,
+    "zmin": 0.0,
+    "xmax": 250.0,
+    "ymax": 249.5,
+    "zmax": 530.0
+   },
+   "description": "Regeneratively cooled combustion chamber",
+   "category": "part_design",
+   "status": "released_as_prototype",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d019",
+   "archetype": "chamber-jacket",
+   "envelope": "\u00d8500 \u00d7 530 mm",
+   "bom_children": [
+    {
+     "subject": "ASSET-061",
+     "component": "ASSET-072",
+     "qty": 1,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Chamber liner (unpriced)"
+    },
+    {
+     "subject": "ASSET-061",
+     "component": "ASSET-076",
+     "qty": 20,
+     "uom": "FT",
+     "level": "part",
+     "notes": "Regen cooling channels"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-062",
+   "name": "Nozzle Assembly",
+   "file": "ASSET-062_NOZZLE_ASSEMBLY",
+   "dims_mm": {
+    "x": 1100.0,
+    "y": 1100.0,
+    "z": 1460.0
+   },
+   "bbox_mm": {
+    "xmin": -550.0,
+    "ymin": -550.0,
+    "zmin": 0.0,
+    "xmax": 550.0,
+    "ymax": 550.0,
+    "zmax": 1460.0
+   },
+   "description": "Contoured nozzle with regenerative cooling",
+   "category": "part_design",
+   "status": "design_under_review",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d019",
+   "archetype": "contoured-bell-nozzle",
+   "envelope": "Simple curved-cone bell nozzle: one smooth BSpline contour over the whole bell (gentle outward tilt at the throat, peak flare ~1/3 down, easing toward the exit) - no shoulder/cone split, no straight segment; throat dia 160 at z=1400, exit dia 1100 at z=0; mount stub dia 380 x 60 with dia 136 bore; ~12 mm radial wall; open exit.",
+   "bom_children": [
+    {
+     "subject": "ASSET-062",
+     "component": "ASSET-076",
+     "qty": 30,
+     "uom": "FT",
+     "level": "part",
+     "notes": "Nozzle cooling"
+    },
+    {
+     "subject": "ASSET-062",
+     "component": "ASSET-072",
+     "qty": 1,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Nozzle contour (unpriced)"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-064",
+   "name": "Turbine Wheel",
+   "file": "ASSET-064_TURBINE_WHEEL",
+   "dims_mm": {
+    "x": 200.0,
+    "y": 200.0,
+    "z": 75.0
+   },
+   "bbox_mm": {
+    "xmin": -100.0,
+    "ymin": -100.0,
+    "zmin": 0.0,
+    "xmax": 100.0,
+    "ymax": 100.0,
+    "zmax": 75.0
+   },
+   "description": "Turbopump turbine wheel",
+   "category": "part_design",
+   "status": "design_under_review",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d019",
+   "archetype": "radial-impeller",
+   "envelope": "\u00d8200 \u00d7 75 mm",
+   "bom_children": [
+    {
+     "subject": "ASSET-064",
+     "component": "ASSET-077",
+     "qty": 1,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Blade casting (unpriced)"
+    },
+    {
+     "subject": "ASSET-064",
+     "component": "ASSET-072",
+     "qty": 1,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Wheel stock (unpriced)"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-065",
+   "name": "Pump Impeller",
+   "file": "ASSET-065_PUMP_IMPELLER",
+   "dims_mm": {
+    "x": 350.0,
+    "y": 349.5,
+    "z": 80.0
+   },
+   "bbox_mm": {
+    "xmin": -175.0,
+    "ymin": -174.7,
+    "zmin": 0.0,
+    "xmax": 175.0,
+    "ymax": 174.7,
+    "zmax": 80.0
+   },
+   "description": "Turbopump impeller",
+   "category": "part_design",
+   "status": "design_under_review",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d019",
+   "archetype": "radial-impeller",
+   "envelope": "\u00d8350 \u00d7 80 mm",
+   "bom_children": [
+    {
+     "subject": "ASSET-065",
+     "component": "ASSET-072",
+     "qty": 1,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Impeller stock (unpriced)"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-066",
+   "name": "Injector",
+   "file": "ASSET-066_INJECTOR",
+   "dims_mm": {
+    "x": 450.0,
+    "y": 450.0,
+    "z": 30.0
+   },
+   "bbox_mm": {
+    "xmin": -225.0,
+    "ymin": -225.0,
+    "zmin": 0.0,
+    "xmax": 225.0,
+    "ymax": 225.0,
+    "zmax": 30.0
+   },
+   "description": "Fuel-injected injector plate",
+   "category": "part_design",
+   "status": "design_under_review",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d019",
+   "archetype": "perforated-plate",
+   "envelope": "\u00d8450 \u00d7 30 mm",
+   "bom_children": [
+    {
+     "subject": "ASSET-066",
+     "component": "ASSET-072",
+     "qty": 1,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Injector plate (unpriced)"
+    },
+    {
+     "subject": "ASSET-066",
+     "component": "ASSET-075",
+     "qty": 8,
+     "uom": "PK",
+     "level": "part",
+     "notes": "Injector ports"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-067",
+   "name": "Gimbal Actuator",
+   "file": "ASSET-067_GIMBAL_ACTUATOR",
+   "dims_mm": {
+    "x": 200.0,
+    "y": 199.3,
+    "z": 660.0
+   },
+   "bbox_mm": {
+    "xmin": -100.0,
+    "ymin": -99.7,
+    "zmin": 0.0,
+    "xmax": 100.0,
+    "ymax": 99.7,
+    "zmax": 660.0
+   },
+   "description": "Thrust-vector control actuator for the engine gimbal",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"1850.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d019",
+   "archetype": "linear-actuator",
+   "envelope": "\u00d8200 \u00d7 660 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-068",
+   "name": "Main Fuel Valve",
+   "file": "ASSET-068_MAIN_FUEL_VALVE",
+   "dims_mm": {
+    "x": 300.0,
+    "y": 239.4,
+    "z": 330.0
+   },
+   "bbox_mm": {
+    "xmin": -120.0,
+    "ymin": -119.7,
+    "zmin": 0.0,
+    "xmax": 180.0,
+    "ymax": 119.7,
+    "zmax": 330.0
+   },
+   "description": "RP-1 main fuel shutoff valve",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"940.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d019",
+   "archetype": "valve-body",
+   "envelope": "\u00d8240 \u00d7 330 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-069",
+   "name": "Main Oxidizer Valve",
+   "file": "ASSET-069_MAIN_OXIDIZER_VALVE",
+   "dims_mm": {
+    "x": 280.0,
+    "y": 229.5,
+    "z": 300.0
+   },
+   "bbox_mm": {
+    "xmin": -115.0,
+    "ymin": -114.7,
+    "zmin": 0.0,
+    "xmax": 165.0,
+    "ymax": 114.7,
+    "zmax": 300.0
+   },
+   "description": "LOX main oxidizer shutoff valve",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"980.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d019",
+   "archetype": "valve-body",
+   "envelope": "\u00d8230 \u00d7 300 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-070",
+   "name": "Ignition System",
+   "file": "ASSET-070_IGNITION_SYSTEM",
+   "dims_mm": {
+    "x": 180.0,
+    "y": 80.0,
+    "z": 300.0
+   },
+   "bbox_mm": {
+    "xmin": -90.0,
+    "ymin": -40.0,
+    "zmin": 0.0,
+    "xmax": 90.0,
+    "ymax": 40.0,
+    "zmax": 300.0
+   },
+   "description": "Torch igniter for engine start",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"320.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d019",
+   "archetype": "torch-igniter",
+   "envelope": "\u00d8110 \u00d7 300 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-071",
+   "name": "Feed Plumbing / Manifold",
+   "file": "ASSET-071_FEED_PLUMBING_MANIFOLD",
+   "dims_mm": {
+    "x": 666.1,
+    "y": 219.7,
+    "z": 878.1
+   },
+   "bbox_mm": {
+    "xmin": -333.1,
+    "ymin": -109.9,
+    "zmin": 0.0,
+    "xmax": 333.1,
+    "ymax": 109.9,
+    "zmax": 878.1
+   },
+   "description": "Engine feed lines and manifolds",
+   "category": "part_design",
+   "status": "design_under_review",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d019",
+   "archetype": "pipe-manifold",
+   "envelope": "\u00d8620 \u00d7 840 mm",
+   "bom_children": [
+    {
+     "subject": "ASSET-071",
+     "component": "ASSET-076",
+     "qty": 40,
+     "uom": "FT",
+     "level": "part",
+     "notes": "Feed lines"
+    },
+    {
+     "subject": "ASSET-071",
+     "component": "ASSET-075",
+     "qty": 12,
+     "uom": "PK",
+     "level": "part",
+     "notes": "Line fittings"
+    },
+    {
+     "subject": "ASSET-071",
+     "component": "ASSET-074",
+     "qty": 1,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Seals (unpriced)"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-072",
+   "name": "Inconel 718 Alloy Stock",
+   "file": "ASSET-072_INCONEL_718_ALLOY_STOCK",
+   "dims_mm": {
+    "x": 249.4,
+    "y": 249.7,
+    "z": 1500.0
+   },
+   "bbox_mm": {
+    "xmin": -124.4,
+    "ymin": -124.8,
+    "zmin": 0.0,
+    "xmax": 125.0,
+    "ymax": 124.8,
+    "zmax": 1500.0
+   },
+   "description": "Exotic-alloy stock for hot-section parts - purchase not yet finalized",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": null,
+   "procurement_type": "buy",
+   "source_migration": "d019",
+   "archetype": "round-bar-stock",
+   "envelope": "\u00d8250 \u00d7 1500 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-073",
+   "name": "High-Temp Turbine Bearings",
+   "file": "ASSET-073_HIGH_TEMP_TURBINE_BEARINGS",
+   "dims_mm": {
+    "x": 270.0,
+    "y": 119.7,
+    "z": 30.0
+   },
+   "bbox_mm": {
+    "xmin": -60.0,
+    "ymin": -59.9,
+    "zmin": 0.0,
+    "xmax": 210.0,
+    "ymax": 59.9,
+    "zmax": 30.0
+   },
+   "description": "Turbopump bearings - purchase not yet finalized",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": null,
+   "procurement_type": "buy",
+   "source_migration": "d019",
+   "archetype": "bearing-pair",
+   "envelope": "\u00d8270 \u00d7 30 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-074",
+   "name": "Seal / Gasket Kit",
+   "file": "ASSET-074_SEAL_GASKET_KIT",
+   "dims_mm": {
+    "x": 339.9,
+    "y": 99.9,
+    "z": 2.0
+   },
+   "bbox_mm": {
+    "xmin": -49.9,
+    "ymin": -50.0,
+    "zmin": 0.0,
+    "xmax": 290.0,
+    "ymax": 50.0,
+    "zmax": 2.0
+   },
+   "description": "Engine seals and gaskets - purchase not yet finalized",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": null,
+   "procurement_type": "buy",
+   "source_migration": "d019",
+   "archetype": "gasket-ring-trio",
+   "envelope": "\u00d8340 \u00d7 2 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-075",
+   "name": "Plumbing Fittings Assortment",
+   "file": "ASSET-075_PLUMBING_FITTINGS_ASSORTMENT",
+   "dims_mm": {
+    "x": 150.0,
+    "y": 100.0,
+    "z": 48.0
+   },
+   "bbox_mm": {
+    "xmin": -75.0,
+    "ymin": -50.0,
+    "zmin": 0.0,
+    "xmax": 75.0,
+    "ymax": 50.0,
+    "zmax": 48.0
+   },
+   "description": "Flare and compression fittings for engine plumbing",
+   "category": "order_serialization",
+   "status": "kitted_allocated",
+   "uom": "PK",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"76.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d019",
+   "archetype": "fittings-tray",
+   "envelope": "150 \u00d7 100 \u00d7 48 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-076",
+   "name": "Regenerative Cooling Tubing",
+   "file": "ASSET-076_REGENERATIVE_COOLING_TUBING",
+   "dims_mm": {
+    "x": 209.9,
+    "y": 209.8,
+    "z": 210.0
+   },
+   "bbox_mm": {
+    "xmin": -104.9,
+    "ymin": -104.9,
+    "zmin": -5.0,
+    "xmax": 105.0,
+    "ymax": 104.9,
+    "zmax": 205.0
+   },
+   "description": "Miniature tubing for regenerative cooling channels",
+   "category": "order_serialization",
+   "status": "kitted_allocated",
+   "uom": "FT",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"12.40\")",
+   "procurement_type": "buy",
+   "source_migration": "d019",
+   "archetype": "helical-coil",
+   "envelope": "\u00d8210 \u00d7 200 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-077",
+   "name": "Turbine Blade Casting",
+   "file": "ASSET-077_TURBINE_BLADE_CASTING",
+   "dims_mm": {
+    "x": 150.0,
+    "y": 60.0,
+    "z": 175.0
+   },
+   "bbox_mm": {
+    "xmin": -75.0,
+    "ymin": -30.0,
+    "zmin": 0.0,
+    "xmax": 75.0,
+    "ymax": 30.0,
+    "zmax": 175.0
+   },
+   "description": "Investment-cast turbine blade - purchase not yet finalized",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": null,
+   "procurement_type": "buy",
+   "source_migration": "d019",
+   "archetype": "turbine-blade",
+   "envelope": "150 \u00d7 60 \u00d7 175 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-079",
+   "name": "LOX Tank",
+   "file": "ASSET-079_LOX_TANK",
+   "dims_mm": {
+    "x": 3750.0,
+    "y": 3695.3,
+    "z": 21700.0
+   },
+   "bbox_mm": {
+    "xmin": -1875.0,
+    "ymin": -1847.6,
+    "zmin": 0.0,
+    "xmax": 1875.0,
+    "ymax": 1847.6,
+    "zmax": 21700.0
+   },
+   "description": "Liquid-oxygen tank for the first stage",
+   "category": "part_design",
+   "status": "released_to_production",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d020",
+   "archetype": "capsule-tank",
+   "envelope": "\u00d83700 \u00d7 21700 mm",
+   "bom_children": [
+    {
+     "subject": "ASSET-079",
+     "component": "ASSET-083",
+     "qty": 3,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Tank dome and barrel alloy"
+    },
+    {
+     "subject": "ASSET-079",
+     "component": "ASSET-084",
+     "qty": 1,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Cryogenic insulation"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-080",
+   "name": "Fuel Tank",
+   "file": "ASSET-080_FUEL_TANK",
+   "dims_mm": {
+    "x": 3691.6,
+    "y": 3695.8,
+    "z": 18700.0
+   },
+   "bbox_mm": {
+    "xmin": -1841.6,
+    "ymin": -1847.9,
+    "zmin": 0.0,
+    "xmax": 1850.0,
+    "ymax": 1847.9,
+    "zmax": 18700.0
+   },
+   "description": "RP-1 fuel tank for the first stage",
+   "category": "part_design",
+   "status": "released_to_production",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d020",
+   "archetype": "capsule-tank",
+   "envelope": "\u00d83700 \u00d7 18700 mm",
+   "bom_children": [
+    {
+     "subject": "ASSET-080",
+     "component": "ASSET-083",
+     "qty": 3,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Tank dome and barrel alloy"
+    },
+    {
+     "subject": "ASSET-080",
+     "component": "ASSET-084",
+     "qty": 1,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Cryogenic insulation"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-081",
+   "name": "Engine Section",
+   "file": "ASSET-081_ENGINE_SECTION",
+   "dims_mm": {
+    "x": 3700.0,
+    "y": 3700.0,
+    "z": 4500.0
+   },
+   "bbox_mm": {
+    "xmin": -1850.0,
+    "ymin": -1850.0,
+    "zmin": 0.0,
+    "xmax": 1850.0,
+    "ymax": 1850.0,
+    "zmax": 4500.0
+   },
+   "description": "Structural section carrying the first-stage engine",
+   "category": "part_design",
+   "status": "design_under_review",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d020",
+   "archetype": "engine-section",
+   "envelope": "\u00d83700 \u00d7 4500 mm",
+   "bom_children": [
+    {
+     "subject": "ASSET-081",
+     "component": "ASSET-059",
+     "qty": 1,
+     "uom": "EA",
+     "level": "sub_assembly",
+     "notes": "In-house turbo-pump engine"
+    },
+    {
+     "subject": "ASSET-081",
+     "component": "ASSET-086",
+     "qty": 1,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Engine mount ring"
+    },
+    {
+     "subject": "ASSET-081",
+     "component": "ASSET-083",
+     "qty": 2,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Mount structure alloy"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-082",
+   "name": "Grid Fin Assembly",
+   "file": "ASSET-082_GRID_FIN_ASSEMBLY",
+   "dims_mm": {
+    "x": 7700.0,
+    "y": 7700.0,
+    "z": 1400.0
+   },
+   "bbox_mm": {
+    "xmin": -3850.0,
+    "ymin": -3850.0,
+    "zmin": 0.0,
+    "xmax": 3850.0,
+    "ymax": 3850.0,
+    "zmax": 1400.0
+   },
+   "description": "Boost-back steering fin with hinge actuators",
+   "category": "part_design",
+   "status": "design_draft",
+   "uom": "EA",
+   "vendor": null,
+   "unit_cost": null,
+   "procurement_type": "make",
+   "source_migration": "d020",
+   "archetype": "grid-fin-assembly",
+   "envelope": "\u00d87700 tip-to-tip \u00d7 1400 mm tall",
+   "bom_children": [
+    {
+     "subject": "ASSET-082",
+     "component": "ASSET-085",
+     "qty": 2,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Grid fin titanium stock"
+    },
+    {
+     "subject": "ASSET-082",
+     "component": "ASSET-028",
+     "qty": 2,
+     "uom": "EA",
+     "level": "part",
+     "notes": "Fin hinge actuators (reused d015)"
+    }
+   ]
+  },
+  {
+   "code": "ASSET-083",
+   "name": "2219 Aluminium Alloy Sheet",
+   "file": "ASSET-083_2219_ALUMINIUM_ALLOY_SHEET",
+   "dims_mm": {
+    "x": 2440.0,
+    "y": 1220.0,
+    "z": 2.5
+   },
+   "bbox_mm": {
+    "xmin": -1220.0,
+    "ymin": -610.0,
+    "zmin": 0.0,
+    "xmax": 1220.0,
+    "ymax": 610.0,
+    "zmax": 2.5
+   },
+   "description": "2219 aluminium alloy sheet for tank domes and barrels",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"210.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d020",
+   "archetype": "alloy-sheet",
+   "envelope": "2440 \u00d7 1220 \u00d7 2.5 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-084",
+   "name": "Cryogenic Tank Insulation",
+   "file": "ASSET-084_CRYOGENIC_TANK_INSULATION",
+   "dims_mm": {
+    "x": 1200.0,
+    "y": 600.0,
+    "z": 150.0
+   },
+   "bbox_mm": {
+    "xmin": -600.0,
+    "ymin": -300.0,
+    "zmin": 0.0,
+    "xmax": 600.0,
+    "ymax": 300.0,
+    "zmax": 150.0
+   },
+   "description": "Cryogenic insulation for the LOX and fuel tanks",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"88.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d020",
+   "archetype": "insulation-board-stack",
+   "envelope": "1200 \u00d7 600 \u00d7 150 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-085",
+   "name": "Titanium Grid Fin Stock",
+   "file": "ASSET-085_TITANIUM_GRID_FIN_STOCK",
+   "dims_mm": {
+    "x": 2000.0,
+    "y": 1000.0,
+    "z": 5.0
+   },
+   "bbox_mm": {
+    "xmin": -1000.0,
+    "ymin": -500.0,
+    "zmin": 0.0,
+    "xmax": 1000.0,
+    "ymax": 500.0,
+    "zmax": 5.0
+   },
+   "description": "Titanium stock for the reentry grid fins",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"340.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d020",
+   "archetype": "ti-plate-stock",
+   "envelope": "2000 \u00d7 1000 \u00d7 5 mm",
+   "bom_children": []
+  },
+  {
+   "code": "ASSET-086",
+   "name": "Engine Mount Ring",
+   "file": "ASSET-086_ENGINE_MOUNT_RING",
+   "dims_mm": {
+    "x": 2000.0,
+    "y": 2000.0,
+    "z": 210.0
+   },
+   "bbox_mm": {
+    "xmin": -1000.0,
+    "ymin": -1000.0,
+    "zmin": 0.0,
+    "xmax": 1000.0,
+    "ymax": 1000.0,
+    "zmax": 210.0
+   },
+   "description": "Structural mount ring interfacing the engine to the airframe",
+   "category": "order_serialization",
+   "status": "planned_scheduled",
+   "uom": "EA",
+   "vendor": "McMaster-Carr",
+   "unit_cost": "Some(\"425.00\")",
+   "procurement_type": "buy",
+   "source_migration": "d020",
+   "archetype": "bolted-mount-ring",
+   "envelope": "\u00d82000 \u00d7 210 mm (180 ring + 30 bosses)",
+   "bom_children": []
+  }
+ ]
+}

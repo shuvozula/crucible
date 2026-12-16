@@ -1,0 +1,6783 @@
+{
+  "assets": [
+    {
+      "code": "ASSET-019",
+      "name": "2024-T6 Aluminium Sheet 4x8",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"148.00\")",
+      "status": "planned_scheduled",
+      "description": "Aerospace-grade aluminium sheet for the fairing skin and stringers",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "flat-sheet",
+      "envelope": "2440 \u00d7 1220 \u00d7 2 mm",
+      "recipe": {
+        "t": "box",
+        "l": 2440,
+        "w": 1220,
+        "h": 2
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-020",
+      "name": "6061 Aluminium Block",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"86.50\")",
+      "status": "planned_scheduled",
+      "description": "Machined block stock for the hinge brackets",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "stock-block",
+      "envelope": "300 \u00d7 200 \u00d7 50 mm",
+      "recipe": {
+        "t": "box",
+        "l": 300,
+        "w": 200,
+        "h": 50
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-021",
+      "name": "304 Stainless Sheet",
+      "uom": "KG",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"4.85\")",
+      "status": "planned_scheduled",
+      "description": "Stainless sheet for interstage ring shims",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "flat-sheet",
+      "envelope": "2000 \u00d7 1000 \u00d7 1.5 mm",
+      "recipe": {
+        "t": "box",
+        "l": 2000,
+        "w": 1000,
+        "h": 1.5
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-022",
+      "name": "Hex Bolt M6 (PK/100)",
+      "uom": "PK",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"8.25\")",
+      "status": "kitted_allocated",
+      "description": "Pack of 100 hex bolts for bracket fastening",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "hex-bolt",
+      "envelope": "AF10 head \u00d7 \u00d86 shank \u00d7 H24 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "hexprism",
+            "af": 10,
+            "h": 4
+          },
+          {
+            "t": "cyl",
+            "r": 3,
+            "h": 20,
+            "at": [
+              0,
+              0,
+              4
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-023",
+      "name": "Counterscrew M4 (PK/100)",
+      "uom": "PK",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"6.40\")",
+      "status": "kitted_allocated",
+      "description": "Pack of 100 counterscrews for the stringer skins",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "countersunk-screw",
+      "envelope": "\u00d88 head \u00d7 H15 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "cone",
+            "r1": 4,
+            "r2": 2,
+            "h": 3
+          },
+          {
+            "t": "cyl",
+            "r": 2,
+            "h": 12,
+            "at": [
+              0,
+              0,
+              3
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-024",
+      "name": "Stage Separation Nut",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"12.75\")",
+      "status": "kitted_allocated",
+      "description": "Separation nut for the stage bolt-up",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "hex-nut",
+      "envelope": "AF19 \u00d7 H10 mm",
+      "recipe": {
+        "t": "cut",
+        "base": {
+          "t": "hexprism",
+          "af": 19,
+          "h": 10
+        },
+        "tools": [
+          {
+            "t": "cyl",
+            "r": 6,
+            "h": 14,
+            "at": [
+              0,
+              0,
+              -2
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-025",
+      "name": "Linear Bushing 8mm",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"9.80\")",
+      "status": "kitted_allocated",
+      "description": "Linear bushing for hinge bracket travel",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "tube-bushing",
+      "envelope": "\u00d815 \u00d7 L24 mm",
+      "recipe": {
+        "t": "cut",
+        "base": {
+          "t": "cyl",
+          "r": 7.5,
+          "h": 24
+        },
+        "tools": [
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 28,
+            "at": [
+              0,
+              0,
+              -2
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-026",
+      "name": "Fairing Hinge Pin",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"22.00\")",
+      "status": "planned_scheduled",
+      "description": "Hinge pin for fairing half deployment",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "headed-pin",
+      "envelope": "\u00d816 head \u00d7 H154 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "cyl",
+            "r": 8,
+            "h": 4
+          },
+          {
+            "t": "cyl",
+            "r": 6,
+            "h": 150,
+            "at": [
+              0,
+              0,
+              4
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-027",
+      "name": "Titanium Fastener Kit",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"145.00\")",
+      "status": "kitted_allocated",
+      "description": "Titanium fastener kit for the upper-stage joints",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "fastener-tray-kit",
+      "envelope": "150 \u00d7 100 \u00d7 40 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "cut",
+            "base": {
+              "t": "box",
+              "l": 150,
+              "w": 100,
+              "h": 15
+            },
+            "tools": [
+              {
+                "t": "box",
+                "l": 134,
+                "w": 84,
+                "h": 14,
+                "at": [
+                  0,
+                  0,
+                  5
+                ]
+              }
+            ]
+          },
+          {
+            "t": "hexprism",
+            "af": 8,
+            "h": 4,
+            "at": [
+              -40,
+              -22,
+              5
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 2,
+            "h": 16,
+            "at": [
+              -40,
+              -22,
+              9
+            ]
+          },
+          {
+            "t": "hexprism",
+            "af": 10,
+            "h": 5,
+            "at": [
+              40,
+              -22,
+              5
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 2.5,
+            "h": 20,
+            "at": [
+              40,
+              -22,
+              10
+            ]
+          },
+          {
+            "t": "hexprism",
+            "af": 12,
+            "h": 6,
+            "at": [
+              -40,
+              22,
+              5
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 3,
+            "h": 24,
+            "at": [
+              -40,
+              22,
+              11
+            ]
+          },
+          {
+            "t": "hexprism",
+            "af": 14,
+            "h": 7,
+            "at": [
+              40,
+              22,
+              5
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 28,
+            "at": [
+              40,
+              22,
+              12
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-028",
+      "name": "Servo Motor SM-220",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"310.00\")",
+      "status": "planned_scheduled",
+      "description": "Servo actuating the fairing hinges",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "servo-motor",
+      "envelope": "54 \u00d7 25 \u00d7 48 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "box",
+            "l": 40,
+            "w": 20,
+            "h": 38
+          },
+          {
+            "t": "box",
+            "l": 54,
+            "w": 25,
+            "h": 4,
+            "at": [
+              0,
+              0,
+              17
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 3,
+            "h": 10,
+            "at": [
+              0,
+              0,
+              38
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-029",
+      "name": "Structural Epoxy Adhesive Film",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": null,
+      "status": "planned_scheduled",
+      "description": "Bonding film for the stringer skins - purchase not yet finalized",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "adhesive-film-sheet",
+      "envelope": "300 \u00d7 400 \u00d7 0.3 mm",
+      "recipe": {
+        "t": "box",
+        "l": 300,
+        "w": 400,
+        "h": 0.3
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-030",
+      "name": "STM32H743 Avionics Controller Board",
+      "uom": "EA",
+      "vendor": "NewEgg",
+      "unit_cost": "Some(\"24.90\")",
+      "status": "planned_scheduled",
+      "description": "STM32H743-based avionics controller board",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "pcb-assembled",
+      "envelope": "100 \u00d7 60 \u00d7 9.6 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "box",
+            "l": 100,
+            "w": 60,
+            "h": 1.6
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 14,
+            "h": 1.2,
+            "at": [
+              0,
+              0,
+              1.6
+            ]
+          },
+          {
+            "t": "box",
+            "l": 20,
+            "w": 5,
+            "h": 8,
+            "at": [
+              -35,
+              -24,
+              1.6
+            ]
+          },
+          {
+            "t": "box",
+            "l": 25,
+            "w": 5,
+            "h": 8,
+            "at": [
+              35,
+              24,
+              1.6
+            ]
+          },
+          {
+            "t": "box",
+            "l": 8,
+            "w": 6,
+            "h": 1,
+            "at": [
+              20,
+              -15,
+              1.6
+            ]
+          },
+          {
+            "t": "box",
+            "l": 8,
+            "w": 6,
+            "h": 1,
+            "at": [
+              -20,
+              15,
+              1.6
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-031",
+      "name": "Proximity Sensor PZ-88",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"65.00\")",
+      "status": "planned_scheduled",
+      "description": "Inductive proximity sensor for stage position",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "proximity-sensor",
+      "envelope": "Hex AF24 \u00d7 H83 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "hexprism",
+            "af": 24,
+            "h": 8
+          },
+          {
+            "t": "cyl",
+            "r": 9,
+            "h": 60,
+            "at": [
+              0,
+              0,
+              8
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 5,
+            "h": 15,
+            "at": [
+              0,
+              0,
+              68
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-032",
+      "name": "Ruggedized Avionics Enclosure",
+      "uom": "EA",
+      "vendor": "Amazon",
+      "unit_cost": "Some(\"31.00\")",
+      "status": "planned_scheduled",
+      "description": "Ruggedized enclosure for the avionics bay",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "envelope-stack",
+      "envelope": "250 \u00d7 200 \u00d7 118 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "box",
+            "l": 250,
+            "w": 200,
+            "h": 100
+          },
+          {
+            "t": "box",
+            "l": 250,
+            "w": 200,
+            "h": 8,
+            "at": [
+              0,
+              0,
+              100
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 8,
+            "h": 10,
+            "at": [
+              110,
+              85,
+              108
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 8,
+            "h": 10,
+            "at": [
+              -110,
+              85,
+              108
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 8,
+            "h": 10,
+            "at": [
+              110,
+              -85,
+              108
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 8,
+            "h": 10,
+            "at": [
+              -110,
+              -85,
+              108
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-033",
+      "name": "Ruggedized SSD Module 1TB",
+      "uom": "EA",
+      "vendor": "Amazon",
+      "unit_cost": null,
+      "status": "planned_scheduled",
+      "description": "Ruggedized flight SSD - purchase not yet finalized",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "ssd-module",
+      "envelope": "100 \u00d7 70 \u00d7 15 mm",
+      "recipe": {
+        "t": "box",
+        "l": 100,
+        "w": 70,
+        "h": 15
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-034",
+      "name": "D-Sub Connector Pack",
+      "uom": "PK",
+      "vendor": "NewEgg",
+      "unit_cost": "Some(\"18.60\")",
+      "status": "kitted_allocated",
+      "description": "Pack of D-Sub connectors for the harness",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "dsub-connector",
+      "envelope": "40 \u00d7 16 \u00d7 14 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "box",
+            "l": 40,
+            "w": 16,
+            "h": 2
+          },
+          {
+            "t": "prism",
+            "pts": [
+              [
+                -9.5,
+                -4
+              ],
+              [
+                9.5,
+                -4
+              ],
+              [
+                7,
+                4
+              ],
+              [
+                -7,
+                4
+              ]
+            ],
+            "h": 12,
+            "at": [
+              0,
+              0,
+              2
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 2,
+            "h": 6,
+            "at": [
+              -15,
+              0,
+              2
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 2,
+            "h": 6,
+            "at": [
+              15,
+              0,
+              2
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-035",
+      "name": "Shielded Wire 22AWG",
+      "uom": "FT",
+      "vendor": "Amazon",
+      "unit_cost": "Some(\"0.35\")",
+      "status": "kitted_allocated",
+      "description": "Shielded 22AWG wire sold by the foot",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "wire-spool",
+      "envelope": "\u00d8200 \u00d7 H75 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "cyl",
+            "r": 100,
+            "h": 5
+          },
+          {
+            "t": "cyl",
+            "r": 75,
+            "h": 60,
+            "at": [
+              0,
+              0,
+              5
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 40,
+            "h": 65,
+            "at": [
+              0,
+              0,
+              5
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 100,
+            "h": 5,
+            "at": [
+              0,
+              0,
+              70
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-036",
+      "name": "EMI Ferrite Core Set",
+      "uom": "PK",
+      "vendor": "NewEgg",
+      "unit_cost": null,
+      "status": "planned_scheduled",
+      "description": "Ferrite EMI suppression cores - purchase not yet finalized",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "ferrite-core-set",
+      "envelope": "80 \u00d7 34 \u00d7 12 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "cut",
+            "base": {
+              "t": "cyl",
+              "r": 10,
+              "h": 12
+            },
+            "tools": [
+              {
+                "t": "cyl",
+                "r": 4,
+                "h": 16,
+                "at": [
+                  0,
+                  0,
+                  -2
+                ]
+              },
+              {
+                "t": "box",
+                "l": 2,
+                "w": 24,
+                "h": 14,
+                "at": [
+                  0,
+                  12,
+                  -1
+                ]
+              }
+            ]
+          },
+          {
+            "t": "cut",
+            "base": {
+              "t": "cyl",
+              "r": 10,
+              "h": 12,
+              "at": [
+                -30,
+                0,
+                0
+              ]
+            },
+            "tools": [
+              {
+                "t": "cyl",
+                "r": 4,
+                "h": 16,
+                "at": [
+                  -30,
+                  0,
+                  -2
+                ]
+              },
+              {
+                "t": "box",
+                "l": 2,
+                "w": 24,
+                "h": 14,
+                "at": [
+                  -30,
+                  12,
+                  -1
+                ]
+              }
+            ]
+          },
+          {
+            "t": "cut",
+            "base": {
+              "t": "cyl",
+              "r": 10,
+              "h": 12,
+              "at": [
+                30,
+                0,
+                0
+              ]
+            },
+            "tools": [
+              {
+                "t": "cyl",
+                "r": 4,
+                "h": 16,
+                "at": [
+                  30,
+                  0,
+                  -2
+                ]
+              },
+              {
+                "t": "box",
+                "l": 2,
+                "w": 24,
+                "h": 14,
+                "at": [
+                  30,
+                  12,
+                  -1
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-037",
+      "name": "STM32H7 Nucleo Board",
+      "uom": "EA",
+      "vendor": "NewEgg",
+      "unit_cost": "Some(\"17.85\")",
+      "status": "planned_scheduled",
+      "description": "STM32H7 Nucleo board for compute node I/O",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "pcb-assembled",
+      "envelope": "100 \u00d7 76 \u00d7 8.6 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "box",
+            "l": 100,
+            "w": 76,
+            "h": 1.6
+          },
+          {
+            "t": "box",
+            "l": 16,
+            "w": 13,
+            "h": 7,
+            "at": [
+              -40,
+              26,
+              1.6
+            ]
+          },
+          {
+            "t": "box",
+            "l": 20,
+            "w": 5,
+            "h": 8,
+            "at": [
+              -25,
+              -33,
+              1.6
+            ]
+          },
+          {
+            "t": "box",
+            "l": 25,
+            "w": 5,
+            "h": 8,
+            "at": [
+              25,
+              -33,
+              1.6
+            ]
+          },
+          {
+            "t": "box",
+            "l": 10,
+            "w": 10,
+            "h": 1.5,
+            "at": [
+              10,
+              10,
+              1.6
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-038",
+      "name": "STM32F4 PCBA Bare Board",
+      "uom": "EA",
+      "vendor": "NewEgg",
+      "unit_cost": "Some(\"42.00\")",
+      "status": "planned_scheduled",
+      "description": "STM32F4 PCBA bare board for control electronics",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "pcb-bare",
+      "envelope": "160 \u00d7 100 \u00d7 2.6 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "cut",
+            "base": {
+              "t": "box",
+              "l": 160,
+              "w": 100,
+              "h": 1.6
+            },
+            "tools": [
+              {
+                "t": "cyl",
+                "r": 2.25,
+                "h": 6,
+                "at": [
+                  75,
+                  45,
+                  -2
+                ]
+              },
+              {
+                "t": "cyl",
+                "r": 2.25,
+                "h": 6,
+                "at": [
+                  -75,
+                  45,
+                  -2
+                ]
+              },
+              {
+                "t": "cyl",
+                "r": 2.25,
+                "h": 6,
+                "at": [
+                  75,
+                  -45,
+                  -2
+                ]
+              },
+              {
+                "t": "cyl",
+                "r": 2.25,
+                "h": 6,
+                "at": [
+                  -75,
+                  -45,
+                  -2
+                ]
+              }
+            ]
+          },
+          {
+            "t": "box",
+            "l": 12,
+            "w": 12,
+            "h": 1,
+            "at": [
+              0,
+              0,
+              1.6
+            ]
+          },
+          {
+            "t": "box",
+            "l": 8,
+            "w": 6,
+            "h": 1,
+            "at": [
+              40,
+              20,
+              1.6
+            ]
+          },
+          {
+            "t": "box",
+            "l": 8,
+            "w": 6,
+            "h": 1,
+            "at": [
+              -40,
+              -25,
+              1.6
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-039",
+      "name": "24-Port Network Switch",
+      "uom": "EA",
+      "vendor": "Amazon",
+      "unit_cost": "Some(\"289.00\")",
+      "status": "planned_scheduled",
+      "description": "Floor network switch for the control station",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "network-switch",
+      "envelope": "440 \u00d7 204 \u00d7 44 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "box",
+            "l": 440,
+            "w": 200,
+            "h": 44
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              -207,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              -189,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              -171,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              -153,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              -135,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              -117,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              -99,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              -81,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              -63,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              -45,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              -27,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              -9,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              9,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              27,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              45,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              63,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              81,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              99,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              117,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              135,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              153,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              171,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              189,
+              -101,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 14,
+            "w": 6,
+            "h": 14,
+            "at": [
+              207,
+              -101,
+              15
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-040",
+      "name": "Industrial Floor PC (HMI)",
+      "uom": "EA",
+      "vendor": "Amazon",
+      "unit_cost": "Some(\"1149.00\")",
+      "status": "planned_scheduled",
+      "description": "Industrial HMI PC for the control console",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "hmi-terminal",
+      "envelope": "380 \u00d7 300 \u00d7 260 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "box",
+            "l": 380,
+            "w": 300,
+            "h": 70
+          },
+          {
+            "t": "box",
+            "l": 300,
+            "w": 220,
+            "h": 4,
+            "rot": [
+              90,
+              0,
+              0
+            ],
+            "at": [
+              0,
+              -146,
+              150
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-041",
+      "name": "Industrial PLC Controller",
+      "uom": "EA",
+      "vendor": "Amazon",
+      "unit_cost": "Some(\"1240.00\")",
+      "status": "serialized_for_pre_production",
+      "description": "PLC sequencing the floor control station",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "plc-controller",
+      "envelope": "120 \u00d7 111.5 \u00d7 100 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "box",
+            "l": 120,
+            "w": 100,
+            "h": 100
+          },
+          {
+            "t": "box",
+            "l": 110,
+            "w": 15,
+            "h": 20,
+            "at": [
+              0,
+              -54,
+              20
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-042",
+      "name": "Linear Rail Set LR-450",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"215.00\")",
+      "status": "planned_scheduled",
+      "description": "Linear rail set for the console gantry",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "linear-rail-set",
+      "envelope": "450 \u00d7 160 \u00d7 35 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "box",
+            "l": 450,
+            "w": 20,
+            "h": 15,
+            "at": [
+              0,
+              60,
+              0
+            ]
+          },
+          {
+            "t": "box",
+            "l": 450,
+            "w": 20,
+            "h": 15,
+            "at": [
+              0,
+              -60,
+              0
+            ]
+          },
+          {
+            "t": "box",
+            "l": 60,
+            "w": 40,
+            "h": 20,
+            "at": [
+              -100,
+              60,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 60,
+            "w": 40,
+            "h": 20,
+            "at": [
+              -100,
+              -60,
+              15
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-043",
+      "name": "E-Stop Button Module",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"18.75\")",
+      "status": "kitted_allocated",
+      "description": "E-stop button module for the console",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "e-stop-button",
+      "envelope": "\u00d860 \u00d7 H55 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "cyl",
+            "r": 30,
+            "h": 20
+          },
+          {
+            "t": "cyl",
+            "r": 25,
+            "h": 25,
+            "at": [
+              0,
+              0,
+              20
+            ]
+          },
+          {
+            "t": "sph",
+            "r": 25,
+            "sz": 0.4,
+            "at": [
+              0,
+              0,
+              45
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-044",
+      "name": "Operator Panel Bezel",
+      "uom": "EA",
+      "vendor": "Amazon",
+      "unit_cost": null,
+      "status": "planned_scheduled",
+      "description": "Operator panel bezel - purchase not yet finalized",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "panel-bezel",
+      "envelope": "300 \u00d7 200 \u00d7 20 mm",
+      "recipe": {
+        "t": "cut",
+        "base": {
+          "t": "box",
+          "l": 300,
+          "w": 200,
+          "h": 20
+        },
+        "tools": [
+          {
+            "t": "box",
+            "l": 260,
+            "w": 160,
+            "h": 40,
+            "at": [
+              0,
+              0,
+              -10
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-045",
+      "name": "Rack Server 2U",
+      "uom": "EA",
+      "vendor": "Amazon",
+      "unit_cost": "Some(\"6499.00\")",
+      "status": "serialized_for_pre_production",
+      "description": "2U rack server for the compute node",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "rack-server-2u",
+      "envelope": "494 \u00d7 657 \u00d7 89 mm",
+      "recipe": {
+        "t": "cut",
+        "base": {
+          "t": "fuse",
+          "kids": [
+            {
+              "t": "box",
+              "l": 440,
+              "w": 650,
+              "h": 89
+            },
+            {
+              "t": "box",
+              "l": 440,
+              "w": 10,
+              "h": 89,
+              "at": [
+                0,
+                -327,
+                0
+              ]
+            },
+            {
+              "t": "box",
+              "l": 30,
+              "w": 10,
+              "h": 89,
+              "at": [
+                232,
+                -327,
+                0
+              ]
+            },
+            {
+              "t": "box",
+              "l": 30,
+              "w": 10,
+              "h": 89,
+              "at": [
+                -232,
+                -327,
+                0
+              ]
+            }
+          ]
+        },
+        "tools": [
+          {
+            "t": "cyl",
+            "r": 3,
+            "h": 99,
+            "at": [
+              239,
+              -327,
+              -5
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 3,
+            "h": 99,
+            "at": [
+              -239,
+              -327,
+              -5
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-046",
+      "name": "10GbE Network Card",
+      "uom": "EA",
+      "vendor": "NewEgg",
+      "unit_cost": null,
+      "status": "planned_scheduled",
+      "description": "10GbE card for the compute node - purchase not yet finalized",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "pcie-card",
+      "envelope": "169 \u00d7 78 \u00d7 35 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "box",
+            "l": 168,
+            "w": 78,
+            "h": 1.6
+          },
+          {
+            "t": "box",
+            "l": 30,
+            "w": 20,
+            "h": 8,
+            "at": [
+              60,
+              0,
+              1.6
+            ]
+          },
+          {
+            "t": "box",
+            "l": 2,
+            "w": 78,
+            "h": 35,
+            "at": [
+              84,
+              0,
+              0
+            ]
+          },
+          {
+            "t": "box",
+            "l": 60,
+            "w": 3,
+            "h": 4,
+            "at": [
+              -50,
+              0,
+              1.6
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-047",
+      "name": "Mainframe Z1",
+      "uom": "EA",
+      "vendor": "Zenith Systems",
+      "unit_cost": "Some(\"1250000.00\")",
+      "status": "planned_scheduled",
+      "description": "Stand-alone mainframe - no BOM",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d015",
+      "archetype": "mainframe-cabinet",
+      "envelope": "1650 \u00d7 850 \u00d7 2100 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "box",
+            "l": 1650,
+            "w": 850,
+            "h": 100
+          },
+          {
+            "t": "box",
+            "l": 1600,
+            "w": 800,
+            "h": 2000,
+            "at": [
+              0,
+              0,
+              100
+            ]
+          },
+          {
+            "t": "box",
+            "l": 500,
+            "w": 20,
+            "h": 600,
+            "at": [
+              0,
+              -405,
+              200
+            ]
+          },
+          {
+            "t": "box",
+            "l": 500,
+            "w": 20,
+            "h": 600,
+            "at": [
+              0,
+              -405,
+              820
+            ]
+          },
+          {
+            "t": "box",
+            "l": 500,
+            "w": 20,
+            "h": 600,
+            "at": [
+              0,
+              -405,
+              1440
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-048",
+      "name": "Rocket Upper Stage",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "released_to_production",
+      "description": "Top-level product: upper stage with fairing",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d015",
+      "archetype": "envelope-stack",
+      "envelope": "\u00d83700 \u00d7 12000 mm",
+      "recipe": {
+        "t": "cut",
+        "name": "upper-stage-envelope",
+        "base": {
+          "t": "cyl",
+          "r": 1850,
+          "h": 12000
+        },
+        "tools": [
+          {
+            "t": "cyl",
+            "r": 1700,
+            "h": 140,
+            "at": [
+              0,
+              0,
+              -10
+            ]
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-048",
+          "component": "ASSET-049",
+          "qty": 1,
+          "uom": "EA",
+          "level": "sub_assembly",
+          "notes": "Fairing half assembly"
+        },
+        {
+          "subject": "ASSET-048",
+          "component": "ASSET-051",
+          "qty": 1,
+          "uom": "EA",
+          "level": "sub_assembly",
+          "notes": "Interstage ring joint"
+        },
+        {
+          "subject": "ASSET-048",
+          "component": "ASSET-053",
+          "qty": 1,
+          "uom": "EA",
+          "level": "sub_assembly",
+          "notes": "Avionics bay install"
+        },
+        {
+          "subject": "ASSET-048",
+          "component": "ASSET-024",
+          "qty": 24,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Stage bolt-up nuts"
+        },
+        {
+          "subject": "ASSET-048",
+          "component": "ASSET-027",
+          "qty": 2,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Primary joint fasteners"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-049",
+      "name": "Fairing Assembly",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "released_to_production",
+      "description": "Fairing halves, hinges and actuators",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d015",
+      "archetype": "ogive-fairing",
+      "envelope": "\u00d83700 x 13150 mm; long curved ogive shoulder (z 4000-12150) blending into a very short straight taper to a pointed apex (z 12150-13150), ~8:1 curve-to-tip; two hinge lugs on the skirt",
+      "recipe": {
+        "t": "fuse",
+        "name": "fairing-ogive",
+        "kids": [
+          {
+            "t": "cyl",
+            "r": 1850,
+            "h": 4000
+          },
+          {
+            "t": "revolve",
+            "pts": [
+              [
+                0,
+                4000
+              ],
+              [
+                1850,
+                4000
+              ],
+              [
+                1800,
+                6200
+              ],
+              [
+                1650,
+                8000
+              ],
+              [
+                1400,
+                9400
+              ],
+              [
+                1080,
+                10600
+              ],
+              [
+                760,
+                11600
+              ],
+              [
+                500,
+                12150
+              ],
+              [
+                0,
+                13150
+              ]
+            ],
+            "spline_span": [
+              1,
+              7
+            ]
+          },
+          {
+            "t": "box",
+            "l": 40,
+            "w": 120,
+            "h": 120,
+            "at": [
+              1850,
+              0,
+              300
+            ]
+          },
+          {
+            "t": "box",
+            "l": 40,
+            "w": 120,
+            "h": 120,
+            "at": [
+              -1850,
+              0,
+              300
+            ]
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-049",
+          "component": "ASSET-050",
+          "qty": 4,
+          "uom": "EA",
+          "level": "sub_assembly",
+          "notes": "Hinge brackets per half"
+        },
+        {
+          "subject": "ASSET-049",
+          "component": "ASSET-028",
+          "qty": 2,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Hinge actuators"
+        },
+        {
+          "subject": "ASSET-049",
+          "component": "ASSET-019",
+          "qty": 2,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Fairing skin sheets"
+        },
+        {
+          "subject": "ASSET-049",
+          "component": "ASSET-026",
+          "qty": 8,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Hinge pins"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-050",
+      "name": "Fairing Hinge Bracket",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "released_as_prototype",
+      "description": "Machined bracket joining the fairing half to its hinge pin",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d015",
+      "archetype": "l-bracket",
+      "envelope": "120 \u00d7 65 \u00d7 80 mm",
+      "recipe": {
+        "t": "cut",
+        "name": "hinge-bracket",
+        "base": {
+          "t": "fuse",
+          "kids": [
+            {
+              "t": "box",
+              "l": 120,
+              "w": 10,
+              "h": 80
+            },
+            {
+              "t": "box",
+              "l": 120,
+              "w": 60,
+              "h": 10,
+              "at": [
+                0,
+                30,
+                0
+              ]
+            },
+            {
+              "t": "cyl",
+              "r": 15,
+              "h": 20,
+              "at": [
+                0,
+                15,
+                65
+              ],
+              "rot": [
+                90,
+                0,
+                0
+              ]
+            }
+          ]
+        },
+        "tools": [
+          {
+            "t": "cyl",
+            "r": 3.3,
+            "h": 30,
+            "at": [
+              -40,
+              45,
+              -5
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 3.3,
+            "h": 30,
+            "at": [
+              40,
+              45,
+              -5
+            ]
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-050",
+          "component": "ASSET-020",
+          "qty": 1,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Machined block stock"
+        },
+        {
+          "subject": "ASSET-050",
+          "component": "ASSET-022",
+          "qty": 12,
+          "uom": "PK",
+          "level": "part",
+          "notes": "Bracket fastening"
+        },
+        {
+          "subject": "ASSET-050",
+          "component": "ASSET-025",
+          "qty": 2,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Bracket travel bushings"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-051",
+      "name": "Interstage Ring",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "released_to_production",
+      "description": "Ring joining the upper stage to the interstage",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d015",
+      "archetype": "ring-tube",
+      "envelope": "\u00d83700 \u00d7 1200 mm",
+      "recipe": {
+        "t": "cut",
+        "name": "interstage-ring",
+        "base": {
+          "t": "fuse",
+          "kids": [
+            {
+              "t": "cyl",
+              "r": 1850,
+              "h": 1200
+            },
+            {
+              "t": "cyl",
+              "r": 1850,
+              "h": 20
+            },
+            {
+              "t": "cyl",
+              "r": 1850,
+              "h": 20,
+              "at": [
+                0,
+                0,
+                1180
+              ]
+            },
+            {
+              "t": "box",
+              "l": 20,
+              "w": 40,
+              "h": 60,
+              "at": [
+                1845,
+                0,
+                570
+              ]
+            },
+            {
+              "t": "box",
+              "l": 20,
+              "w": 40,
+              "h": 60,
+              "at": [
+                1304.6,
+                1304.6,
+                570
+              ],
+              "rot": [
+                0,
+                0,
+                45
+              ]
+            },
+            {
+              "t": "box",
+              "l": 20,
+              "w": 40,
+              "h": 60,
+              "at": [
+                0,
+                1845,
+                570
+              ],
+              "rot": [
+                0,
+                0,
+                90
+              ]
+            },
+            {
+              "t": "box",
+              "l": 20,
+              "w": 40,
+              "h": 60,
+              "at": [
+                -1304.6,
+                1304.6,
+                570
+              ],
+              "rot": [
+                0,
+                0,
+                135
+              ]
+            },
+            {
+              "t": "box",
+              "l": 20,
+              "w": 40,
+              "h": 60,
+              "at": [
+                -1845,
+                0,
+                570
+              ],
+              "rot": [
+                0,
+                0,
+                180
+              ]
+            },
+            {
+              "t": "box",
+              "l": 20,
+              "w": 40,
+              "h": 60,
+              "at": [
+                -1304.6,
+                -1304.6,
+                570
+              ],
+              "rot": [
+                0,
+                0,
+                225
+              ]
+            },
+            {
+              "t": "box",
+              "l": 20,
+              "w": 40,
+              "h": 60,
+              "at": [
+                0,
+                -1845,
+                570
+              ],
+              "rot": [
+                0,
+                0,
+                270
+              ]
+            },
+            {
+              "t": "box",
+              "l": 20,
+              "w": 40,
+              "h": 60,
+              "at": [
+                1304.6,
+                -1304.6,
+                570
+              ],
+              "rot": [
+                0,
+                0,
+                315
+              ]
+            }
+          ]
+        },
+        "tools": [
+          {
+            "t": "cyl",
+            "r": 1780,
+            "h": 1220,
+            "at": [
+              0,
+              0,
+              -10
+            ]
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-051",
+          "component": "ASSET-052",
+          "qty": 8,
+          "uom": "EA",
+          "level": "sub_assembly",
+          "notes": "Ring stiffeners"
+        },
+        {
+          "subject": "ASSET-051",
+          "component": "ASSET-021",
+          "qty": 4,
+          "uom": "KG",
+          "level": "part",
+          "notes": "Shim sheet"
+        },
+        {
+          "subject": "ASSET-051",
+          "component": "ASSET-024",
+          "qty": 16,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Ring bolt-up nuts"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-052",
+      "name": "Interstage Stringer",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "design_under_review",
+      "description": "Bonded stringer stiffening the interstage ring",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d015",
+      "archetype": "arc-sector",
+      "envelope": "arc \u00d83560/\u00d83500 \u00d7 50 mm thick, ~920 mm arc",
+      "recipe": {
+        "t": "cut",
+        "name": "bonded-stringer",
+        "base": {
+          "t": "cyl",
+          "r": 1780,
+          "h": 50
+        },
+        "tools": [
+          {
+            "t": "cyl",
+            "r": 1750,
+            "h": 70,
+            "at": [
+              0,
+              0,
+              -10
+            ]
+          },
+          {
+            "t": "box",
+            "l": 4000,
+            "w": 2000,
+            "h": 200,
+            "at": [
+              0,
+              1000,
+              -50
+            ],
+            "rot": [
+              0,
+              0,
+              15
+            ]
+          },
+          {
+            "t": "box",
+            "l": 4000,
+            "w": 2000,
+            "h": 200,
+            "at": [
+              0,
+              -1000,
+              -50
+            ],
+            "rot": [
+              0,
+              0,
+              -15
+            ]
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-052",
+          "component": "ASSET-019",
+          "qty": 2,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Stringer skin"
+        },
+        {
+          "subject": "ASSET-052",
+          "component": "ASSET-023",
+          "qty": 24,
+          "uom": "PK",
+          "level": "part",
+          "notes": "Skin fasteners"
+        },
+        {
+          "subject": "ASSET-052",
+          "component": "ASSET-029",
+          "qty": 1,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Bonding film (unpriced)"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-053",
+      "name": "Stage Avionics Bay",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "design_under_review",
+      "description": "Avionics enclosure, boards and harness",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d015",
+      "archetype": "rack-frame",
+      "envelope": "1000 \u00d7 600 \u00d7 500 mm",
+      "recipe": {
+        "t": "fuse",
+        "name": "avionics-bay",
+        "kids": [
+          {
+            "t": "cut",
+            "base": {
+              "t": "box",
+              "l": 1000,
+              "w": 600,
+              "h": 500
+            },
+            "tools": [
+              {
+                "t": "box",
+                "l": 960,
+                "w": 560,
+                "h": 460,
+                "at": [
+                  0,
+                  0,
+                  20
+                ]
+              }
+            ]
+          },
+          {
+            "t": "box",
+            "l": 960,
+            "w": 560,
+            "h": 10,
+            "at": [
+              0,
+              0,
+              150
+            ]
+          },
+          {
+            "t": "box",
+            "l": 960,
+            "w": 560,
+            "h": 10,
+            "at": [
+              0,
+              0,
+              300
+            ]
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-053",
+          "component": "ASSET-054",
+          "qty": 1,
+          "uom": "EA",
+          "level": "sub_assembly",
+          "notes": "Bay harness"
+        },
+        {
+          "subject": "ASSET-053",
+          "component": "ASSET-030",
+          "qty": 2,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Flight controllers"
+        },
+        {
+          "subject": "ASSET-053",
+          "component": "ASSET-031",
+          "qty": 4,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Position sensors"
+        },
+        {
+          "subject": "ASSET-053",
+          "component": "ASSET-032",
+          "qty": 1,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Bay enclosure"
+        },
+        {
+          "subject": "ASSET-053",
+          "component": "ASSET-033",
+          "qty": 1,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Flight storage (unpriced)"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-054",
+      "name": "Wiring Harness",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "design_draft",
+      "description": "Point-to-point harness for the avionics bay",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d015",
+      "archetype": "wire-harness",
+      "envelope": "930 \u00d7 30 \u00d7 162 mm",
+      "recipe": {
+        "t": "fuse",
+        "name": "point-to-point-loom",
+        "kids": [
+          {
+            "t": "cyl",
+            "r": 15,
+            "h": 800,
+            "at": [
+              -400,
+              0,
+              15
+            ],
+            "rot": [
+              0,
+              90,
+              0
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 7.5,
+            "h": 200,
+            "at": [
+              -250,
+              0,
+              15
+            ],
+            "rot": [
+              0,
+              45,
+              0
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 7.5,
+            "h": 200,
+            "at": [
+              50,
+              0,
+              15
+            ],
+            "rot": [
+              0,
+              45,
+              0
+            ]
+          },
+          {
+            "t": "box",
+            "l": 40,
+            "w": 30,
+            "h": 25,
+            "at": [
+              -410,
+              0,
+              2.5
+            ]
+          },
+          {
+            "t": "box",
+            "l": 40,
+            "w": 30,
+            "h": 25,
+            "at": [
+              410,
+              0,
+              2.5
+            ]
+          },
+          {
+            "t": "cone",
+            "r1": 15,
+            "r2": 8,
+            "h": 40,
+            "at": [
+              -425,
+              0,
+              15
+            ],
+            "rot": [
+              0,
+              -90,
+              0
+            ]
+          },
+          {
+            "t": "cone",
+            "r1": 15,
+            "r2": 8,
+            "h": 40,
+            "at": [
+              425,
+              0,
+              15
+            ],
+            "rot": [
+              0,
+              90,
+              0
+            ]
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-054",
+          "component": "ASSET-034",
+          "qty": 6,
+          "uom": "PK",
+          "level": "part",
+          "notes": "Harness connectors"
+        },
+        {
+          "subject": "ASSET-054",
+          "component": "ASSET-035",
+          "qty": 250,
+          "uom": "FT",
+          "level": "part",
+          "notes": "Harness wire"
+        },
+        {
+          "subject": "ASSET-054",
+          "component": "ASSET-036",
+          "qty": 3,
+          "uom": "PK",
+          "level": "part",
+          "notes": "EMI suppression (unpriced)"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-056",
+      "name": "Control Console",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "design_under_review",
+      "description": "Operator console with HMI and E-stop",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d015",
+      "archetype": "operator-console",
+      "envelope": "800 \u00d7 600 \u00d7 975 mm",
+      "recipe": {
+        "t": "fuse",
+        "name": "control-console",
+        "kids": [
+          {
+            "t": "box",
+            "l": 800,
+            "w": 600,
+            "h": 900
+          },
+          {
+            "t": "box",
+            "l": 800,
+            "w": 300,
+            "h": 25,
+            "at": [
+              0,
+              150,
+              900
+            ],
+            "rot": [
+              -20,
+              0,
+              0
+            ]
+          },
+          {
+            "t": "box",
+            "l": 300,
+            "w": 200,
+            "h": 5,
+            "at": [
+              0,
+              158.2,
+              922.6
+            ],
+            "rot": [
+              -20,
+              0,
+              0
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 25,
+            "h": 20,
+            "at": [
+              -300,
+              204.8,
+              904.5
+            ],
+            "rot": [
+              -20,
+              0,
+              0
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 25,
+            "h": 20,
+            "at": [
+              300,
+              204.8,
+              904.5
+            ],
+            "rot": [
+              -20,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-056",
+          "component": "ASSET-040",
+          "qty": 2,
+          "uom": "EA",
+          "level": "part",
+          "notes": "HMI panels"
+        },
+        {
+          "subject": "ASSET-056",
+          "component": "ASSET-042",
+          "qty": 2,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Console gantry rails"
+        },
+        {
+          "subject": "ASSET-056",
+          "component": "ASSET-043",
+          "qty": 4,
+          "uom": "EA",
+          "level": "part",
+          "notes": "E-stop chain"
+        },
+        {
+          "subject": "ASSET-056",
+          "component": "ASSET-044",
+          "qty": 1,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Panel bezel (unpriced)"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-057",
+      "name": "Compute Node",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "released_as_prototype",
+      "description": "Server-based compute node for floor control",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d015",
+      "archetype": "rack-chassis",
+      "envelope": "494 \u00d7 619 \u00d7 178 mm",
+      "recipe": {
+        "t": "fuse",
+        "name": "4u-compute-node",
+        "kids": [
+          {
+            "t": "box",
+            "l": 440,
+            "w": 600,
+            "h": 178
+          },
+          {
+            "t": "box",
+            "l": 440,
+            "w": 15,
+            "h": 178,
+            "at": [
+              0,
+              -305,
+              0
+            ]
+          },
+          {
+            "t": "box",
+            "l": 95,
+            "w": 8,
+            "h": 30,
+            "at": [
+              -150,
+              -314.5,
+              120
+            ]
+          },
+          {
+            "t": "box",
+            "l": 95,
+            "w": 8,
+            "h": 30,
+            "at": [
+              -50,
+              -314.5,
+              120
+            ]
+          },
+          {
+            "t": "box",
+            "l": 95,
+            "w": 8,
+            "h": 30,
+            "at": [
+              50,
+              -314.5,
+              120
+            ]
+          },
+          {
+            "t": "box",
+            "l": 95,
+            "w": 8,
+            "h": 30,
+            "at": [
+              150,
+              -314.5,
+              120
+            ]
+          },
+          {
+            "t": "box",
+            "l": 30,
+            "w": 10,
+            "h": 178,
+            "at": [
+              232,
+              -305,
+              0
+            ]
+          },
+          {
+            "t": "box",
+            "l": 30,
+            "w": 10,
+            "h": 178,
+            "at": [
+              -232,
+              -305,
+              0
+            ]
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-057",
+          "component": "ASSET-045",
+          "qty": 1,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Node server"
+        },
+        {
+          "subject": "ASSET-057",
+          "component": "ASSET-037",
+          "qty": 3,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Node I/O boards"
+        },
+        {
+          "subject": "ASSET-057",
+          "component": "ASSET-038",
+          "qty": 5,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Node controllers"
+        },
+        {
+          "subject": "ASSET-057",
+          "component": "ASSET-046",
+          "qty": 2,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Node network cards (unpriced)"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-060",
+      "name": "Engine Frame / Thrust Structure",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "released_to_production",
+      "description": "Structural frame carrying the thrust path",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d019",
+      "archetype": "weldment-frame",
+      "envelope": "\u00d81300 \u00d7 950 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "cut",
+            "base": {
+              "t": "cyl",
+              "r": 650,
+              "h": 60,
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            "tools": [
+              {
+                "t": "cyl",
+                "r": 550,
+                "h": 80,
+                "at": [
+                  0,
+                  0,
+                  -10
+                ]
+              }
+            ],
+            "name": "bottom-ring"
+          },
+          {
+            "t": "cut",
+            "base": {
+              "t": "cyl",
+              "r": 500,
+              "h": 50,
+              "at": [
+                0,
+                0,
+                900
+              ]
+            },
+            "tools": [
+              {
+                "t": "cyl",
+                "r": 400,
+                "h": 70,
+                "at": [
+                  0,
+                  0,
+                  890
+                ]
+              }
+            ],
+            "name": "top-ring"
+          },
+          {
+            "t": "box",
+            "l": 60,
+            "w": 60,
+            "h": 840,
+            "at": [
+              575,
+              0,
+              60
+            ],
+            "rot": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "t": "box",
+            "l": 60,
+            "w": 60,
+            "h": 840,
+            "at": [
+              287.5,
+              498.8,
+              60
+            ],
+            "rot": [
+              0,
+              0,
+              60
+            ]
+          },
+          {
+            "t": "box",
+            "l": 60,
+            "w": 60,
+            "h": 840,
+            "at": [
+              -287.5,
+              498.8,
+              60
+            ],
+            "rot": [
+              0,
+              0,
+              120
+            ]
+          },
+          {
+            "t": "box",
+            "l": 60,
+            "w": 60,
+            "h": 840,
+            "at": [
+              -575,
+              0,
+              60
+            ],
+            "rot": [
+              0,
+              0,
+              180
+            ]
+          },
+          {
+            "t": "box",
+            "l": 60,
+            "w": 60,
+            "h": 840,
+            "at": [
+              -287.5,
+              -498.8,
+              60
+            ],
+            "rot": [
+              0,
+              0,
+              240
+            ]
+          },
+          {
+            "t": "box",
+            "l": 60,
+            "w": 60,
+            "h": 840,
+            "at": [
+              287.5,
+              -498.8,
+              60
+            ],
+            "rot": [
+              0,
+              0,
+              300
+            ]
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-060",
+          "component": "ASSET-072",
+          "qty": 2,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Frame alloy stock (unpriced)"
+        },
+        {
+          "subject": "ASSET-060",
+          "component": "ASSET-022",
+          "qty": 4,
+          "uom": "PK",
+          "level": "part",
+          "notes": "Frame fastening"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-061",
+      "name": "Combustion Chamber",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "released_as_prototype",
+      "description": "Regeneratively cooled combustion chamber",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d019",
+      "archetype": "chamber-jacket",
+      "envelope": "\u00d8500 \u00d7 530 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "cyl",
+            "r": 80,
+            "h": 50,
+            "at": [
+              0,
+              0,
+              0
+            ],
+            "name": "throat"
+          },
+          {
+            "t": "cone",
+            "r1": 80,
+            "r2": 190,
+            "h": 150,
+            "at": [
+              0,
+              0,
+              50
+            ],
+            "name": "converging"
+          },
+          {
+            "t": "cyl",
+            "r": 190,
+            "h": 300,
+            "at": [
+              0,
+              0,
+              200
+            ],
+            "name": "jacket"
+          },
+          {
+            "t": "cyl",
+            "r": 250,
+            "h": 30,
+            "at": [
+              0,
+              0,
+              500
+            ],
+            "name": "flange"
+          },
+          {
+            "t": "cyl",
+            "r": 6,
+            "h": 300,
+            "at": [
+              196,
+              0,
+              200
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 6,
+            "h": 300,
+            "at": [
+              138.6,
+              138.6,
+              200
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 6,
+            "h": 300,
+            "at": [
+              0,
+              196,
+              200
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 6,
+            "h": 300,
+            "at": [
+              -138.6,
+              138.6,
+              200
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 6,
+            "h": 300,
+            "at": [
+              -196,
+              0,
+              200
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 6,
+            "h": 300,
+            "at": [
+              -138.6,
+              -138.6,
+              200
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 6,
+            "h": 300,
+            "at": [
+              0,
+              -196,
+              200
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 6,
+            "h": 300,
+            "at": [
+              138.6,
+              -138.6,
+              200
+            ]
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-061",
+          "component": "ASSET-072",
+          "qty": 1,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Chamber liner (unpriced)"
+        },
+        {
+          "subject": "ASSET-061",
+          "component": "ASSET-076",
+          "qty": 20,
+          "uom": "FT",
+          "level": "part",
+          "notes": "Regen cooling channels"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-062",
+      "name": "Nozzle Assembly",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "design_under_review",
+      "description": "Contoured nozzle with regenerative cooling",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d019",
+      "archetype": "contoured-bell-nozzle",
+      "envelope": "Simple curved-cone bell nozzle: one smooth BSpline contour over the whole bell (gentle outward tilt at the throat, peak flare ~1/3 down, easing toward the exit) - no shoulder/cone split, no straight segment; throat dia 160 at z=1400, exit dia 1100 at z=0; mount stub dia 380 x 60 with dia 136 bore; ~12 mm radial wall; open exit.",
+      "recipe": {
+        "t": "cut",
+        "base": {
+          "t": "revolve",
+          "pts": [
+            [
+              0,
+              1460
+            ],
+            [
+              190,
+              1460
+            ],
+            [
+              190,
+              1400
+            ],
+            [
+              80,
+              1400
+            ],
+            [
+              105,
+              1300
+            ],
+            [
+              140,
+              1200
+            ],
+            [
+              181,
+              1100
+            ],
+            [
+              228,
+              1000
+            ],
+            [
+              270,
+              900
+            ],
+            [
+              308,
+              800
+            ],
+            [
+              345,
+              700
+            ],
+            [
+              379,
+              600
+            ],
+            [
+              412,
+              500
+            ],
+            [
+              443,
+              400
+            ],
+            [
+              473,
+              300
+            ],
+            [
+              503,
+              200
+            ],
+            [
+              532,
+              100
+            ],
+            [
+              550,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "spline_span": [
+            3,
+            17
+          ]
+        },
+        "tools": [
+          {
+            "t": "revolve",
+            "pts": [
+              [
+                68,
+                1400
+              ],
+              [
+                93,
+                1300
+              ],
+              [
+                128,
+                1200
+              ],
+              [
+                169,
+                1100
+              ],
+              [
+                216,
+                1000
+              ],
+              [
+                258,
+                900
+              ],
+              [
+                296,
+                800
+              ],
+              [
+                333,
+                700
+              ],
+              [
+                367,
+                600
+              ],
+              [
+                400,
+                500
+              ],
+              [
+                431,
+                400
+              ],
+              [
+                461,
+                300
+              ],
+              [
+                491,
+                200
+              ],
+              [
+                520,
+                100
+              ],
+              [
+                538,
+                -10
+              ],
+              [
+                0,
+                -10
+              ],
+              [
+                0,
+                1500
+              ],
+              [
+                68,
+                1500
+              ]
+            ],
+            "spline_span": [
+              0,
+              14
+            ]
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-062",
+          "component": "ASSET-076",
+          "qty": 30,
+          "uom": "FT",
+          "level": "part",
+          "notes": "Nozzle cooling"
+        },
+        {
+          "subject": "ASSET-062",
+          "component": "ASSET-072",
+          "qty": 1,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Nozzle contour (unpriced)"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-064",
+      "name": "Turbine Wheel",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "design_under_review",
+      "description": "Turbopump turbine wheel",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d019",
+      "archetype": "radial-impeller",
+      "envelope": "\u00d8200 \u00d7 75 mm",
+      "recipe": {
+        "t": "cut",
+        "base": {
+          "t": "fuse",
+          "kids": [
+            {
+              "t": "cyl",
+              "r": 100,
+              "h": 40,
+              "at": [
+                0,
+                0,
+                0
+              ],
+              "name": "hub"
+            },
+            {
+              "t": "box",
+              "l": 8,
+              "w": 15,
+              "h": 35,
+              "at": [
+                70,
+                0,
+                40
+              ],
+              "rot": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "t": "box",
+              "l": 8,
+              "w": 15,
+              "h": 35,
+              "at": [
+                65.3,
+                25.3,
+                40
+              ],
+              "rot": [
+                0,
+                0,
+                21.2
+              ]
+            },
+            {
+              "t": "box",
+              "l": 8,
+              "w": 15,
+              "h": 35,
+              "at": [
+                51.7,
+                47.1,
+                40
+              ],
+              "rot": [
+                0,
+                0,
+                42.4
+              ]
+            },
+            {
+              "t": "box",
+              "l": 8,
+              "w": 15,
+              "h": 35,
+              "at": [
+                31.2,
+                62.8,
+                40
+              ],
+              "rot": [
+                0,
+                0,
+                63.5
+              ]
+            },
+            {
+              "t": "box",
+              "l": 8,
+              "w": 15,
+              "h": 35,
+              "at": [
+                6.4,
+                69.7,
+                40
+              ],
+              "rot": [
+                0,
+                0,
+                84.7
+              ]
+            },
+            {
+              "t": "box",
+              "l": 8,
+              "w": 15,
+              "h": 35,
+              "at": [
+                -19.1,
+                67.3,
+                40
+              ],
+              "rot": [
+                0,
+                0,
+                105.9
+              ]
+            },
+            {
+              "t": "box",
+              "l": 8,
+              "w": 15,
+              "h": 35,
+              "at": [
+                -42.1,
+                55.9,
+                40
+              ],
+              "rot": [
+                0,
+                0,
+                127.1
+              ]
+            },
+            {
+              "t": "box",
+              "l": 8,
+              "w": 15,
+              "h": 35,
+              "at": [
+                -59.5,
+                36.9,
+                40
+              ],
+              "rot": [
+                0,
+                0,
+                148.2
+              ]
+            },
+            {
+              "t": "box",
+              "l": 8,
+              "w": 15,
+              "h": 35,
+              "at": [
+                -68.8,
+                13,
+                40
+              ],
+              "rot": [
+                0,
+                0,
+                169.4
+              ]
+            },
+            {
+              "t": "box",
+              "l": 8,
+              "w": 15,
+              "h": 35,
+              "at": [
+                -68.8,
+                -13,
+                40
+              ],
+              "rot": [
+                0,
+                0,
+                190.6
+              ]
+            },
+            {
+              "t": "box",
+              "l": 8,
+              "w": 15,
+              "h": 35,
+              "at": [
+                -59.5,
+                -36.9,
+                40
+              ],
+              "rot": [
+                0,
+                0,
+                211.8
+              ]
+            },
+            {
+              "t": "box",
+              "l": 8,
+              "w": 15,
+              "h": 35,
+              "at": [
+                -42.1,
+                -55.9,
+                40
+              ],
+              "rot": [
+                0,
+                0,
+                232.9
+              ]
+            },
+            {
+              "t": "box",
+              "l": 8,
+              "w": 15,
+              "h": 35,
+              "at": [
+                -19.1,
+                -67.3,
+                40
+              ],
+              "rot": [
+                0,
+                0,
+                254.1
+              ]
+            },
+            {
+              "t": "box",
+              "l": 8,
+              "w": 15,
+              "h": 35,
+              "at": [
+                6.4,
+                -69.7,
+                40
+              ],
+              "rot": [
+                0,
+                0,
+                275.3
+              ]
+            },
+            {
+              "t": "box",
+              "l": 8,
+              "w": 15,
+              "h": 35,
+              "at": [
+                31.2,
+                -62.8,
+                40
+              ],
+              "rot": [
+                0,
+                0,
+                296.5
+              ]
+            },
+            {
+              "t": "box",
+              "l": 8,
+              "w": 15,
+              "h": 35,
+              "at": [
+                51.7,
+                -47.1,
+                40
+              ],
+              "rot": [
+                0,
+                0,
+                317.6
+              ]
+            },
+            {
+              "t": "box",
+              "l": 8,
+              "w": 15,
+              "h": 35,
+              "at": [
+                65.3,
+                -25.3,
+                40
+              ],
+              "rot": [
+                0,
+                0,
+                338.8
+              ]
+            }
+          ]
+        },
+        "tools": [
+          {
+            "t": "cyl",
+            "r": 20,
+            "h": 100,
+            "at": [
+              0,
+              0,
+              -10
+            ],
+            "name": "shaft-bore"
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-064",
+          "component": "ASSET-077",
+          "qty": 1,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Blade casting (unpriced)"
+        },
+        {
+          "subject": "ASSET-064",
+          "component": "ASSET-072",
+          "qty": 1,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Wheel stock (unpriced)"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-065",
+      "name": "Pump Impeller",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "design_under_review",
+      "description": "Turbopump impeller",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d019",
+      "archetype": "radial-impeller",
+      "envelope": "\u00d8350 \u00d7 80 mm",
+      "recipe": {
+        "t": "cut",
+        "base": {
+          "t": "fuse",
+          "kids": [
+            {
+              "t": "cyl",
+              "r": 175,
+              "h": 20,
+              "at": [
+                0,
+                0,
+                0
+              ],
+              "name": "back-plate"
+            },
+            {
+              "t": "cone",
+              "r1": 60,
+              "r2": 30,
+              "h": 60,
+              "at": [
+                0,
+                0,
+                20
+              ],
+              "name": "hub"
+            },
+            {
+              "t": "box",
+              "l": 10,
+              "w": 25,
+              "h": 50,
+              "at": [
+                120,
+                0,
+                20
+              ],
+              "rot": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "t": "box",
+              "l": 10,
+              "w": 25,
+              "h": 50,
+              "at": [
+                91.9,
+                77.1,
+                20
+              ],
+              "rot": [
+                0,
+                0,
+                40
+              ]
+            },
+            {
+              "t": "box",
+              "l": 10,
+              "w": 25,
+              "h": 50,
+              "at": [
+                18.2,
+                118.6,
+                20
+              ],
+              "rot": [
+                0,
+                0,
+                80
+              ]
+            },
+            {
+              "t": "box",
+              "l": 10,
+              "w": 25,
+              "h": 50,
+              "at": [
+                -59.6,
+                103.9,
+                20
+              ],
+              "rot": [
+                0,
+                0,
+                120
+              ]
+            },
+            {
+              "t": "box",
+              "l": 10,
+              "w": 25,
+              "h": 50,
+              "at": [
+                -112.8,
+                41.8,
+                20
+              ],
+              "rot": [
+                0,
+                0,
+                160
+              ]
+            },
+            {
+              "t": "box",
+              "l": 10,
+              "w": 25,
+              "h": 50,
+              "at": [
+                -91.9,
+                -77.1,
+                20
+              ],
+              "rot": [
+                0,
+                0,
+                200
+              ]
+            },
+            {
+              "t": "box",
+              "l": 10,
+              "w": 25,
+              "h": 50,
+              "at": [
+                -18.2,
+                -118.6,
+                20
+              ],
+              "rot": [
+                0,
+                0,
+                240
+              ]
+            },
+            {
+              "t": "box",
+              "l": 10,
+              "w": 25,
+              "h": 50,
+              "at": [
+                59.6,
+                -103.9,
+                20
+              ],
+              "rot": [
+                0,
+                0,
+                280
+              ]
+            },
+            {
+              "t": "box",
+              "l": 10,
+              "w": 25,
+              "h": 50,
+              "at": [
+                112.8,
+                -41.8,
+                20
+              ],
+              "rot": [
+                0,
+                0,
+                320
+              ]
+            }
+          ]
+        },
+        "tools": [
+          {
+            "t": "cyl",
+            "r": 25,
+            "h": 100,
+            "at": [
+              0,
+              0,
+              -10
+            ],
+            "name": "inlet-bore"
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-065",
+          "component": "ASSET-072",
+          "qty": 1,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Impeller stock (unpriced)"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-066",
+      "name": "Injector",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "design_under_review",
+      "description": "Fuel-injected injector plate",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d019",
+      "archetype": "perforated-plate",
+      "envelope": "\u00d8450 \u00d7 30 mm",
+      "recipe": {
+        "t": "cut",
+        "base": {
+          "t": "cyl",
+          "r": 225,
+          "h": 30,
+          "at": [
+            0,
+            0,
+            0
+          ]
+        },
+        "tools": [
+          {
+            "t": "cyl",
+            "r": 5,
+            "h": 50,
+            "at": [
+              0,
+              0,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              150,
+              0,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              144.9,
+              38.8,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              129.9,
+              75,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              106.1,
+              106.1,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              75,
+              129.9,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              38.8,
+              144.9,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              0,
+              150,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              -38.8,
+              144.9,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              -75,
+              129.9,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              -106.1,
+              106.1,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              -129.9,
+              75,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              -144.9,
+              38.8,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              -150,
+              0,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              -144.9,
+              -38.8,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              -129.9,
+              -75,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              -106.1,
+              -106.1,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              -75,
+              -129.9,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              -38.8,
+              -144.9,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              0,
+              -150,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              38.8,
+              -144.9,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              75,
+              -129.9,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              106.1,
+              -106.1,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              129.9,
+              -75,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 50,
+            "at": [
+              144.9,
+              -38.8,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 3,
+            "h": 50,
+            "at": [
+              90,
+              0,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 3,
+            "h": 50,
+            "at": [
+              77.9,
+              45,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 3,
+            "h": 50,
+            "at": [
+              45,
+              77.9,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 3,
+            "h": 50,
+            "at": [
+              0,
+              90,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 3,
+            "h": 50,
+            "at": [
+              -45,
+              77.9,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 3,
+            "h": 50,
+            "at": [
+              -77.9,
+              45,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 3,
+            "h": 50,
+            "at": [
+              -90,
+              0,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 3,
+            "h": 50,
+            "at": [
+              -77.9,
+              -45,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 3,
+            "h": 50,
+            "at": [
+              -45,
+              -77.9,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 3,
+            "h": 50,
+            "at": [
+              0,
+              -90,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 3,
+            "h": 50,
+            "at": [
+              45,
+              -77.9,
+              -10
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 3,
+            "h": 50,
+            "at": [
+              77.9,
+              -45,
+              -10
+            ]
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-066",
+          "component": "ASSET-072",
+          "qty": 1,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Injector plate (unpriced)"
+        },
+        {
+          "subject": "ASSET-066",
+          "component": "ASSET-075",
+          "qty": 8,
+          "uom": "PK",
+          "level": "part",
+          "notes": "Injector ports"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-067",
+      "name": "Gimbal Actuator",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"1850.00\")",
+      "status": "planned_scheduled",
+      "description": "Thrust-vector control actuator for the engine gimbal",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d019",
+      "archetype": "linear-actuator",
+      "envelope": "\u00d8200 \u00d7 660 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "cyl",
+            "r": 100,
+            "h": 20,
+            "at": [
+              0,
+              0,
+              0
+            ],
+            "name": "base-flange"
+          },
+          {
+            "t": "cyl",
+            "r": 75,
+            "h": 350,
+            "at": [
+              0,
+              0,
+              20
+            ],
+            "name": "body"
+          },
+          {
+            "t": "cyl",
+            "r": 20,
+            "h": 250,
+            "at": [
+              0,
+              0,
+              370
+            ],
+            "name": "rod"
+          },
+          {
+            "t": "box",
+            "l": 60,
+            "w": 30,
+            "h": 40,
+            "at": [
+              0,
+              0,
+              620
+            ],
+            "name": "clevis"
+          },
+          {
+            "t": "cyl",
+            "r": 15,
+            "h": 20,
+            "rot": [
+              0,
+              90,
+              0
+            ],
+            "at": [
+              75,
+              0,
+              100
+            ],
+            "name": "port-1"
+          },
+          {
+            "t": "cyl",
+            "r": 15,
+            "h": 20,
+            "rot": [
+              0,
+              90,
+              0
+            ],
+            "at": [
+              75,
+              0,
+              300
+            ],
+            "name": "port-2"
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-068",
+      "name": "Main Fuel Valve",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"940.00\")",
+      "status": "planned_scheduled",
+      "description": "RP-1 main fuel shutoff valve",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d019",
+      "archetype": "valve-body",
+      "envelope": "\u00d8240 \u00d7 330 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "cyl",
+            "r": 120,
+            "h": 15,
+            "at": [
+              0,
+              0,
+              0
+            ],
+            "name": "bottom-flange"
+          },
+          {
+            "t": "cyl",
+            "r": 100,
+            "h": 250,
+            "at": [
+              0,
+              0,
+              0
+            ],
+            "name": "body"
+          },
+          {
+            "t": "cyl",
+            "r": 80,
+            "h": 80,
+            "at": [
+              0,
+              0,
+              250
+            ],
+            "name": "actuator-cap"
+          },
+          {
+            "t": "cyl",
+            "r": 30,
+            "h": 80,
+            "rot": [
+              0,
+              90,
+              0
+            ],
+            "at": [
+              100,
+              0,
+              60
+            ],
+            "name": "port-1"
+          },
+          {
+            "t": "cyl",
+            "r": 30,
+            "h": 80,
+            "rot": [
+              0,
+              90,
+              0
+            ],
+            "at": [
+              100,
+              0,
+              190
+            ],
+            "name": "port-2"
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-069",
+      "name": "Main Oxidizer Valve",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"980.00\")",
+      "status": "planned_scheduled",
+      "description": "LOX main oxidizer shutoff valve",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d019",
+      "archetype": "valve-body",
+      "envelope": "\u00d8230 \u00d7 300 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "cyl",
+            "r": 115,
+            "h": 15,
+            "at": [
+              0,
+              0,
+              0
+            ],
+            "name": "bottom-flange"
+          },
+          {
+            "t": "cyl",
+            "r": 95,
+            "h": 230,
+            "at": [
+              0,
+              0,
+              0
+            ],
+            "name": "body"
+          },
+          {
+            "t": "cyl",
+            "r": 75,
+            "h": 70,
+            "at": [
+              0,
+              0,
+              230
+            ],
+            "name": "actuator-cap"
+          },
+          {
+            "t": "cyl",
+            "r": 27.5,
+            "h": 70,
+            "rot": [
+              0,
+              90,
+              0
+            ],
+            "at": [
+              95,
+              0,
+              55
+            ],
+            "name": "port-1"
+          },
+          {
+            "t": "cyl",
+            "r": 27.5,
+            "h": 70,
+            "rot": [
+              0,
+              90,
+              0
+            ],
+            "at": [
+              95,
+              0,
+              175
+            ],
+            "name": "port-2"
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-070",
+      "name": "Ignition System",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"320.00\")",
+      "status": "planned_scheduled",
+      "description": "Torch igniter for engine start",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d019",
+      "archetype": "torch-igniter",
+      "envelope": "\u00d8110 \u00d7 300 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "cone",
+            "r1": 25,
+            "r2": 40,
+            "h": 60,
+            "at": [
+              0,
+              0,
+              0
+            ],
+            "name": "tip"
+          },
+          {
+            "t": "cyl",
+            "r": 40,
+            "h": 240,
+            "at": [
+              0,
+              0,
+              60
+            ],
+            "name": "body"
+          },
+          {
+            "t": "cyl",
+            "r": 7.5,
+            "h": 50,
+            "rot": [
+              0,
+              90,
+              0
+            ],
+            "at": [
+              40,
+              0,
+              200
+            ],
+            "name": "electrode-1"
+          },
+          {
+            "t": "cyl",
+            "r": 7.5,
+            "h": 50,
+            "rot": [
+              0,
+              -90,
+              0
+            ],
+            "at": [
+              -40,
+              0,
+              200
+            ],
+            "name": "electrode-2"
+          },
+          {
+            "t": "cyl",
+            "r": 10,
+            "h": 50,
+            "rot": [
+              90,
+              0,
+              0
+            ],
+            "at": [
+              0,
+              40,
+              260
+            ],
+            "name": "gas-inlet"
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-071",
+      "name": "Feed Plumbing / Manifold",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "design_under_review",
+      "description": "Engine feed lines and manifolds",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d019",
+      "archetype": "pipe-manifold",
+      "envelope": "\u00d8620 \u00d7 840 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "cyl",
+            "r": 110,
+            "h": 20,
+            "at": [
+              0,
+              0,
+              0
+            ],
+            "name": "bottom-flange"
+          },
+          {
+            "t": "cyl",
+            "r": 75,
+            "h": 800,
+            "at": [
+              0,
+              0,
+              20
+            ],
+            "name": "header"
+          },
+          {
+            "t": "cyl",
+            "r": 110,
+            "h": 20,
+            "at": [
+              0,
+              0,
+              820
+            ],
+            "name": "top-flange"
+          },
+          {
+            "t": "cyl",
+            "r": 25,
+            "h": 300,
+            "rot": [
+              0,
+              45,
+              0
+            ],
+            "at": [
+              75,
+              0,
+              220
+            ],
+            "name": "branch-1"
+          },
+          {
+            "t": "cyl",
+            "r": 50,
+            "h": 15,
+            "rot": [
+              0,
+              45,
+              0
+            ],
+            "at": [
+              287.1,
+              0,
+              432.1
+            ],
+            "name": "flange-1"
+          },
+          {
+            "t": "cyl",
+            "r": 25,
+            "h": 300,
+            "rot": [
+              0,
+              45,
+              0
+            ],
+            "at": [
+              75,
+              0,
+              620
+            ],
+            "name": "branch-2"
+          },
+          {
+            "t": "cyl",
+            "r": 50,
+            "h": 15,
+            "rot": [
+              0,
+              45,
+              0
+            ],
+            "at": [
+              287.1,
+              0,
+              832.1
+            ],
+            "name": "flange-2"
+          },
+          {
+            "t": "cyl",
+            "r": 25,
+            "h": 300,
+            "rot": [
+              0,
+              -45,
+              0
+            ],
+            "at": [
+              -75,
+              0,
+              220
+            ],
+            "name": "branch-3"
+          },
+          {
+            "t": "cyl",
+            "r": 50,
+            "h": 15,
+            "rot": [
+              0,
+              -45,
+              0
+            ],
+            "at": [
+              -287.1,
+              0,
+              432.1
+            ],
+            "name": "flange-3"
+          },
+          {
+            "t": "cyl",
+            "r": 25,
+            "h": 300,
+            "rot": [
+              0,
+              -45,
+              0
+            ],
+            "at": [
+              -75,
+              0,
+              620
+            ],
+            "name": "branch-4"
+          },
+          {
+            "t": "cyl",
+            "r": 50,
+            "h": 15,
+            "rot": [
+              0,
+              -45,
+              0
+            ],
+            "at": [
+              -287.1,
+              0,
+              832.1
+            ],
+            "name": "flange-4"
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-071",
+          "component": "ASSET-076",
+          "qty": 40,
+          "uom": "FT",
+          "level": "part",
+          "notes": "Feed lines"
+        },
+        {
+          "subject": "ASSET-071",
+          "component": "ASSET-075",
+          "qty": 12,
+          "uom": "PK",
+          "level": "part",
+          "notes": "Line fittings"
+        },
+        {
+          "subject": "ASSET-071",
+          "component": "ASSET-074",
+          "qty": 1,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Seals (unpriced)"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-072",
+      "name": "Inconel 718 Alloy Stock",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": null,
+      "status": "planned_scheduled",
+      "description": "Exotic-alloy stock for hot-section parts - purchase not yet finalized",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d019",
+      "archetype": "round-bar-stock",
+      "envelope": "\u00d8250 \u00d7 1500 mm",
+      "recipe": {
+        "t": "cyl",
+        "r": 125,
+        "h": 1500,
+        "at": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-073",
+      "name": "High-Temp Turbine Bearings",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": null,
+      "status": "planned_scheduled",
+      "description": "Turbopump bearings - purchase not yet finalized",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d019",
+      "archetype": "bearing-pair",
+      "envelope": "\u00d8270 \u00d7 30 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "cut",
+            "base": {
+              "t": "cyl",
+              "r": 60,
+              "h": 30,
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            "tools": [
+              {
+                "t": "cyl",
+                "r": 30,
+                "h": 40,
+                "at": [
+                  0,
+                  0,
+                  -5
+                ]
+              }
+            ],
+            "name": "bearing-1"
+          },
+          {
+            "t": "cut",
+            "base": {
+              "t": "cyl",
+              "r": 60,
+              "h": 30,
+              "at": [
+                150,
+                0,
+                0
+              ]
+            },
+            "tools": [
+              {
+                "t": "cyl",
+                "r": 30,
+                "h": 40,
+                "at": [
+                  150,
+                  0,
+                  -5
+                ]
+              }
+            ],
+            "name": "bearing-2"
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-074",
+      "name": "Seal / Gasket Kit",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": null,
+      "status": "planned_scheduled",
+      "description": "Engine seals and gaskets - purchase not yet finalized",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d019",
+      "archetype": "gasket-ring-trio",
+      "envelope": "\u00d8340 \u00d7 2 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "cut",
+            "base": {
+              "t": "cyl",
+              "r": 50,
+              "h": 2,
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            "tools": [
+              {
+                "t": "cyl",
+                "r": 40,
+                "h": 10,
+                "at": [
+                  0,
+                  0,
+                  -4
+                ]
+              }
+            ],
+            "name": "gasket-1"
+          },
+          {
+            "t": "cut",
+            "base": {
+              "t": "cyl",
+              "r": 50,
+              "h": 2,
+              "at": [
+                120,
+                0,
+                0
+              ]
+            },
+            "tools": [
+              {
+                "t": "cyl",
+                "r": 40,
+                "h": 10,
+                "at": [
+                  120,
+                  0,
+                  -4
+                ]
+              }
+            ],
+            "name": "gasket-2"
+          },
+          {
+            "t": "cut",
+            "base": {
+              "t": "cyl",
+              "r": 50,
+              "h": 2,
+              "at": [
+                240,
+                0,
+                0
+              ]
+            },
+            "tools": [
+              {
+                "t": "cyl",
+                "r": 40,
+                "h": 10,
+                "at": [
+                  240,
+                  0,
+                  -4
+                ]
+              }
+            ],
+            "name": "gasket-3"
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-075",
+      "name": "Plumbing Fittings Assortment",
+      "uom": "PK",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"76.00\")",
+      "status": "kitted_allocated",
+      "description": "Flare and compression fittings for engine plumbing",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d019",
+      "archetype": "fittings-tray",
+      "envelope": "150 \u00d7 100 \u00d7 48 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "box",
+            "l": 150,
+            "w": 100,
+            "h": 10,
+            "at": [
+              0,
+              0,
+              0
+            ],
+            "name": "tray"
+          },
+          {
+            "t": "hexprism",
+            "af": 12,
+            "h": 8,
+            "at": [
+              40,
+              25,
+              10
+            ],
+            "name": "hex-1"
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 20,
+            "at": [
+              40,
+              25,
+              18
+            ],
+            "name": "stub-1"
+          },
+          {
+            "t": "cone",
+            "r1": 4,
+            "r2": 2,
+            "h": 10,
+            "at": [
+              40,
+              25,
+              38
+            ],
+            "name": "barb-1"
+          },
+          {
+            "t": "hexprism",
+            "af": 12,
+            "h": 8,
+            "at": [
+              40,
+              -25,
+              10
+            ],
+            "name": "hex-2"
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 20,
+            "at": [
+              40,
+              -25,
+              18
+            ],
+            "name": "stub-2"
+          },
+          {
+            "t": "cone",
+            "r1": 4,
+            "r2": 2,
+            "h": 10,
+            "at": [
+              40,
+              -25,
+              38
+            ],
+            "name": "barb-2"
+          },
+          {
+            "t": "hexprism",
+            "af": 12,
+            "h": 8,
+            "at": [
+              -40,
+              25,
+              10
+            ],
+            "name": "hex-3"
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 20,
+            "at": [
+              -40,
+              25,
+              18
+            ],
+            "name": "stub-3"
+          },
+          {
+            "t": "cone",
+            "r1": 4,
+            "r2": 2,
+            "h": 10,
+            "at": [
+              -40,
+              25,
+              38
+            ],
+            "name": "barb-3"
+          },
+          {
+            "t": "hexprism",
+            "af": 12,
+            "h": 8,
+            "at": [
+              -40,
+              -25,
+              10
+            ],
+            "name": "hex-4"
+          },
+          {
+            "t": "cyl",
+            "r": 4,
+            "h": 20,
+            "at": [
+              -40,
+              -25,
+              18
+            ],
+            "name": "stub-4"
+          },
+          {
+            "t": "cone",
+            "r1": 4,
+            "r2": 2,
+            "h": 10,
+            "at": [
+              -40,
+              -25,
+              38
+            ],
+            "name": "barb-4"
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-076",
+      "name": "Regenerative Cooling Tubing",
+      "uom": "FT",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"12.40\")",
+      "status": "kitted_allocated",
+      "description": "Miniature tubing for regenerative cooling channels",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d019",
+      "archetype": "helical-coil",
+      "envelope": "\u00d8210 \u00d7 200 mm",
+      "recipe": {
+        "t": "coil",
+        "R": 100,
+        "pitch": 25,
+        "turns": 8,
+        "wireR": 5,
+        "at": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-077",
+      "name": "Turbine Blade Casting",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": null,
+      "status": "planned_scheduled",
+      "description": "Investment-cast turbine blade - purchase not yet finalized",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d019",
+      "archetype": "turbine-blade",
+      "envelope": "150 \u00d7 60 \u00d7 175 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "box",
+            "l": 40,
+            "w": 30,
+            "h": 15,
+            "at": [
+              0,
+              0,
+              0
+            ],
+            "name": "dovetail-root"
+          },
+          {
+            "t": "box",
+            "l": 150,
+            "w": 60,
+            "h": 10,
+            "at": [
+              0,
+              0,
+              15
+            ],
+            "name": "platform"
+          },
+          {
+            "t": "box",
+            "l": 45,
+            "w": 12,
+            "h": 150,
+            "at": [
+              0,
+              0,
+              25
+            ],
+            "rot": [
+              0,
+              0,
+              8
+            ],
+            "name": "airfoil"
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-079",
+      "name": "LOX Tank",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "released_to_production",
+      "description": "Liquid-oxygen tank for the first stage",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d020",
+      "archetype": "capsule-tank",
+      "envelope": "\u00d83700 \u00d7 21700 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "sph",
+            "r": 1850,
+            "at": [
+              0,
+              0,
+              1850
+            ],
+            "name": "bottom-dome"
+          },
+          {
+            "t": "cyl",
+            "r": 1850,
+            "h": 18000,
+            "at": [
+              0,
+              0,
+              1850
+            ],
+            "name": "barrel"
+          },
+          {
+            "t": "sph",
+            "r": 1850,
+            "at": [
+              0,
+              0,
+              19850
+            ],
+            "name": "top-dome"
+          },
+          {
+            "t": "box",
+            "l": 250,
+            "w": 150,
+            "h": 400,
+            "at": [
+              1750,
+              0,
+              19600
+            ],
+            "name": "lift-lug-a"
+          },
+          {
+            "t": "box",
+            "l": 250,
+            "w": 150,
+            "h": 400,
+            "at": [
+              -1750,
+              0,
+              19600
+            ],
+            "name": "lift-lug-b"
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-079",
+          "component": "ASSET-083",
+          "qty": 3,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Tank dome and barrel alloy"
+        },
+        {
+          "subject": "ASSET-079",
+          "component": "ASSET-084",
+          "qty": 1,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Cryogenic insulation"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-080",
+      "name": "Fuel Tank",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "released_to_production",
+      "description": "RP-1 fuel tank for the first stage",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d020",
+      "archetype": "capsule-tank",
+      "envelope": "\u00d83700 \u00d7 18700 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "sph",
+            "r": 1850,
+            "at": [
+              0,
+              0,
+              1850
+            ],
+            "name": "bottom-dome"
+          },
+          {
+            "t": "cyl",
+            "r": 1850,
+            "h": 15000,
+            "at": [
+              0,
+              0,
+              1850
+            ],
+            "name": "barrel"
+          },
+          {
+            "t": "sph",
+            "r": 1850,
+            "at": [
+              0,
+              0,
+              16850
+            ],
+            "name": "top-dome"
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-080",
+          "component": "ASSET-083",
+          "qty": 3,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Tank dome and barrel alloy"
+        },
+        {
+          "subject": "ASSET-080",
+          "component": "ASSET-084",
+          "qty": 1,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Cryogenic insulation"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-081",
+      "name": "Engine Section",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "design_under_review",
+      "description": "Structural section carrying the first-stage engine",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d020",
+      "archetype": "engine-section",
+      "envelope": "\u00d83700 \u00d7 4500 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "cut",
+            "name": "outer-tube",
+            "base": {
+              "t": "cyl",
+              "r": 1850,
+              "h": 4500
+            },
+            "tools": [
+              {
+                "t": "cyl",
+                "r": 1780,
+                "h": 4502,
+                "at": [
+                  0,
+                  0,
+                  -1
+                ]
+              }
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 1850,
+            "h": 30,
+            "at": [
+              0,
+              0,
+              4470
+            ],
+            "name": "top-plate"
+          },
+          {
+            "t": "cut",
+            "name": "engine-mount-ring",
+            "base": {
+              "t": "cyl",
+              "r": 1000,
+              "h": 180
+            },
+            "tools": [
+              {
+                "t": "cyl",
+                "r": 825,
+                "h": 182,
+                "at": [
+                  0,
+                  0,
+                  -1
+                ]
+              }
+            ]
+          },
+          {
+            "t": "box",
+            "l": 900,
+            "w": 60,
+            "h": 4500,
+            "at": [
+              1375,
+              0,
+              0
+            ],
+            "name": "strut-xp"
+          },
+          {
+            "t": "box",
+            "l": 900,
+            "w": 60,
+            "h": 4500,
+            "at": [
+              -1375,
+              0,
+              0
+            ],
+            "name": "strut-xn"
+          },
+          {
+            "t": "box",
+            "l": 900,
+            "w": 60,
+            "h": 4500,
+            "at": [
+              0,
+              1375,
+              0
+            ],
+            "rot": [
+              0,
+              0,
+              90
+            ],
+            "name": "strut-yp"
+          },
+          {
+            "t": "box",
+            "l": 900,
+            "w": 60,
+            "h": 4500,
+            "at": [
+              0,
+              -1375,
+              0
+            ],
+            "rot": [
+              0,
+              0,
+              90
+            ],
+            "name": "strut-yn"
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-081",
+          "component": "ASSET-059",
+          "qty": 1,
+          "uom": "EA",
+          "level": "sub_assembly",
+          "notes": "In-house turbo-pump engine"
+        },
+        {
+          "subject": "ASSET-081",
+          "component": "ASSET-086",
+          "qty": 1,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Engine mount ring"
+        },
+        {
+          "subject": "ASSET-081",
+          "component": "ASSET-083",
+          "qty": 2,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Mount structure alloy"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-082",
+      "name": "Grid Fin Assembly",
+      "uom": "EA",
+      "vendor": null,
+      "unit_cost": null,
+      "status": "design_draft",
+      "description": "Boost-back steering fin with hinge actuators",
+      "category": "part_design",
+      "procurement_type": "make",
+      "source_migration": "d020",
+      "archetype": "grid-fin-assembly",
+      "envelope": "\u00d87700 tip-to-tip \u00d7 1400 mm tall",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "tor",
+            "R": 1850,
+            "r": 60,
+            "at": [
+              0,
+              0,
+              700
+            ],
+            "name": "root-ring"
+          },
+          {
+            "t": "cut",
+            "name": "fin-xp-frame",
+            "base": {
+              "t": "box",
+              "l": 2000,
+              "w": 50,
+              "h": 1400,
+              "at": [
+                2850,
+                0,
+                0
+              ]
+            },
+            "tools": [
+              {
+                "t": "box",
+                "l": 1840,
+                "w": 52,
+                "h": 1240,
+                "at": [
+                  2850,
+                  0,
+                  80
+                ]
+              }
+            ]
+          },
+          {
+            "t": "box",
+            "l": 40,
+            "w": 50,
+            "h": 1240,
+            "at": [
+              2300,
+              0,
+              80
+            ]
+          },
+          {
+            "t": "box",
+            "l": 40,
+            "w": 50,
+            "h": 1240,
+            "at": [
+              2850,
+              0,
+              80
+            ]
+          },
+          {
+            "t": "box",
+            "l": 40,
+            "w": 50,
+            "h": 1240,
+            "at": [
+              3400,
+              0,
+              80
+            ]
+          },
+          {
+            "t": "box",
+            "l": 1840,
+            "w": 50,
+            "h": 40,
+            "at": [
+              2850,
+              0,
+              328
+            ]
+          },
+          {
+            "t": "box",
+            "l": 1840,
+            "w": 50,
+            "h": 40,
+            "at": [
+              2850,
+              0,
+              576
+            ]
+          },
+          {
+            "t": "box",
+            "l": 1840,
+            "w": 50,
+            "h": 40,
+            "at": [
+              2850,
+              0,
+              824
+            ]
+          },
+          {
+            "t": "box",
+            "l": 1840,
+            "w": 50,
+            "h": 40,
+            "at": [
+              2850,
+              0,
+              1072
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 20,
+            "h": 160,
+            "at": [
+              1900,
+              80,
+              300
+            ],
+            "rot": [
+              90,
+              0,
+              0
+            ],
+            "name": "hinge-lug-lo"
+          },
+          {
+            "t": "cyl",
+            "r": 20,
+            "h": 160,
+            "at": [
+              1900,
+              80,
+              1100
+            ],
+            "rot": [
+              90,
+              0,
+              0
+            ],
+            "name": "hinge-lug-hi"
+          },
+          {
+            "t": "box",
+            "l": 200,
+            "w": 140,
+            "h": 250,
+            "at": [
+              1950,
+              0,
+              0
+            ],
+            "name": "actuator-pod"
+          },
+          {
+            "t": "cut",
+            "name": "fin-yp-frame",
+            "base": {
+              "t": "box",
+              "l": 2000,
+              "w": 50,
+              "h": 1400,
+              "at": [
+                0,
+                2850,
+                0
+              ],
+              "rot": [
+                0,
+                0,
+                90
+              ]
+            },
+            "tools": [
+              {
+                "t": "box",
+                "l": 1840,
+                "w": 52,
+                "h": 1240,
+                "at": [
+                  0,
+                  2850,
+                  80
+                ],
+                "rot": [
+                  0,
+                  0,
+                  90
+                ]
+              }
+            ]
+          },
+          {
+            "t": "box",
+            "l": 40,
+            "w": 50,
+            "h": 1240,
+            "at": [
+              0,
+              2300,
+              80
+            ],
+            "rot": [
+              0,
+              0,
+              90
+            ]
+          },
+          {
+            "t": "box",
+            "l": 40,
+            "w": 50,
+            "h": 1240,
+            "at": [
+              0,
+              2850,
+              80
+            ],
+            "rot": [
+              0,
+              0,
+              90
+            ]
+          },
+          {
+            "t": "box",
+            "l": 40,
+            "w": 50,
+            "h": 1240,
+            "at": [
+              0,
+              3400,
+              80
+            ],
+            "rot": [
+              0,
+              0,
+              90
+            ]
+          },
+          {
+            "t": "box",
+            "l": 1840,
+            "w": 50,
+            "h": 40,
+            "at": [
+              0,
+              2850,
+              328
+            ],
+            "rot": [
+              0,
+              0,
+              90
+            ]
+          },
+          {
+            "t": "box",
+            "l": 1840,
+            "w": 50,
+            "h": 40,
+            "at": [
+              0,
+              2850,
+              576
+            ],
+            "rot": [
+              0,
+              0,
+              90
+            ]
+          },
+          {
+            "t": "box",
+            "l": 1840,
+            "w": 50,
+            "h": 40,
+            "at": [
+              0,
+              2850,
+              824
+            ],
+            "rot": [
+              0,
+              0,
+              90
+            ]
+          },
+          {
+            "t": "box",
+            "l": 1840,
+            "w": 50,
+            "h": 40,
+            "at": [
+              0,
+              2850,
+              1072
+            ],
+            "rot": [
+              0,
+              0,
+              90
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 20,
+            "h": 160,
+            "at": [
+              -80,
+              1900,
+              300
+            ],
+            "rot": [
+              0,
+              90,
+              0
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 20,
+            "h": 160,
+            "at": [
+              -80,
+              1900,
+              1100
+            ],
+            "rot": [
+              0,
+              90,
+              0
+            ]
+          },
+          {
+            "t": "box",
+            "l": 200,
+            "w": 140,
+            "h": 250,
+            "at": [
+              0,
+              1950,
+              0
+            ],
+            "rot": [
+              0,
+              0,
+              90
+            ]
+          },
+          {
+            "t": "cut",
+            "name": "fin-xn-frame",
+            "base": {
+              "t": "box",
+              "l": 2000,
+              "w": 50,
+              "h": 1400,
+              "at": [
+                -2850,
+                0,
+                0
+              ],
+              "rot": [
+                0,
+                0,
+                180
+              ]
+            },
+            "tools": [
+              {
+                "t": "box",
+                "l": 1840,
+                "w": 52,
+                "h": 1240,
+                "at": [
+                  -2850,
+                  0,
+                  80
+                ],
+                "rot": [
+                  0,
+                  0,
+                  180
+                ]
+              }
+            ]
+          },
+          {
+            "t": "box",
+            "l": 40,
+            "w": 50,
+            "h": 1240,
+            "at": [
+              -2300,
+              0,
+              80
+            ],
+            "rot": [
+              0,
+              0,
+              180
+            ]
+          },
+          {
+            "t": "box",
+            "l": 40,
+            "w": 50,
+            "h": 1240,
+            "at": [
+              -2850,
+              0,
+              80
+            ],
+            "rot": [
+              0,
+              0,
+              180
+            ]
+          },
+          {
+            "t": "box",
+            "l": 40,
+            "w": 50,
+            "h": 1240,
+            "at": [
+              -3400,
+              0,
+              80
+            ],
+            "rot": [
+              0,
+              0,
+              180
+            ]
+          },
+          {
+            "t": "box",
+            "l": 1840,
+            "w": 50,
+            "h": 40,
+            "at": [
+              -2850,
+              0,
+              328
+            ],
+            "rot": [
+              0,
+              0,
+              180
+            ]
+          },
+          {
+            "t": "box",
+            "l": 1840,
+            "w": 50,
+            "h": 40,
+            "at": [
+              -2850,
+              0,
+              576
+            ],
+            "rot": [
+              0,
+              0,
+              180
+            ]
+          },
+          {
+            "t": "box",
+            "l": 1840,
+            "w": 50,
+            "h": 40,
+            "at": [
+              -2850,
+              0,
+              824
+            ],
+            "rot": [
+              0,
+              0,
+              180
+            ]
+          },
+          {
+            "t": "box",
+            "l": 1840,
+            "w": 50,
+            "h": 40,
+            "at": [
+              -2850,
+              0,
+              1072
+            ],
+            "rot": [
+              0,
+              0,
+              180
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 20,
+            "h": 160,
+            "at": [
+              -1900,
+              80,
+              300
+            ],
+            "rot": [
+              90,
+              0,
+              0
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 20,
+            "h": 160,
+            "at": [
+              -1900,
+              80,
+              1100
+            ],
+            "rot": [
+              90,
+              0,
+              0
+            ]
+          },
+          {
+            "t": "box",
+            "l": 200,
+            "w": 140,
+            "h": 250,
+            "at": [
+              -1950,
+              0,
+              0
+            ],
+            "rot": [
+              0,
+              0,
+              180
+            ]
+          },
+          {
+            "t": "cut",
+            "name": "fin-yn-frame",
+            "base": {
+              "t": "box",
+              "l": 2000,
+              "w": 50,
+              "h": 1400,
+              "at": [
+                0,
+                -2850,
+                0
+              ],
+              "rot": [
+                0,
+                0,
+                270
+              ]
+            },
+            "tools": [
+              {
+                "t": "box",
+                "l": 1840,
+                "w": 52,
+                "h": 1240,
+                "at": [
+                  0,
+                  -2850,
+                  80
+                ],
+                "rot": [
+                  0,
+                  0,
+                  270
+                ]
+              }
+            ]
+          },
+          {
+            "t": "box",
+            "l": 40,
+            "w": 50,
+            "h": 1240,
+            "at": [
+              0,
+              -2300,
+              80
+            ],
+            "rot": [
+              0,
+              0,
+              270
+            ]
+          },
+          {
+            "t": "box",
+            "l": 40,
+            "w": 50,
+            "h": 1240,
+            "at": [
+              0,
+              -2850,
+              80
+            ],
+            "rot": [
+              0,
+              0,
+              270
+            ]
+          },
+          {
+            "t": "box",
+            "l": 40,
+            "w": 50,
+            "h": 1240,
+            "at": [
+              0,
+              -3400,
+              80
+            ],
+            "rot": [
+              0,
+              0,
+              270
+            ]
+          },
+          {
+            "t": "box",
+            "l": 1840,
+            "w": 50,
+            "h": 40,
+            "at": [
+              0,
+              -2850,
+              328
+            ],
+            "rot": [
+              0,
+              0,
+              270
+            ]
+          },
+          {
+            "t": "box",
+            "l": 1840,
+            "w": 50,
+            "h": 40,
+            "at": [
+              0,
+              -2850,
+              576
+            ],
+            "rot": [
+              0,
+              0,
+              270
+            ]
+          },
+          {
+            "t": "box",
+            "l": 1840,
+            "w": 50,
+            "h": 40,
+            "at": [
+              0,
+              -2850,
+              824
+            ],
+            "rot": [
+              0,
+              0,
+              270
+            ]
+          },
+          {
+            "t": "box",
+            "l": 1840,
+            "w": 50,
+            "h": 40,
+            "at": [
+              0,
+              -2850,
+              1072
+            ],
+            "rot": [
+              0,
+              0,
+              270
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 20,
+            "h": 160,
+            "at": [
+              -80,
+              -1900,
+              300
+            ],
+            "rot": [
+              0,
+              90,
+              0
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 20,
+            "h": 160,
+            "at": [
+              -80,
+              -1900,
+              1100
+            ],
+            "rot": [
+              0,
+              90,
+              0
+            ]
+          },
+          {
+            "t": "box",
+            "l": 200,
+            "w": 140,
+            "h": 250,
+            "at": [
+              0,
+              -1950,
+              0
+            ],
+            "rot": [
+              0,
+              0,
+              270
+            ]
+          }
+        ]
+      },
+      "bom_children": [
+        {
+          "subject": "ASSET-082",
+          "component": "ASSET-085",
+          "qty": 2,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Grid fin titanium stock"
+        },
+        {
+          "subject": "ASSET-082",
+          "component": "ASSET-028",
+          "qty": 2,
+          "uom": "EA",
+          "level": "part",
+          "notes": "Fin hinge actuators (reused d015)"
+        }
+      ]
+    },
+    {
+      "code": "ASSET-083",
+      "name": "2219 Aluminium Alloy Sheet",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"210.00\")",
+      "status": "planned_scheduled",
+      "description": "2219 aluminium alloy sheet for tank domes and barrels",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d020",
+      "archetype": "alloy-sheet",
+      "envelope": "2440 \u00d7 1220 \u00d7 2.5 mm",
+      "recipe": {
+        "t": "box",
+        "l": 2440,
+        "w": 1220,
+        "h": 2.5,
+        "at": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-084",
+      "name": "Cryogenic Tank Insulation",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"88.00\")",
+      "status": "planned_scheduled",
+      "description": "Cryogenic insulation for the LOX and fuel tanks",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d020",
+      "archetype": "insulation-board-stack",
+      "envelope": "1200 \u00d7 600 \u00d7 150 mm",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "box",
+            "l": 1200,
+            "w": 600,
+            "h": 50,
+            "at": [
+              0,
+              0,
+              0
+            ],
+            "name": "board-1"
+          },
+          {
+            "t": "box",
+            "l": 1200,
+            "w": 600,
+            "h": 50,
+            "at": [
+              0,
+              0,
+              50
+            ],
+            "name": "board-2"
+          },
+          {
+            "t": "box",
+            "l": 1200,
+            "w": 600,
+            "h": 50,
+            "at": [
+              0,
+              0,
+              100
+            ],
+            "name": "board-3"
+          }
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-085",
+      "name": "Titanium Grid Fin Stock",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"340.00\")",
+      "status": "planned_scheduled",
+      "description": "Titanium stock for the reentry grid fins",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d020",
+      "archetype": "ti-plate-stock",
+      "envelope": "2000 \u00d7 1000 \u00d7 5 mm",
+      "recipe": {
+        "t": "box",
+        "l": 2000,
+        "w": 1000,
+        "h": 5,
+        "at": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bom_children": []
+    },
+    {
+      "code": "ASSET-086",
+      "name": "Engine Mount Ring",
+      "uom": "EA",
+      "vendor": "McMaster-Carr",
+      "unit_cost": "Some(\"425.00\")",
+      "status": "planned_scheduled",
+      "description": "Structural mount ring interfacing the engine to the airframe",
+      "category": "order_serialization",
+      "procurement_type": "buy",
+      "source_migration": "d020",
+      "archetype": "bolted-mount-ring",
+      "envelope": "\u00d82000 \u00d7 210 mm (180 ring + 30 bosses)",
+      "recipe": {
+        "t": "fuse",
+        "kids": [
+          {
+            "t": "cut",
+            "name": "ring",
+            "base": {
+              "t": "cyl",
+              "r": 1000,
+              "h": 180
+            },
+            "tools": [
+              {
+                "t": "cyl",
+                "r": 825,
+                "h": 182,
+                "at": [
+                  0,
+                  0,
+                  -1
+                ]
+              }
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 25,
+            "h": 30,
+            "at": [
+              900,
+              0,
+              180
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 25,
+            "h": 30,
+            "at": [
+              636,
+              636,
+              180
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 25,
+            "h": 30,
+            "at": [
+              0,
+              900,
+              180
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 25,
+            "h": 30,
+            "at": [
+              -636,
+              636,
+              180
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 25,
+            "h": 30,
+            "at": [
+              -900,
+              0,
+              180
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 25,
+            "h": 30,
+            "at": [
+              -636,
+              -636,
+              180
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 25,
+            "h": 30,
+            "at": [
+              0,
+              -900,
+              180
+            ]
+          },
+          {
+            "t": "cyl",
+            "r": 25,
+            "h": 30,
+            "at": [
+              636,
+              -636,
+              180
+            ]
+          }
+        ]
+      },
+      "bom_children": []
+    }
+  ]
+}
