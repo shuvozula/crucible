@@ -11,7 +11,7 @@ mod products_service_tests {
     use super::*;
     use crucible_backend::models::{
         assets, manufacturing_orders, xboms, products, products::ProductStatus,
-        purchase_order_items, quality_control_records, work_instructions, work_orders,
+        purchase_order_items, work_orders,
     };
     use crucible_backend::services::products_service;
     use sea_orm::{ActiveValue, IntoActiveModel, ModelTrait};
@@ -83,14 +83,12 @@ mod products_service_tests {
         assert_eq!(product.product_code, "PROD-001");
         assert_eq!(product.status, ProductStatus::Active);
 
-        // 3. Exercise all 7 `Related` implementations + `Linked` trait in `models/products.rs`
+        // 3. Exercise all 5 `Related` implementations + `Linked` trait in `models/products.rs`
         assert!(product.find_related(assets::Entity).all(db).await.unwrap().is_empty());
         assert!(product.find_related(work_orders::Entity).all(db).await.unwrap().is_empty());
         assert!(product.find_related(manufacturing_orders::Entity).all(db).await.unwrap().is_empty());
         assert!(product.find_related(purchase_order_items::Entity).all(db).await.unwrap().is_empty());
         assert!(product.find_related(xboms::Entity).all(db).await.unwrap().is_empty());
-        assert!(product.find_related(work_instructions::Entity).all(db).await.unwrap().is_empty());
-        assert!(product.find_related(quality_control_records::Entity).all(db).await.unwrap().is_empty());
         assert!(product.find_linked(products::Entity).all(db).await.unwrap().is_empty());
 
         // 4. Retrieve by ID

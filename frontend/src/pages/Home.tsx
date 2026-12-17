@@ -5,12 +5,10 @@ const MODULES = [
   { id: 'asset', label: 'Assets', icon: '/circuit-board.png', desc: 'Equipment & assets' },
   { id: 'bom', label: 'BOM Mgmt', icon: '\u{1F4CB}', desc: 'Bill of materials' },
   { id: 'unit-of-measures', label: 'Units of Measure', icon: '\u{1F4CF}', desc: 'Measurement units' },
-  { id: 'non-conformances', label: 'Non Conformances', icon: '⚠️', desc: 'Quality deviations' },
   { id: 'work-orders', label: 'Work Orders', icon: '\u{1F4DD}', desc: 'Production orders' },
   { id: 'purchase-orders', label: 'Purchase Orders', icon: '\u{1F6D2}', desc: 'Procurement' },
   { id: 'production-runs', label: 'Production Runs', icon: '⚙️', desc: 'Active runs' },
   { id: 'test-data', label: 'Test Data', icon: '\u{1F4CA}', desc: 'Testing & validation' },
-  { id: 'work-instructions', label: 'Work Instructions', icon: '\u{1F4D6}', desc: 'SOPs' },
   { id: 'user-management', label: 'User Mgmt', icon: '\u{1F465}', desc: 'Users & roles' },
 ];
 
@@ -55,7 +53,7 @@ const Home: React.FC = () => {
           <div className="relative">
             <input
               type="text"
-              placeholder="Ask anything — e.g. 'Show me all open non-conformances' or 'Create a production run for Batch 42'"
+              placeholder="Ask anything — e.g. 'Show me all open work orders' or 'Create a production run for Batch 42'"
               className="w-full bg-[#09090b] px-5 py-4 text-[#fafafa] text-base placeholder:text-[#52525b] border border-[#27272a] rounded-xl focus:bg-[#09090b] focus:border-violet-500/60 focus:ring-2 focus:ring-violet-500/20 transition-all duration-200 focus:outline-none"
             />
           </div>

@@ -84,7 +84,10 @@ const AssetBoard: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
   const [rows, setRows] = useState<BoardRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [categoryKey, setCategoryKey] = useState(ASSET_CATEGORIES[0].key);
+  // Remembered across navigation and hard refresh; a missing/invalid key falls
+  // back to the first category.
+  const [categoryKey, setCategoryKey] = useState(() =>
+    ASSET_CATEGORIES.find((c) => c.key === localStorage.getItem('asset-board-category'))?.key ?? ASSET_CATEGORIES[0].key);
   /** Client-side filter over the board's own rows — the list's search box is server-side. */
   const [query, setQuery] = useState('');
   /** Optimistic status overrides from drags, keyed by asset id; deleted on PUT failure. */
@@ -244,7 +247,7 @@ const AssetBoard: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
             <button
               key={c.key}
               type="button"
-              onClick={() => setCategoryKey(c.key)}
+              onClick={() => { setCategoryKey(c.key); localStorage.setItem('asset-board-category', c.key); }}
               className={
                 active
                   ? 'rounded-full border px-3 py-1.5 text-sm font-medium transition-colors'

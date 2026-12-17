@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Factory, ListTree, Package, Warehouse, AlertTriangle, ClipboardList, ShoppingCart, Settings as SettingsIcon, TestTube, BookOpen, Users, Ruler, Pin, PinOff } from 'lucide-react';
+import { Factory, ListTree, Package, Warehouse, ClipboardList, ShoppingCart, Settings as SettingsIcon, TestTube, Users, Ruler, Cog, Pin, PinOff } from 'lucide-react';
 import { moduleNavigator } from '../../services/api';
 
 export interface MESModule {
@@ -12,14 +12,10 @@ const MODULES: Array<{ id: string; label: string; icon: JSX.Element }> = [
   { id: 'asset', label: 'Assets', icon: <Factory className="w-5 h-5" /> },
   { id: 'bom', label: 'BOM', icon: <ListTree className="w-5 h-5" /> },
   { id: 'inventory', label: 'Inventory', icon: <Package className="w-5 h-5" /> },
-  { id: 'unit-of-measures', label: 'Units of Measure', icon: <Ruler className="w-5 h-5" /> },
-  { id: 'non-conformances', label: 'Quality', icon: <AlertTriangle className="w-5 h-5" /> },
-  { id: 'work-orders', label: 'Work Orders', icon: <ClipboardList className="w-5 h-5" /> },
-  { id: 'purchase-orders', label: 'Purchase', icon: <ShoppingCart className="w-5 h-5" /> },
   { id: 'production-runs', label: 'Production', icon: <SettingsIcon className="w-5 h-5" /> },
   { id: 'test-data', label: 'Test Data', icon: <TestTube className="w-5 h-5" /> },
-  { id: 'work-instructions', label: 'Instructions', icon: <BookOpen className="w-5 h-5" /> },
   { id: 'user-management', label: 'Users', icon: <Users className="w-5 h-5" /> },
+  { id: 'settings', label: 'Settings', icon: <Cog className="w-5 h-5" /> },
 ];
 
 // Hub-and-spoke glyph for Genealogy: one hub, five spokes at scattered angles.
@@ -105,6 +101,44 @@ const Sidebar: React.FC<SidebarProps> = ({ activeModule, onNavigate, isLanding =
               >
                 <span className="w-5 h-5 shrink-0 flex items-center justify-center"><Warehouse className="w-5 h-5" /></span>
                 <span className={`text-sm font-medium text-[#a1a1aa] whitespace-nowrap transition-all duration-300 delay-150 ${pinned ? 'opacity-100' : 'w-0 overflow-hidden opacity-0 group-hover:opacity-100 group-hover:w-auto group-hover:overflow-visible'}`}>Cages</span>
+              </button>
+            )}
+            {mod.id === 'production-runs' && (
+              // Nested children — buying the parts and running the job both hang off a run.
+              <>
+                <button
+                  type="button"
+                  className={`relative w-[calc(100%-8px)] mx-auto flex items-center gap-3 min-h-[40px] py-1.5 pr-4 text-[#71717a] hover:bg-violet-600/10 hover:text-violet-400 cursor-pointer transition-all duration-200 rounded-lg text-left ${pinned ? 'pl-10' : 'pl-4 group-hover:pl-10'} ${
+                    activeModule === 'purchase-orders' ? 'bg-violet-600/20 text-violet-400 shadow-[0_0_12px_rgba(139,92,246,0.15)]' : ''
+                  }`}
+                  onClick={() => goTo('purchase-orders')}
+                >
+                  <span className="w-5 h-5 shrink-0 flex items-center justify-center"><ShoppingCart className="w-5 h-5" /></span>
+                  <span className={`text-sm font-medium text-[#a1a1aa] whitespace-nowrap transition-all duration-300 delay-150 ${pinned ? 'opacity-100' : 'w-0 overflow-hidden opacity-0 group-hover:opacity-100 group-hover:w-auto group-hover:overflow-visible'}`}>Purchase</span>
+                </button>
+                <button
+                  type="button"
+                  className={`relative w-[calc(100%-8px)] mx-auto flex items-center gap-3 min-h-[40px] py-1.5 pr-4 text-[#71717a] hover:bg-violet-600/10 hover:text-violet-400 cursor-pointer transition-all duration-200 rounded-lg text-left ${pinned ? 'pl-10' : 'pl-4 group-hover:pl-10'} ${
+                    activeModule === 'work-orders' ? 'bg-violet-600/20 text-violet-400 shadow-[0_0_12px_rgba(139,92,246,0.15)]' : ''
+                  }`}
+                  onClick={() => goTo('work-orders')}
+                >
+                  <span className="w-5 h-5 shrink-0 flex items-center justify-center"><ClipboardList className="w-5 h-5" /></span>
+                  <span className={`text-sm font-medium text-[#a1a1aa] whitespace-nowrap transition-all duration-300 delay-150 ${pinned ? 'opacity-100' : 'w-0 overflow-hidden opacity-0 group-hover:opacity-100 group-hover:w-auto group-hover:overflow-visible'}`}>Work Orders</span>
+                </button>
+              </>
+            )}
+            {mod.id === 'settings' && (
+              // Nested child — units of measure are configuration, not a module.
+              <button
+                type="button"
+                className={`relative w-[calc(100%-8px)] mx-auto flex items-center gap-3 min-h-[40px] py-1.5 pr-4 text-[#71717a] hover:bg-violet-600/10 hover:text-violet-400 cursor-pointer transition-all duration-200 rounded-lg text-left ${pinned ? 'pl-10' : 'pl-4 group-hover:pl-10'} ${
+                  activeModule === 'unit-of-measures' ? 'bg-violet-600/20 text-violet-400 shadow-[0_0_12px_rgba(139,92,246,0.15)]' : ''
+                }`}
+                onClick={() => goTo('unit-of-measures')}
+              >
+                <span className="w-5 h-5 shrink-0 flex items-center justify-center"><Ruler className="w-5 h-5" /></span>
+                <span className={`text-sm font-medium text-[#a1a1aa] whitespace-nowrap transition-all duration-300 delay-150 ${pinned ? 'opacity-100' : 'w-0 overflow-hidden opacity-0 group-hover:opacity-100 group-hover:w-auto group-hover:overflow-visible'}`}>Units of Measure</span>
               </button>
             )}
           </React.Fragment>

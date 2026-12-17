@@ -8,9 +8,6 @@ mod services {
     // Import individual service tests
     mod purchase_orders_service_test;
     mod purchase_order_items_service_test;
-    mod work_instructions_service_test;
-    mod work_instruction_steps_service_test;
-    mod quality_control_records_service_test;
     mod assets_service_test;
     mod work_centers_service_test;
     mod work_orders_service_test;
