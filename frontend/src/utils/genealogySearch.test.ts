@@ -4,8 +4,11 @@ import {
   buildFilterPredicate,
   chipToText,
   filterGenealogy,
+  parseExpressionList,
   parseGenealogyQuery,
+  readChips,
   resolveEnumValue,
+  storeChips,
   suggestGenealogyQuery,
   type GenealogyChip,
 } from './genealogySearch';
@@ -256,6 +259,16 @@ describe('buildFilterPredicate', () => {
       buildFilterPredicate([{ field: 'status', op: '=', values: ['completed'] }], 'zzz', noStock)(renamed),
     ).toBe(false);
   });
+
+  it('live box honors & joins between expressions', () => {
+    const { child } = nodesOf();
+    const renamed = { ...child, name: 'Rocket Fin' };
+    expect(buildFilterPredicate([], 'procurement = buy & fin', noStock)(renamed)).toBe(true);
+    expect(buildFilterPredicate([], 'procurement = buy & zzz', noStock)(renamed)).toBe(false);
+    expect(buildFilterPredicate([], 'procurement = make & fin', noStock)(renamed)).toBe(false);
+    // An unparseable part drops the whole live expression → plain name substring.
+    expect(buildFilterPredicate([], 'procurement = buy &', noStock)(renamed)).toBe(false);
+  });
 });
 
 describe('filterGenealogy', () => {
@@ -393,6 +406,57 @@ describe('bareTextToChip', () => {
   });
 });
 
+describe('parseExpressionList', () => {
+  it('joins &-separated expressions into multiple chips', () => {
+    expect(parseExpressionList('procurement = Buy & status = completed')).toEqual([
+      { field: 'procurement', op: '=', values: ['Buy'] },
+      { field: 'status', op: '=', values: ['completed'] },
+    ]);
+    expect(parseExpressionList('procurement = Buy | Make & rocket')).toEqual([
+      { field: 'procurement', op: '=', values: ['Buy', 'Make'] },
+      { field: 'name', op: '=', values: ['rocket'] },
+    ]);
+    expect(parseExpressionList('rocket & fin')).toEqual([
+      { field: 'name', op: '=', values: ['rocket'] },
+      { field: 'name', op: '=', values: ['fin'] },
+    ]);
+  });
+
+  it('rejects the whole list when any part fails — trailing & or a bad expression', () => {
+    expect(parseExpressionList('procurement = Buy &')).toBeNull();
+    expect(parseExpressionList('& status = completed')).toBeNull();
+    expect(parseExpressionList('status > completed & procurement = Buy')).toBeNull();
+    expect(parseExpressionList('')).toBeNull();
+  });
+
+  it('round-trips each chip back through chipToText', () => {
+    const list = parseExpressionList('procurement = Buy & bom qty >= 2')!;
+    for (const chip of list) {
+      expect(parseGenealogyQuery(chipToText(chip))).toEqual(chip);
+    }
+  });
+});
+
+describe('chip persistence (storeChips / readChips)', () => {
+  it('round-trips chips through their stored text', () => {
+    const chips: GenealogyChip[] = [
+      { field: 'procurement', op: '=', values: ['Buy', 'Make'] },
+      { field: 'name', op: '=', values: ['rocket'] },
+      { field: 'onHand', op: '>', values: ['0'] },
+    ];
+    expect(readChips(storeChips(chips))).toEqual(chips);
+  });
+
+  it('drops malformed or stale entries instead of throwing', () => {
+    expect(readChips(null)).toEqual([]);
+    expect(readChips('not json')).toEqual([]);
+    expect(readChips('{"a":1}')).toEqual([]);
+    expect(readChips('["Name = rocket", 42, null, "bogus = x"]')).toEqual([
+      { field: 'name', op: '=', values: ['rocket'] },
+    ]);
+  });
+});
+
 describe('suggestGenealogyQuery', () => {
   it('completes field keys as the user types, replacing the whole field token', () => {
     expect(suggestGenealogyQuery('proc')).toEqual([
@@ -445,5 +509,17 @@ describe('suggestGenealogyQuery', () => {
     expect(suggestGenealogyQuery('rocket')).toEqual([]);
     expect(suggestGenealogyQuery('foo = b')).toEqual([]);
     expect(suggestGenealogyQuery('___')).toEqual([]);
+  });
+
+  it('completes within the last &-separated segment', () => {
+    expect(suggestGenealogyQuery('procurement = Buy & st')).toEqual([
+      { insert: 'Status', replaceStart: 20, replaceEnd: 22 },
+      { insert: 'On Hand', replaceStart: 20, replaceEnd: 22 },
+    ]);
+    expect(suggestGenealogyQuery('procurement = Buy & status = rel')).toEqual([
+      { insert: 'Released as Prototype', replaceStart: 29, replaceEnd: 32 },
+      { insert: 'Released to Production', replaceStart: 29, replaceEnd: 32 },
+    ]);
+    expect(suggestGenealogyQuery('procurement = Buy &')).toEqual([]);
   });
 });

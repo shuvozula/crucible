@@ -8,11 +8,12 @@ import {
   type VisibleGenealogyRow,
 } from '../utils/genealogy';
 import {
-  bareTextToChip,
   buildFilterPredicate,
   chipToText,
   filterGenealogy,
-  parseGenealogyQuery,
+  parseExpressionList,
+  readChips,
+  storeChips,
   FIELD_LABELS,
   resolveEnumValue,
   suggestGenealogyQuery,
@@ -31,6 +32,9 @@ import { renderValue } from '../pages/DataPage';
 // adds Procurement | Category | Status between Asset and the level.
 const WIDGET_GRID = 'minmax(0,1fr) 6rem 3rem 3.25rem';
 const PAGE_GRID = 'minmax(0,1fr) 6rem 4.5rem 4.5rem 6rem 3rem 3.25rem';
+
+// Committed filter chips survive page navigation under this localStorage key.
+const CHIP_STORAGE_KEY = 'genealogy-filter-chips';
 
 const flattenNodes = (nodes: AssetGenealogyNode[]): AssetGenealogyNode[] =>
   nodes.flatMap((n) => [n, ...flattenNodes(n.children)]);
@@ -281,9 +285,16 @@ const AssetGenealogyTree: React.FC<AssetGenealogyTreeProps> = ({
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [vendorNames, setVendorNames] = useState<Map<number, string>>(new Map());
   const [stock, setStock] = useState<Map<number, number>>(new Map());
-  // Search (page mode only): committed chips plus the live box.
+  // Search (page mode only): committed chips plus the live box. Chips persist
+  // across navigation as round-trip text; re-parsing on load drops stale ones.
   const [query, setQuery] = useState('');
-  const [chips, setChips] = useState<GenealogyChip[]>([]);
+  const [chips, setChips] = useState<GenealogyChip[]>(() => {
+    try {
+      return readChips(localStorage.getItem(CHIP_STORAGE_KEY));
+    } catch {
+      return []; // storage unavailable — filters just start empty
+    }
+  });
   const [parseError, setParseError] = useState(false);
   // Autocomplete dropdown: open while typing (Escape/blur closes it), plus the
   // highlighted option index (-1 = none).
@@ -291,6 +302,14 @@ const AssetGenealogyTree: React.FC<AssetGenealogyTreeProps> = ({
   const [activeSuggest, setActiveSuggest] = useState(-1);
   const scrolledToEntry = useRef(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CHIP_STORAGE_KEY, storeChips(chips));
+    } catch {
+      /* storage unavailable — chips just won't survive navigation */
+    }
+  }, [chips]);
 
   useEffect(() => {
     let cancelled = false;
@@ -422,18 +441,18 @@ const AssetGenealogyTree: React.FC<AssetGenealogyTreeProps> = ({
     return { matchCount: uids.size, matchUids: uids };
   }, [filtering, forest, predicate]);
 
-  // Enter: a parsed expression commits as a chip; bare text commits as a name
-  // chip (`|` splits an OR list); operator-bearing text that fails to parse
-  // keeps the text and shows the inline error.
+  // Enter: box text commits as one or more chips — `&` joins expressions in a
+  // single commit, `|` splits an OR list inside one, bare text becomes name
+  // chips. Anything unparseable keeps the text and shows the inline error.
   const commitQuery = () => {
     const text = query.trim();
     if (!text) {
       setParseError(false);
       return;
     }
-    const chip = parseGenealogyQuery(text) ?? (!/[=<>]/.test(text) ? bareTextToChip(text) : null);
-    if (chip) {
-      setChips((cs) => [...cs, chip]);
+    const list = parseExpressionList(text);
+    if (list) {
+      setChips((cs) => [...cs, ...list]);
       setQuery('');
       setParseError(false);
     } else {
@@ -519,7 +538,7 @@ const AssetGenealogyTree: React.FC<AssetGenealogyTreeProps> = ({
               aria-activedescendant={activeIdx >= 0 ? `genealogy-suggest-${activeIdx}` : undefined}
               aria-autocomplete="list"
               autoComplete="off"
-              placeholder="Search name, or filter — e.g. procurement = Buy | Make, bom qty >= 2"
+              placeholder="Search name, or filter — e.g. procurement = Buy | Make & status = released, bom qty >= 2"
               className="w-full px-3 py-2 bg-[#27272a] border border-[#3f3f46] rounded-md text-[#fafafa] text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent placeholder:text-[#71717a]"
             />
             {suggestVisible && (

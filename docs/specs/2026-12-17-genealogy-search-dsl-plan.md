@@ -10,11 +10,14 @@ Client-side search and a small filter DSL on the asset genealogy tree-table (pag
 the Edit-Asset widget is untouched). No backend changes, no new dependencies.
 
 1. **Substring search** — typing in the search box live-filters asset names (case-insensitive).
+   Text that parses as a DSL expression live-filters by that expression instead; until it
+   parses, whatever is typed stays a name substring.
 2. **DSL** — `field op value ("|" value)*` with `=`, `>`, `>=`, `<`, `<=`. Fields: name, code,
    procurement, category, status, BOM level (`level` / `bom` / `bom_level`), BOM Qty
    (`qty` / `bom_qty` / `quantity`) and On Hand (`on_hand` / `stock` / `inventory`). Field
    aliases are case- and separator-insensitive. `|` is an OR list inside one expression;
-   committed expressions AND together. Comparisons are only accepted on BOM Qty / On Hand and
+   committed expressions AND together; `&` joins multiple expressions in one commit (item 7).
+   Comparisons are only accepted on BOM Qty / On Hand and
    only with finite numeric values; everything else unparseable yields an inline error
    ("Can't parse — e.g. procurement = Buy | Make") and the text stays in the box.
 3. **Context-preserving results** — a node survives when it matches or has a matching
@@ -44,15 +47,27 @@ the Edit-Asset widget is untouched). No backend changes, no new dependencies.
    `onMouseDown` + `preventDefault` (no focus race). Full ARIA combobox/listbox wiring.
    No asset-name suggestions — the forest is client data, but name completion would leak
    every asset name into a dropdown; skipped (one-line addition if wanted).
+7. **`&` expression joining** (same-day follow-up) — `&` in the box joins several expressions
+   into one Enter: each part parses like standalone box text (DSL expression or bare name
+   terms) and every part becomes its own chip. Any unparseable part rejects the whole text
+   (inline error, text kept) — so a trailing `&` or `&&` errors, and `&` is reserved inside
+   values like `|`. The live box honors it too (parts AND with committed chips), and the
+   autocomplete operates on the last `&`-separated segment with absolute splice offsets.
+8. **Chip persistence** (same-day follow-up) — committed chips are stored in localStorage
+   (`genealogy-filter-chips`) as their chip texts and re-parsed on mount through the same
+   round-trip as click-to-edit, so the bubbles survive page navigation (visiting an asset
+   and coming back, refresh). Stale or malformed entries drop silently; when storage is
+   unavailable the filters just start empty. Only chips persist — live box text and parse
+   errors do not.
 
 ## Files
 
 | File | Change |
 |---|---|
-| `frontend/src/utils/genealogySearch.ts` | **New**: `parseGenealogyQuery`, `chipToText`, `bareTextToChip`, `resolveEnumValue`, `buildFilterPredicate(chips, liveQuery, stock)`, `filterGenealogy(forest, pred)`, `suggestGenealogyQuery` + `GenealogySuggestion` (`replaceStart`/`replaceEnd` ranges the component splices on accept), `enumOptions`, `FIELD_LABELS` + alias maps. Pure logic, no React. |
-| `frontend/src/utils/genealogySearch.test.ts` | **New**: 30 vitest cases — parser (aliases, OR lists, all five ops, rejections), predicate (enum by key/label/short, boundary `>=`/`<=` vs `>`/`<`, qty never matches roots, uncounted onHand = 0, substring OR, chip AND, live-box semantics), `filterGenealogy` (ancestor chains, cloud counts, irrelevant roots, diamonds per occurrence, uid uniqueness), `chipToText` / `bareTextToChip` round-trips (incl. pipe-bearing values), `suggestGenealogyQuery` (field completion, exact-alias-wins, bare enum inserts, per-segment narrowing with exact offsets, cap 10, non-candidates). |
+| `frontend/src/utils/genealogySearch.ts` | **New**: `parseGenealogyQuery`, `chipToText`, `bareTextToChip`, `parseExpressionList` (`&` joining), `storeChips` / `readChips` (persistence round-trip), `resolveEnumValue`, `buildFilterPredicate(chips, liveQuery, stock)`, `filterGenealogy(forest, pred)`, `suggestGenealogyQuery` + `GenealogySuggestion` (`replaceStart`/`replaceEnd` ranges the component splices on accept), `enumOptions`, `FIELD_LABELS` + alias maps. Pure logic, no React. |
+| `frontend/src/utils/genealogySearch.test.ts` | **New**: 37 vitest cases — parser (aliases, OR lists, all five ops, rejections), predicate (enum by key/label/short, boundary `>=`/`<=` vs `>`/`<`, qty never matches roots, uncounted onHand = 0, substring OR, chip AND, live-box semantics incl. `&` joins), `filterGenealogy` (ancestor chains, cloud counts, irrelevant roots, diamonds per occurrence, uid uniqueness), `chipToText` / `bareTextToChip` round-trips (incl. pipe-bearing values), `parseExpressionList` (joins, all-or-nothing rejection, per-chip round-trip), `suggestGenealogyQuery` (field completion, exact-alias-wins, bare enum inserts, per-segment narrowing with exact offsets, last-`&`-segment, cap 10, non-candidates), chip persistence (text round-trip; malformed/stale entries drop). |
 | `frontend/src/utils/genealogy.ts` | **Modified**: added `CloudNode { kind: 'cloud'; count }` to the `AssetGenealogyNode` union. Children stay empty so `visibleRows` / `flattenNodes` / `findGenealogyNode` work unchanged. |
-| `frontend/src/components/AssetGenealogyTree.tsx` | **Modified**: search bar + chips + match count + parse error (page mode, `rootId == null`); filtered-rows switch (matches force-expanded, chevrons frozen via `st.filtering`); cloud-row branch in `GenealogyRow` (non-clickable, metadata cells `—`); `GenealogyFilterChip` component; match glow (a `matchUids` set on `TreeState` tints directly-matched rows emerald); autocomplete combobox (dropdown listbox, `suggestOpen`/`activeSuggest` state, keyboard + ARIA wiring). |
+| `frontend/src/components/AssetGenealogyTree.tsx` | **Modified**: search bar + chips + match count + parse error (page mode, `rootId == null`); filtered-rows switch (matches force-expanded, chevrons frozen via `st.filtering`); cloud-row branch in `GenealogyRow` (non-clickable, metadata cells `—`); `GenealogyFilterChip` component; match glow (a `matchUids` set on `TreeState` tints directly-matched rows emerald); autocomplete combobox (dropdown listbox, `suggestOpen`/`activeSuggest` state, keyboard + ARIA wiring); chip persistence (`CHIP_STORAGE_KEY`, lazy `readChips` init + write `useEffect`, try/catch both directions). |
 | Unchanged | `AssetGenealogy.tsx`, `Assets.tsx`, `App.tsx`, backend, `package.json`. |
 
 ## Decisions and deviations from the spec
@@ -80,21 +95,26 @@ the Edit-Asset widget is untouched). No backend changes, no new dependencies.
   values work (`status = Released to Production`), so suggestions insert bare tokens; there
   is nothing to quote. Value suggestions insert canonical labels (`Buy (Off-the-shelf)`),
   which parse identically to the short forms.
-- Skipped as planned: `!=`, `&&` between expressions in one commit, widget search, name
-  highlighting, click-to-expand clouds, backend changes. Also skipped in autocomplete:
-  operator (`>=`/`<`) steering, asset-name suggestions, cursor-position-aware replacement.
+- Skipped as planned: `!=`, widget search, name highlighting, click-to-expand clouds,
+  backend changes. `&&` between expressions stays unsupported — a single `&` ships (item 7)
+  and `&&` leaves an empty middle part, which is a parse error by design. Also skipped in
+  autocomplete: operator (`>=`/`<`) steering, asset-name suggestions, cursor-position-aware
+  replacement.
 
 ## Verification
 
 Run in the devcontainer (`sh -c` form, `/workspace` paths):
 
-- `npm test` — 67/67 passed across 5 files (incl. the pre-existing `genealogy.test.ts`;
-  `genealogySearch.test.ts` grew 22 → 30 with the autocomplete + round-trip cases).
+- `npm test` — 74/74 passed across 5 files (incl. the pre-existing `genealogy.test.ts`;
+  `genealogySearch.test.ts` grew 22 → 37 with the autocomplete, `&`-joining and persistence
+  cases).
 - `npm run build` (tsc + vite) — clean.
 
 Manual smoke per the spec: `/asset-genealogy/{id}` → live substring → Enter →
 `procurement = Buy | Make` → `onHand > 0` / `bom qty >= 2` → chip edit / `×` → cloud counts
-and `0 matches` state; Edit-Asset widget unchanged. Autocomplete smoke (not yet run in a
+and `0 matches` state; Edit-Asset widget unchanged. `&` + persistence smoke:
+`procurement = Buy | Make & on hand > 0` → Enter → two chips; visit an asset, navigate back
+→ both chips still present (localStorage `genealogy-filter-chips`). Autocomplete smoke (not yet run in a
 browser — no testing-library infra exists, so the dropdown is verified by types, build and
 pure-logic tests only): type `proc` → dropdown shows `Procurement` → Tab accepts → type
 `= ` → three procurement values → ArrowDown + Enter inserts `Buy (Off-the-shelf)` → Enter

@@ -110,6 +110,40 @@ export function bareTextToChip(text: string): GenealogyChip | null {
   return values.length ? { field: 'name', op: '=', values } : null;
 }
 
+/** `&` joins expressions into one commit: each part parses like standalone box
+ *  text (a DSL expression or bare name terms). Any unparseable part rejects the
+ *  whole list, so a trailing `&` or a bad expression keeps the text and shows
+ *  the inline error. `&` is reserved inside values, like `|`. */
+export function parseExpressionList(text: string): GenealogyChip[] | null {
+  const chips: GenealogyChip[] = [];
+  for (const raw of text.split('&')) {
+    const part = raw.trim();
+    const chip = parseGenealogyQuery(part) ?? (!/[=<>]/.test(part) ? bareTextToChip(part) : null);
+    if (!chip) return null;
+    chips.push(chip);
+  }
+  return chips;
+}
+
+/** Chips survive page navigation as their chip texts (localStorage). Load
+ *  re-parses through the same round-trip as click-to-edit, so stale or
+ *  malformed entries drop silently instead of breaking the page. */
+export const storeChips = (chips: GenealogyChip[]): string =>
+  JSON.stringify(chips.map(chipToText));
+
+export function readChips(raw: string | null): GenealogyChip[] {
+  try {
+    const parsed = JSON.parse(raw ?? '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((t) => {
+      const chip = typeof t === 'string' ? parseGenealogyQuery(t) : null;
+      return chip ? [chip] : [];
+    });
+  } catch {
+    return [];
+  }
+}
+
 /** Typed value → canonical option (key + label) for enum fields; null otherwise. */
 export function resolveEnumValue(
   field: GenealogyField,
@@ -150,14 +184,20 @@ function enumOptions(field: GenealogyField): Array<{ key: string; label: string 
 }
 
 /** Autocomplete for the search box: field keys while a field token is typed,
- *  canonical enum values once `field =` is under way. Inserts stay bare — the
- *  DSL has no quoting. An exact alias wins outright, so `bom` never also
- *  offers the qty field; at most 10 suggestions come back. */
+ *  canonical enum values once `field =` is under way. Operates on the last
+ *  `&`-separated segment — earlier expressions are finished; inserts stay bare
+ *  (the DSL has no quoting) and offsets stay absolute for splicing. An exact
+ *  alias wins outright, so `bom` never also offers the qty field; at most 10
+ *  suggestions come back. */
 export function suggestGenealogyQuery(text: string): GenealogySuggestion[] {
-  if (!text.trim()) return [];
-  const opIdx = text.search(/[=><]/);
+  const amp = text.lastIndexOf('&');
+  let base = amp < 0 ? 0 : amp + 1;
+  while (base < text.length && /\s/.test(text.charAt(base))) base++;
+  const seg = text.slice(base);
+  if (!seg.trim()) return [];
+  const opIdx = seg.search(/[=><]/);
   if (opIdx < 0) {
-    const prefix = norm(text);
+    const prefix = norm(seg);
     if (!prefix) return [];
     const fields: GenealogyField[] = [];
     const exact = FIELD_ALIASES[prefix];
@@ -170,22 +210,22 @@ export function suggestGenealogyQuery(text: string): GenealogySuggestion[] {
     }
     return fields.slice(0, 10).map((field) => ({
       insert: FIELD_LABELS[field],
-      replaceStart: 0,
+      replaceStart: base,
       replaceEnd: text.length,
     }));
   }
   // Values only complete after `=`: comparisons steer nowhere (enum fields
   // reject them, qty / onHand have no enumerable values).
-  if (text[opIdx] !== '=') return [];
-  const field = FIELD_ALIASES[norm(text.slice(0, opIdx))];
+  if (seg[opIdx] !== '=') return [];
+  const field = FIELD_ALIASES[norm(seg.slice(0, opIdx))];
   if (!field) return [];
   const options = enumOptions(field);
   if (!options.length) return [];
-  const afterEq = text.slice(opIdx + 1);
+  const afterEq = seg.slice(opIdx + 1);
   const pipe = afterEq.lastIndexOf('|');
   let start = opIdx + 1 + (pipe < 0 ? 0 : pipe + 1);
-  while (start < text.length && /\s/.test(text.charAt(start))) start++;
-  const typed = norm(text.slice(start));
+  while (start < seg.length && /\s/.test(seg.charAt(start))) start++;
+  const typed = norm(seg.slice(start));
   return options
     .filter(
       (o) =>
@@ -193,7 +233,7 @@ export function suggestGenealogyQuery(text: string): GenealogySuggestion[] {
         norm(o.label) !== typed, // an already-canonical value closes the dropdown
     )
     .slice(0, 10)
-    .map((o) => ({ insert: o.label, replaceStart: start, replaceEnd: text.length }));
+    .map((o) => ({ insert: o.label, replaceStart: base + start, replaceEnd: text.length }));
 }
 
 /** Everything a typed value may legitimately name for this node: its raw key,
@@ -264,14 +304,15 @@ function chipMatches(chip: GenealogyChip, node: AssetNode, stock: Map<number, nu
 }
 
 /** Builds the combined predicate: every committed chip ANDed with the live
- *  box — DSL text parses into one more chip, bare text is a name substring. */
+ *  box — DSL text (with `&` joins) parses into more chips, bare text is a
+ *  name substring. */
 export function buildFilterPredicate(
   chips: GenealogyChip[],
   liveQuery: string,
   stock: Map<number, number>,
 ): (node: AssetNode) => boolean {
-  const live = parseGenealogyQuery(liveQuery);
-  const all = live ? [...chips, live] : chips;
+  const live = parseExpressionList(liveQuery);
+  const all = live ? [...chips, ...live] : chips;
   const bare = live || !liveQuery.trim() ? '' : liveQuery.trim().toLowerCase();
   return (node) =>
     all.every((c) => chipMatches(c, node, stock)) &&
