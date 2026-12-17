@@ -34,12 +34,6 @@ pub enum Relation {
     )]
     Asset,
     #[sea_orm(
-        belongs_to = "super::work_instructions::Entity",
-        from = "Column::WorkInstructionId",
-        to = "super::work_instructions::Column::Id"
-    )]
-    WorkInstruction,
-    #[sea_orm(
         belongs_to = "super::work_centers::Entity",
         from = "Column::WorkCenterId",
         to = "super::work_centers::Column::Id"
@@ -62,12 +56,6 @@ pub enum Relation {
 impl Related<super::assets::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Asset.def()
-    }
-}
-
-impl Related<super::work_instructions::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::WorkInstruction.def()
     }
 }
 

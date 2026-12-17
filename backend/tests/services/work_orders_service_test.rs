@@ -11,7 +11,7 @@ use rust_decimal::Decimal;
 mod work_orders_service_tests {
     use super::*;
     use crucible_backend::models::{
-        assets, assets::AssetStatus, products, users, work_centers, work_instructions, work_orders, work_orders::WorkOrderStatus,
+        assets, assets::AssetStatus, products, users, work_centers, work_orders, work_orders::WorkOrderStatus,
     };
     use crucible_backend::services::{assets_service, work_orders_service};
     use sea_orm::{ActiveValue, IntoActiveModel, ModelTrait};
@@ -126,7 +126,6 @@ mod work_orders_service_tests {
         assert!(wo.find_related(assets::Entity).all(db).await.unwrap().len() == 1);
         assert!(wo.find_related(work_centers::Entity).all(db).await.unwrap().is_empty());
         assert!(wo.find_related(users::Entity).all(db).await.unwrap().is_empty());
-        assert!(wo.find_related(work_instructions::Entity).all(db).await.unwrap().is_empty());
 
         // 4. Retrieve by ID
         let retrieved = work_orders_service::get_work_order_by_id(db, wo.id)

@@ -120,8 +120,6 @@ export const api = {
       fetch(`/api/xbom-items/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
   },
   productionRuns: { getAll: () => fetch('/api/production-runs').then(r => jsonResponse<any[]>(r)) },
-  qualityRecords: { getAll: () => fetch('/api/quality-control-records').then(r => jsonResponse<any[]>(r)) },
-  workInstructions: { getAll: () => fetch('/api/work-instructions').then(r => jsonResponse<any[]>(r)) },
   workCenters: { getAll: () => fetch('/api/work-centers').then(r => jsonResponse<any[]>(r)) },
   manufacturingOrders: { getAll: () => fetch('/api/manufacturing-orders').then(r => jsonResponse<any[]>(r)) },
   unitOfMeasures: {
@@ -263,13 +261,10 @@ export const api = {
 const STAT_MODULES: Array<{ id: string; url: string; label: string; path: string }> = [
   { id: 'asset', url: '/api/assets', label: 'Total Assets', path: '/asset' },
   { id: 'bom', url: '/api/xboms', label: 'BOMs', path: '/bom' },
-  { id: 'non-conformances', url: '/api/quality-control-records', label: 'Non-Conformances', path: '/non-conformances' },
   { id: 'work-orders', url: '/api/work-orders', label: 'Work Orders', path: '/work-orders' },
   { id: 'purchase-orders', url: '/api/manufacturing-orders', label: 'Purchase Orders', path: '/purchase-orders' },
   { id: 'production-runs', url: '/api/production-runs', label: 'Production Runs', path: '/production-runs' },
-  { id: 'test-data', url: '/api/quality-control-records', label: 'Quality Records', path: '/test-data' },
   { id: 'unit-of-measures', url: '/api/unit-of-measures', label: 'UOMs', path: '/unit-of-measures' },
-  { id: 'work-instructions', url: '/api/work-instructions', label: 'Instructions', path: '/work-instructions' },
   { id: 'user-management', url: '/api/users', label: 'Users', path: '/user-management' },
 ];
 

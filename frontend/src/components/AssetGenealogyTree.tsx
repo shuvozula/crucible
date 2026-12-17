@@ -30,6 +30,7 @@ interface TreeState {
   highlightUid: string | null;
   toggle: (uid: string) => void;
   entryRef: (el: HTMLDivElement | null) => void;
+  visitAsset: (id: number) => void;
 }
 
 /**
@@ -77,9 +78,9 @@ const GenealogyRow: React.FC<{
   return (
     <li>
       <div
-        ref={isEntry ? st.entryRef : undefined}
+        ref={node.uid === st.selectedUid ? st.entryRef : undefined}
         // Whole row opens the asset; the chevron stops propagation for collapse.
-        onClick={() => { if (isAsset) moduleNavigator.navigateTo(`/asset/${node.id}`); }}
+        onClick={() => { if (isAsset) st.visitAsset(node.id); }}
         style={{ gridTemplateColumns: grid }}
         className={`grid cursor-pointer items-center gap-1.5 border-b border-[#27272a]/50 px-1 py-1 transition-colors ${
           node.uid === st.selectedUid
@@ -118,7 +119,7 @@ const GenealogyRow: React.FC<{
               <span className="shrink-0 text-[10px] uppercase tracking-wide text-[#71717a]">{node.code}</span>
               <button
                 type="button"
-                onClick={(e) => { e.stopPropagation(); moduleNavigator.navigateTo(`/asset/${node.id}`); }}
+                onClick={(e) => { e.stopPropagation(); st.visitAsset(node.id); }}
                 className="truncate text-left text-xs font-medium text-[#fafafa] transition-colors hover:text-violet-300"
                 title={`Open ${node.code} — ${node.name}`}
               >
@@ -225,7 +226,8 @@ const AssetGenealogyTree: React.FC<AssetGenealogyTreeProps> = ({
   }, [forest, highlightId]);
 
   // Defaults: the widget opens its root; the page opens the whole forest and
-  // selects + scrolls to the entry asset.
+  // selects + scrolls to the entry asset — or, in page mode, to the asset the
+  // user last opened from this tree (visitAsset's sessionStorage memory).
   useEffect(() => {
     if (!forest) return;
     scrolledToEntry.current = false;
@@ -234,8 +236,15 @@ const AssetGenealogyTree: React.FC<AssetGenealogyTreeProps> = ({
         ? new Set(forest.length > 0 ? [forest[0].uid] : [])
         : new Set(flattenNodes(forest).map((n) => n.uid)),
     );
-    setSelectedUid(highlightUid);
-  }, [forest, rootId, highlightUid]);
+    let restored: string | null = null;
+    if (rootId == null && highlightId != null) {
+      const stored = Number(sessionStorage.getItem(`genealogy-focus:${highlightId}`));
+      if (Number.isInteger(stored) && stored > 0) {
+        restored = findGenealogyNode(forest, stored)?.uid ?? null;
+      }
+    }
+    setSelectedUid(restored ?? highlightUid);
+  }, [forest, rootId, highlightUid, highlightId]);
 
   const toggle = (uid: string) =>
     setExpanded((prev) => {
@@ -256,7 +265,16 @@ const AssetGenealogyTree: React.FC<AssetGenealogyTreeProps> = ({
     sc.scrollTop = Math.max(0, Math.min(sc.scrollTop + delta - (sc.clientHeight - el.clientHeight) / 2, sc.scrollHeight - sc.clientHeight));
   }, []);
 
-  const st: TreeState = { expanded, selectedUid, highlightUid, toggle, entryRef };
+  // Page mode remembers the last asset opened from this tree, per route entry;
+  // the load effect above restores it. Widget mode just navigates.
+  const visitAsset = useCallback((id: number) => {
+    if (rootId == null && highlightId != null) {
+      sessionStorage.setItem(`genealogy-focus:${highlightId}`, String(id));
+    }
+    moduleNavigator.navigateTo(`/asset/${id}`);
+  }, [rootId, highlightId]);
+
+  const st: TreeState = { expanded, selectedUid, highlightUid, toggle, entryRef, visitAsset };
 
   const rows = useMemo(() => visibleRows(forest ?? [], expanded), [forest, expanded]);
 

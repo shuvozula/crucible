@@ -6,15 +6,14 @@ import Assets from './pages/Assets';
 import BOMManagement from './pages/BOMManagement';
 import Inventory from './pages/Inventory';
 import Cages from './pages/Cages';
-import NonConformances from './pages/NonConformances';
 import WorkOrders from './pages/WorkOrders';
 import PurchaseOrders from './pages/PurchaseOrders';
 import ProductionRuns from './pages/ProductionRuns';
 import TestData from './pages/TestData';
 import UOMManagement from './pages/UOMManagement';
-import WorkInstructions from './pages/WorkInstructions';
 import UserManagement from './pages/UserManagement';
 import AssetGenealogy from './pages/AssetGenealogy';
+import Settings from './pages/Settings';
 import { moduleNavigator } from './services/api';
 
 const MODULES: Array<{ id: string; label: string; icon: string }> = [
@@ -60,14 +59,13 @@ const App: React.FC = () => {
       case 'bom': return <BOMManagement />;
       case 'inventory': return <Inventory />;
       case 'cages': return <Cages />;
-      case 'non-conformances': return <NonConformances />;
       case 'work-orders': return <WorkOrders />;
       case 'purchase-orders': return <PurchaseOrders />;
       case 'production-runs': return <ProductionRuns />;
       case 'test-data': return <TestData />;
       case 'unit-of-measures': return <UOMManagement />;
-      case 'work-instructions': return <WorkInstructions />;
       case 'user-management': return <UserManagement />;
+      case 'settings': return <Settings />;
       default: return <Home />;
     }
   };

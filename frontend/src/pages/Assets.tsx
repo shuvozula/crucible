@@ -44,7 +44,9 @@ const Assets: React.FC = () => {
   // /asset/{id} opens straight on that asset's read-only view; Edit flips it to the form.
   const [deepLinkId, setDeepLinkId] = useState<number | null>(readAssetId);
   // Which index view shows: the list, or the swimlane board (local, not a route).
-  const [viewTab, setViewTab] = useState<'list' | 'swimlanes'>('list');
+  // Remembered across navigation and hard refresh, like sidebar-pinned.
+  const [viewTab, setViewTab] = useState<'list' | 'swimlanes'>(() =>
+    localStorage.getItem('assets-view-tab') === 'swimlanes' ? 'swimlanes' : 'list');
 
   // Keep the route in sync with the URL (back/forward + moduleNavigator).
   useEffect(() => {
@@ -226,7 +228,7 @@ const Assets: React.FC = () => {
         <button
           key={key}
           type="button"
-          onClick={() => setViewTab(key)}
+          onClick={() => { setViewTab(key); localStorage.setItem('assets-view-tab', key); }}
           className={`border-b-2 pb-2 text-sm font-medium transition-colors ${
             viewTab === key
               ? 'border-violet-400 text-[#fafafa]'
