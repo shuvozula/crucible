@@ -7,6 +7,18 @@ import {
   type AssetGenealogyNode,
   type VisibleGenealogyRow,
 } from '../utils/genealogy';
+import {
+  bareTextToChip,
+  buildFilterPredicate,
+  chipToText,
+  filterGenealogy,
+  parseGenealogyQuery,
+  FIELD_LABELS,
+  resolveEnumValue,
+  suggestGenealogyQuery,
+  type GenealogyChip,
+  type GenealogyField,
+} from '../utils/genealogySearch';
 import { CATEGORY_MAP } from '../constants/categoryMap';
 import { STATUS_COLORS } from '../constants/statusColors';
 import { PROCUREMENT_COLORS, PROCUREMENT_TYPES } from '../constants/assetOptions';
@@ -28,10 +40,83 @@ interface TreeState {
   expanded: Set<string>;
   selectedUid: string | null;
   highlightUid: string | null;
+  /** While a search filters the forest every survivor is force-expanded, so
+   *  the chevrons freeze — there is nothing left to collapse. */
+  filtering: boolean;
+  /** Uids the active filter matches directly — those rows get the glow. */
+  matchUids: Set<string>;
   toggle: (uid: string) => void;
   entryRef: (el: HTMLDivElement | null) => void;
   visitAsset: (id: number) => void;
 }
+
+/** Chip bubble palette per enum field — the same colors the table cells use. */
+const paletteFor = (field: GenealogyField): Record<string, { text: string; bg: string }> | null =>
+  field === 'procurement'
+    ? PROCUREMENT_COLORS
+    : field === 'category'
+      ? CATEGORY_MAP
+      : field === 'status'
+        ? STATUS_COLORS
+        : field === 'bomLevel'
+          ? BOM_LEVEL_COLORS
+          : null;
+
+/**
+ * One committed DSL expression as a chip: clicking the body moves its source
+ * text back into the search box, × removes it. `>`/`>=` glyphs run green on
+ * light-green, `<`/`<=` red; enum values ride LabelBubble with the table's
+ * palettes, numeric and name/code values stay plain text.
+ */
+const GenealogyFilterChip: React.FC<{
+  chip: GenealogyChip;
+  onEdit: () => void;
+  onRemove: () => void;
+}> = ({ chip, onEdit, onRemove }) => {
+  const palette = paletteFor(chip.field);
+  const opStyle =
+    chip.op === '>' || chip.op === '>='
+      ? { color: '#34d399', backgroundColor: 'rgba(52,211,153,0.12)' }
+      : chip.op === '<' || chip.op === '<='
+        ? { color: '#f87171', backgroundColor: 'rgba(248,113,113,0.12)' }
+        : undefined;
+  return (
+    <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-[#3f3f46] bg-[#27272a] px-2 py-0.5 text-[11px]">
+      <button type="button" onClick={onEdit} title="Click to edit" className="inline-flex min-w-0 items-center gap-1">
+        {chip.field === 'name' ? (
+          <span className="truncate">🔍 {chip.values.join(' | ')}</span>
+        ) : (
+          <>
+            <span className="shrink-0 text-[#a1a1aa]">{FIELD_LABELS[chip.field]}</span>
+            <span
+              className={`shrink-0 rounded px-1 font-semibold ${opStyle ? '' : 'text-[#a1a1aa]'}`}
+              style={opStyle}
+            >
+              {chip.op}
+            </span>
+            {chip.values.map((v, i) => {
+              const opt = palette ? resolveEnumValue(chip.field, v) : null;
+              const color = opt && palette ? palette[opt.key] : undefined;
+              return opt && color ? (
+                <LabelBubble key={i} label={opt.label} color={color} />
+              ) : (
+                <span key={i} className="truncate text-[#e4e4e7]">{v}</span>
+              );
+            })}
+          </>
+        )}
+      </button>
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Remove filter ${chipToText(chip)}`}
+        className="shrink-0 text-[#71717a] transition-colors hover:text-[#f87171]"
+      >
+        ×
+      </button>
+    </span>
+  );
+};
 
 /**
  * One row of the tree-table: tree cell (chevron + code + clickable name,
@@ -51,8 +136,10 @@ const GenealogyRow: React.FC<{
   const open = st.expanded.has(node.uid);
   const hasKids = node.children.length > 0;
   const isEntry = st.highlightUid != null && node.uid === st.highlightUid;
+  const isMatch = st.matchUids.has(node.uid);
   const isAsset = node.kind === 'asset';
-  const label = isAsset ? node.code : node.title;
+  const isCloud = node.kind === 'cloud';
+  const label = isAsset ? node.code : isCloud ? `${node.count} hidden` : node.title;
 
   // BOM level of the edge that references this asset, bubbled as the BOM
   // pages bubble it; roots — no referencing BOM item — carry none.
@@ -80,18 +167,25 @@ const GenealogyRow: React.FC<{
       <div
         ref={node.uid === st.selectedUid ? st.entryRef : undefined}
         // Whole row opens the asset; the chevron stops propagation for collapse.
+        // Cloud rows are static markers — never clickable.
         onClick={() => { if (isAsset) st.visitAsset(node.id); }}
         style={{ gridTemplateColumns: grid }}
-        className={`grid cursor-pointer items-center gap-1.5 border-b border-[#27272a]/50 px-1 py-1 transition-colors ${
-          node.uid === st.selectedUid
-            ? 'bg-violet-500/15 ring-1 ring-violet-400'
-            : isEntry
-              ? 'ring-1 ring-violet-500/60 hover:bg-[#27272a]'
-              : 'hover:bg-[#27272a]'
+        className={`grid items-center gap-1.5 border-b border-[#27272a]/50 px-1 py-1 ${
+          isCloud
+            ? ''
+            : `cursor-pointer transition-colors ${
+                node.uid === st.selectedUid
+                  ? 'bg-violet-500/15 ring-1 ring-violet-400'
+                  : isMatch
+                    ? 'bg-emerald-400/10 hover:bg-emerald-400/20'
+                    : isEntry
+                      ? 'ring-1 ring-violet-500/60 hover:bg-[#27272a]'
+                      : 'hover:bg-[#27272a]'
+              }`
         } ${onHand === 0 ? 'opacity-50' : ''}`}
       >
         <div className="flex min-w-0 items-center gap-1.5" style={{ paddingLeft: depth * 12 }}>
-          {hasKids ? (
+          {hasKids && !st.filtering ? (
             <button
               type="button"
               aria-expanded={open}
@@ -114,7 +208,15 @@ const GenealogyRow: React.FC<{
           ) : (
             <span className="w-3.5 shrink-0" />
           )}
-          {isAsset ? (
+          {isCloud ? (
+            // Hidden-subtree marker: static, the count lives in the tooltip.
+            <span
+              className="truncate text-xs text-[#71717a]"
+              title={`${node.count} hidden ${node.count === 1 ? 'node' : 'nodes'}`}
+            >
+              ☁ ({node.count} children)
+            </span>
+          ) : isAsset ? (
             <>
               <span className="shrink-0 text-[10px] uppercase tracking-wide text-[#71717a]">{node.code}</span>
               <button
@@ -179,6 +281,14 @@ const AssetGenealogyTree: React.FC<AssetGenealogyTreeProps> = ({
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [vendorNames, setVendorNames] = useState<Map<number, string>>(new Map());
   const [stock, setStock] = useState<Map<number, number>>(new Map());
+  // Search (page mode only): committed chips plus the live box.
+  const [query, setQuery] = useState('');
+  const [chips, setChips] = useState<GenealogyChip[]>([]);
+  const [parseError, setParseError] = useState(false);
+  // Autocomplete dropdown: open while typing (Escape/blur closes it), plus the
+  // highlighted option index (-1 = none).
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [activeSuggest, setActiveSuggest] = useState(-1);
   const scrolledToEntry = useRef(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -274,9 +384,80 @@ const AssetGenealogyTree: React.FC<AssetGenealogyTreeProps> = ({
     moduleNavigator.navigateTo(`/asset/${id}`);
   }, [rootId, highlightId]);
 
-  const st: TreeState = { expanded, selectedUid, highlightUid, toggle, entryRef, visitAsset };
+  // Search (page mode): chips AND together; the live box parses as one more
+  // chip, or — when it is not an expression — filters by name substring.
+  const filtering = chips.length > 0 || query.trim() !== '';
+  const suggestions = useMemo(() => suggestGenealogyQuery(query), [query]);
+  const suggestVisible = suggestOpen && suggestions.length > 0;
+  const activeIdx =
+    suggestVisible && activeSuggest >= 0 && activeSuggest < suggestions.length ? activeSuggest : -1;
+  const predicate = useMemo(() => buildFilterPredicate(chips, query, stock), [chips, query, stock]);
+  const filteredForest = useMemo(
+    () => (filtering && forest ? filterGenealogy(forest, predicate) : null),
+    [filtering, forest, predicate],
+  );
+  // Survivors are force-expanded (the kept chain is already minimal) and the
+  // chevrons freeze; clearing the filter restores the normal expanded state.
+  const rows = useMemo(
+    () =>
+      filteredForest
+        ? visibleRows(filteredForest, new Set(flattenNodes(filteredForest).map((n) => n.uid)))
+        : visibleRows(forest ?? [], expanded),
+    [forest, expanded, filteredForest],
+  );
+  // Matched asset occurrences in the unfiltered forest: the count beside the
+  // chips, plus the uids whose rows get the gentle glow. Uids are path-joined,
+  // so a diamond occurrence lands once per path — size equals the count.
+  const { matchCount, matchUids } = useMemo(() => {
+    const uids = new Set<string>();
+    if (filtering && forest) {
+      const walk = (nodes: AssetGenealogyNode[]): void => {
+        for (const n of nodes) {
+          if (n.kind === 'asset' && predicate(n)) uids.add(n.uid);
+          walk(n.children);
+        }
+      };
+      walk(forest);
+    }
+    return { matchCount: uids.size, matchUids: uids };
+  }, [filtering, forest, predicate]);
 
-  const rows = useMemo(() => visibleRows(forest ?? [], expanded), [forest, expanded]);
+  // Enter: a parsed expression commits as a chip; bare text commits as a name
+  // chip (`|` splits an OR list); operator-bearing text that fails to parse
+  // keeps the text and shows the inline error.
+  const commitQuery = () => {
+    const text = query.trim();
+    if (!text) {
+      setParseError(false);
+      return;
+    }
+    const chip = parseGenealogyQuery(text) ?? (!/[=<>]/.test(text) ? bareTextToChip(text) : null);
+    if (chip) {
+      setChips((cs) => [...cs, chip]);
+      setQuery('');
+      setParseError(false);
+    } else {
+      setParseError(true);
+    }
+  };
+
+  // Accept a suggestion: splice its text over the token the user was typing.
+  const acceptSuggestion = (index: number) => {
+    const s = suggestions[index];
+    if (!s) return;
+    setQuery(query.slice(0, s.replaceStart) + s.insert + query.slice(s.replaceEnd));
+    setSuggestOpen(false);
+    setActiveSuggest(-1);
+  };
+
+  const removeChip = (index: number) => setChips((cs) => cs.filter((_, i) => i !== index));
+  // Chip click moves its source text back into the box for re-committing.
+  const editChip = (index: number) => {
+    setQuery(chipToText(chips[index]));
+    removeChip(index);
+  };
+
+  const st: TreeState = { expanded, selectedUid, highlightUid, filtering, matchUids, toggle, entryRef, visitAsset };
 
   const mode = rootId != null
     ? {
@@ -304,6 +485,77 @@ const AssetGenealogyTree: React.FC<AssetGenealogyTreeProps> = ({
           >
             Open full genealogy →
           </button>
+        </div>
+      )}
+      {rootId == null && (
+        <div className="mb-2 flex flex-col gap-1.5">
+          <div className="relative">
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => { setQuery(e.target.value); setParseError(false); setSuggestOpen(true); setActiveSuggest(-1); }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  // An actively highlighted option is accepted; otherwise Enter commits.
+                  if (suggestVisible && activeIdx >= 0) acceptSuggestion(activeIdx);
+                  else commitQuery();
+                } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                  if (!suggestions.length) return;
+                  e.preventDefault();
+                  setSuggestOpen(true);
+                  setActiveSuggest((i) =>
+                    Math.min(Math.max(i + (e.key === 'ArrowDown' ? 1 : -1), -1), suggestions.length - 1),
+                  );
+                } else if (e.key === 'Tab') {
+                  if (suggestVisible && activeIdx >= 0) { e.preventDefault(); acceptSuggestion(activeIdx); }
+                } else if (e.key === 'Escape') {
+                  setSuggestOpen(false);
+                }
+              }}
+              onBlur={() => setSuggestOpen(false)}
+              role="combobox"
+              aria-expanded={suggestVisible}
+              aria-controls={suggestVisible ? 'genealogy-suggest-list' : undefined}
+              aria-activedescendant={activeIdx >= 0 ? `genealogy-suggest-${activeIdx}` : undefined}
+              aria-autocomplete="list"
+              autoComplete="off"
+              placeholder="Search name, or filter — e.g. procurement = Buy | Make, bom qty >= 2"
+              className="w-full px-3 py-2 bg-[#27272a] border border-[#3f3f46] rounded-md text-[#fafafa] text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent placeholder:text-[#71717a]"
+            />
+            {suggestVisible && (
+              <ul
+                id="genealogy-suggest-list"
+                role="listbox"
+                aria-label="Search suggestions"
+                className="absolute z-20 mt-1 w-full rounded-md border border-[#3f3f46] bg-[#27272a] py-1 shadow-lg"
+              >
+                {suggestions.map((s, i) => (
+                  <li
+                    key={`${i}:${s.insert}`}
+                    id={`genealogy-suggest-${i}`}
+                    role="option"
+                    aria-selected={i === activeIdx}
+                    // mousedown (not click) + preventDefault: the input keeps focus, no blur race.
+                    onMouseDown={(e) => { e.preventDefault(); acceptSuggestion(i); }}
+                    className={`cursor-pointer truncate px-3 py-1.5 text-sm ${i === activeIdx ? 'bg-[#3f3f46] text-[#fafafa]' : 'text-[#e4e4e7]'}`}
+                  >
+                    {s.insert}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          {filtering && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {chips.map((chip, i) => (
+                <GenealogyFilterChip key={i} chip={chip} onEdit={() => editChip(i)} onRemove={() => removeChip(i)} />
+              ))}
+              <span className="ml-auto shrink-0 text-xs text-[#71717a]">{matchCount} matches</span>
+            </div>
+          )}
+          {parseError && (
+            <p className="text-xs text-[#f87171]">Can't parse — e.g. procurement = Buy | Make</p>
+          )}
         </div>
       )}
       <div ref={scrollRef} className={`${heightClass} overflow-y-auto`}>

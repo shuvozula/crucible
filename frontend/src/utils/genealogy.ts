@@ -44,7 +44,15 @@ export interface ArtifactNode extends AssetGenealogyNodeBase {
   href?: string;
 }
 
-export type AssetGenealogyNode = AssetNode | ArtifactNode;
+/** Inline marker for a search-hidden subtree (produced by `filterGenealogy`):
+ *  `count` is how many nodes the cloud stands for. Children stay empty so the
+ *  row helpers (`visibleRows`, `flattenNodes`, `findGenealogyNode`) work unchanged. */
+export interface CloudNode extends AssetGenealogyNodeBase {
+  kind: 'cloud';
+  count: number;
+}
+
+export type AssetGenealogyNode = AssetNode | ArtifactNode | CloudNode;
 
 /** Loose row shapes — the three endpoints keep their own key conventions. */
 export interface AssetRow {
