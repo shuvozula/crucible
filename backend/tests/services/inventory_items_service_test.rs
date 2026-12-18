@@ -35,6 +35,7 @@ mod inventory_items_service_tests {
             cad_drawing_filename: ActiveValue::NotSet,
             unit_cost: ActiveValue::NotSet,
             product_url: ActiveValue::NotSet,
+            is_equipment: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         }
@@ -170,10 +171,26 @@ mod inventory_items_service_tests {
             .await
             .expect("Failed to list seeded stock");
 
-        assert_eq!(lots.len(), 41, "35 stocked assets: 30 ×1, ASSET-019/022/024/028 ×2, ASSET-030 ×3");
+        // spec §2 decision 10: d20261217_029 appends 31 equipment ledger rows
+        // with a NULL plate and a NULL cage lot — equipment is installed at a
+        // work-station, never binned. This test is about *bin-controlled* stock,
+        // so its counts and attribute claims are scoped to the non-equipment
+        // assets d015/d019/d020/d021 plant. The equipment half of the invariant
+        // is asserted in tests/services/seed_invariant_test.rs.
+        let equipment_ids: std::collections::HashSet<i32> = seeded
+            .iter()
+            .filter(|a| a.asset_code.as_str() >= "ASSET-087" && a.asset_code.as_str() <= "ASSET-117")
+            .map(|a| a.id)
+            .collect();
+        let binned: Vec<_> = lots.iter().filter(|l| !equipment_ids.contains(&l.asset_id)).collect();
 
-        // Every seeded lot belongs to an asset, and to one that is stocked.
-        for lot in &lots {
+        assert_eq!(binned.len(), 41, "35 stocked assets: 30 ×1, ASSET-019/022/024/028 ×2, ASSET-030 ×3");
+
+        // Every bin-controlled lot belongs to an asset, and to one that is
+        // stocked. Equipment ledger rows are deliberately absent from `stock`
+        // with quantity > 0 — they are installed at a station (consumed, round
+        // 3) and seed_invariant_test proves that half.
+        for lot in &binned {
             assert!(seeded.iter().any(|a| a.id == lot.asset_id), "lot {} names an unknown asset", lot.id);
             assert!(
                 stock.iter().any(|s| s.asset_id == lot.asset_id && s.quantity > 0),
@@ -196,10 +213,10 @@ mod inventory_items_service_tests {
         }
 
         // The attributes the seed exists to demonstrate.
-        let serialized: Vec<_> = lots.iter().filter(|l| l.serial_number.is_some()).collect();
+        let serialized: Vec<_> = binned.iter().filter(|l| l.serial_number.is_some()).collect();
         assert_eq!(serialized.len(), 3, "ASSET-030 is the serial-number case");
         assert!(serialized.iter().all(|l| l.quantity == 1), "a serialized unit is one item");
-        assert!(lots.iter().all(|l| l.license_plate_number.is_some()), "every container has a plate");
+        assert!(binned.iter().all(|l| l.license_plate_number.is_some()), "every container has a plate");
 
         // The make item has no *supplier* lot — the shop built it.
         let bracket = seeded.iter().find(|a| a.asset_code == "ASSET-050").unwrap();
@@ -254,8 +271,8 @@ mod inventory_items_service_tests {
         // stronger form holds — every record placed, and every bin earns its
         // place rather than sitting empty.
         assert!(
-            lots.iter().all(|l| l.inventory_lot_id.is_some()),
-            "every seeded lot record sits in a cage lot"
+            binned.iter().all(|l| l.inventory_lot_id.is_some()),
+            "every bin-controlled lot record sits in a cage lot (equipment is the deliberate exception — decision 10)"
         );
 
         // The point of the 2026-12-14 reshape: bins are shared across part

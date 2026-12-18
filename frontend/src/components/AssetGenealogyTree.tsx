@@ -20,7 +20,7 @@ import {
   type GenealogyChip,
   type GenealogyField,
 } from '../utils/genealogySearch';
-import { CATEGORY_MAP } from '../constants/categoryMap';
+import { CATEGORY_MAP, EQUIPMENT_TAG } from '../constants/categoryMap';
 import { STATUS_COLORS } from '../constants/statusColors';
 import { PROCUREMENT_COLORS, PROCUREMENT_TYPES } from '../constants/assetOptions';
 import { BOM_LEVEL_COLORS, BOM_LEVEL_LABELS } from '../constants/bomLevels';
@@ -31,7 +31,8 @@ import { renderValue } from '../pages/DataPage';
 // across depths. Widget (trimmed): Asset | BOM Level | BOM Qty | On Hand. Page
 // adds Procurement | Category | Status between Asset and the level.
 const WIDGET_GRID = 'minmax(0,1fr) 6rem 3rem 3.25rem';
-const PAGE_GRID = 'minmax(0,1fr) 6rem 4.5rem 4.5rem 6rem 3rem 3.25rem';
+// Category column carries two bubbles for equipment assets (fix 2026-12-18) — wider than Status.
+const PAGE_GRID = 'minmax(0,1fr) 6rem 8.5rem 4.5rem 6rem 3rem 3.25rem';
 
 // Committed filter chips survive page navigation under this localStorage key.
 const CHIP_STORAGE_KEY = 'genealogy-filter-chips';
@@ -160,6 +161,7 @@ const GenealogyRow: React.FC<{
   const statusShort = isAsset ? node.statusShort : undefined;
   const catKey = isAsset ? node.category : undefined;
   const categoryShort = isAsset ? node.categoryShort : undefined;
+  const isEquipment = isAsset && node.isEquipment === true;
   const catLabel = (catKey ? CATEGORY_MAP[catKey]?.label : undefined) ?? catKey ?? '—';
   const ptKey = (isAsset ? node.procurementType : undefined) ?? '';
   const ptLabel = PROCUREMENT_TYPES.find((pt) => pt.key === ptKey)?.label ?? ptKey;
@@ -242,8 +244,9 @@ const GenealogyRow: React.FC<{
             <span className={metaCls}>
               {ptKey ? <LabelBubble label={ptLabel} color={PROCUREMENT_COLORS[ptKey]} tip={vendorName ?? ptLabel} /> : '—'}
             </span>
-            <span className={metaCls}>
-              {catKey && CATEGORY_MAP[catKey] ? <LabelBubble label={catLabel} short={categoryShort} color={CATEGORY_MAP[catKey]} /> : catLabel}
+            <span className="flex min-w-0 items-center gap-1">
+              {catKey && CATEGORY_MAP[catKey] ? <LabelBubble label={catLabel} short={categoryShort} color={CATEGORY_MAP[catKey]} /> : <span className="truncate text-xs text-[#a1a1aa]">{catLabel}</span>}
+              {isEquipment && <LabelBubble label={EQUIPMENT_TAG.label} color={EQUIPMENT_TAG} />}
             </span>
             <span className={metaCls}>
               {statusKey ? <LabelBubble label={statusLabel} short={statusShort} color={STATUS_COLORS[statusKey]} /> : statusLabel}

@@ -12,6 +12,9 @@ pub struct Model {
     pub product_id: Option<i32>,
     pub description: Option<String>,
     pub category: Option<String>,
+    /// Equipment tag: shop equipment (CNCs, welders, test rigs) is tagged on a
+    /// lifecycle category rather than being a category of its own (fix 2026-12-18).
+    pub is_equipment: bool,
     pub unit_of_measure_id: i32,
     pub weight: Option<rust_decimal::Decimal>,
     pub dimensions: Option<String>,
@@ -276,7 +279,8 @@ impl ProcurementType {
     }
 }
 
-/// Returns all 3 asset categories as (key, label) pairs.
+/// Returns all 3 asset categories as (key, label) pairs. Shop equipment is an
+/// `is_equipment` tag on these categories, not a fourth category (fix 2026-12-18).
 pub fn categories() -> Vec<(String, String)> {
     [
         ("part_design", "Part Design"),

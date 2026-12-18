@@ -22,6 +22,8 @@ mod services {
     mod vendors_service_test;
     mod inventory_service_test;
     mod inventory_items_service_test;
+    mod work_stations_service_test;
+    mod seed_invariant_test;
 }
 
 // Import API tests
@@ -32,4 +34,5 @@ mod api {
     mod inventory_api_test;
     mod inventory_items_api_test;
     mod inventory_lots_api_test;
+    mod work_stations_api_test;
 }

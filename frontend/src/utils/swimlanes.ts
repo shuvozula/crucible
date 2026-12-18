@@ -1,4 +1,4 @@
-import { ASSET_CATEGORIES, statusesForCategory } from '../constants/assetOptions';
+import { ASSET_CATEGORIES, CATEGORY_STATUS_KEYS, statusesForCategory } from '../constants/assetOptions';
 import type { AssetRow } from './genealogy';
 
 /** A card on the swimlane board — one asset, display fields already resolved. */
@@ -7,6 +7,8 @@ export interface SwimLaneCard {
   code: string;
   name: string;
   cost: number | string | null;
+  /** Shop-equipment tag (fix 2026-12-18): rides a lifecycle category like any asset. */
+  isEquipment?: boolean;
   /** Bridge-lane card mirrored from the next category: it belongs there, so it is not draggable in this tab. */
   crossCategory?: boolean;
 }
@@ -61,9 +63,10 @@ export function buildSwimlanes(assets: BoardRow[], categoryKey: string): SwimLan
     label: s.label,
     cards: [],
   }));
-  // Bridge into the next category (the last category, or an unknown key, gets none).
+  // Bridge into the next category that defines statuses (the last one, or an
+  // unknown key with no entry — e.g. a legacy equipment-category row — gets none).
   const idx = ASSET_CATEGORIES.findIndex((c) => c.key === categoryKey);
-  const next = idx >= 0 ? ASSET_CATEGORIES[idx + 1] : undefined;
+  const next = idx >= 0 ? ASSET_CATEGORIES.slice(idx + 1).find((c) => CATEGORY_STATUS_KEYS[c.key]) : undefined;
   let bridge: SwimLane | undefined;
   if (next) {
     const nextFirst = statusesForCategory(next.key)[0];
@@ -80,6 +83,7 @@ export function buildSwimlanes(assets: BoardRow[], categoryKey: string): SwimLan
     code: asset.assetCode ?? asset.asset_code ?? `#${asset.id}`,
     name: asset.name ?? '',
     cost: asset.rolledUpCost ?? asset.unitCost ?? null,
+    isEquipment: asset.isEquipment === true,
   });
 
   for (const asset of assets) {

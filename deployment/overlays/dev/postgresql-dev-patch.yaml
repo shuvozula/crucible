@@ -1,0 +1,15 @@
+# postgis/postgis publishes linux/amd64 only (checked 2026-12-18), so the base
+# manifest's image can never pull on an arm64 k3d node. deploy.sh builds the
+# native equivalent from deployment/Dockerfile.postgis and pushes it to the local
+# registry; this patch repoints the base image at it. The base stays portable
+# for amd64 machines.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crucible-postgresql
+spec:
+  template:
+    spec:
+      containers:
+      - name: postgresql
+        image: crucible-registry:5001/postgis/postgis:15-3.5

@@ -8,32 +8,39 @@ use rstest::fixture;
 use crucible_backend::migration::{Migrator, MigratorTrait};
 use sea_orm::{Database, DatabaseConnection};
 use std::env;
-use testcontainers_modules::{
-    postgres::Postgres,
-    testcontainers::{runners::AsyncRunner, ContainerAsync},
+use testcontainers_modules::testcontainers::{
+    core::{IntoContainerPort, WaitFor},
+    runners::AsyncRunner,
+    ContainerAsync, GenericImage, ImageExt,
 };
 
 
-/// Owns the SeaORM connection and the Postgres container for a single test.
+/// Owns the SeaORM connection and the PostGIS container for a single test.
 /// When this struct is dropped at the end of the test, `ContainerAsync`
 /// automatically stops and removes the Docker container.
 pub struct TestDb {
     pub db: DatabaseConnection,
-    _container: ContainerAsync<Postgres>,
+    _container: ContainerAsync<GenericImage>,
 }
 
 /**
-Per-test fixture: starts a fresh Postgres container, runs migrations,
+Per-test fixture: starts a fresh PostGIS container, runs migrations,
 and returns a `TestDb` guard that cleans up the container on drop.
 */
 #[fixture]
 pub async fn test_db() -> TestDb {
-    let container = Postgres::default()
-        .with_user("postgres")
-        .with_password("postgres")
+    // postgis/postgis, not bare postgres: m028 runs CREATE EXTENSION postgis
+    // and work_centers.polygon is geometry(Polygon, 0) (round 4, 2026-12-18).
+    let container: ContainerAsync<GenericImage> = GenericImage::new("postgis/postgis", "16-3.5")
+        .with_exposed_port(5432.tcp())
+        .with_wait_for(WaitFor::message_on_stderr(
+            "database system is ready to accept connections",
+        ))
+        .with_env_var("POSTGRES_USER", "postgres")
+        .with_env_var("POSTGRES_PASSWORD", "postgres")
         .start()
         .await
-        .expect("Failed to start Postgres container");
+        .expect("Failed to start PostGIS container");
 
     let host = container.get_host().await.expect("Failed to get host");
     let port = container

@@ -7,7 +7,7 @@ import Tooltip from '../components/Tooltip';
 import DataPage, { renderValue } from './DataPage';
 import AddAssetWizard from './AddAssetWizard';
 import AssetGenealogyTree from '../components/AssetGenealogyTree';
-import { CATEGORY_MAP } from '../constants/categoryMap';
+import { CATEGORY_MAP, EQUIPMENT_TAG } from '../constants/categoryMap';
 import { STATUS_COLORS } from '../constants/statusColors';
 import LabelBubble from '../components/LabelBubble';
 import LowerBoundArrow from '../components/LowerBoundArrow';
@@ -200,8 +200,15 @@ const Assets: React.FC = () => {
     if (col === 'category' || col === 'Category') {
       const catKey = strVal.toLowerCase().replace(/[\s_-]+/g, '_');
       const cat = CATEGORY_MAP[catKey];
-      if (cat) {
-        return <LabelBubble label={cat.label} short={(item as any).categoryShort} color={cat} />;
+      // Equipment is a tag now, not a category (fix 2026-12-18): teal bubble next to the category's.
+      const eq = (item as any).isEquipment === true;
+      if (cat || eq) {
+        return (
+          <span className="inline-flex items-center gap-1.5">
+            {cat && <LabelBubble label={cat.label} short={(item as any).categoryShort} color={cat} />}
+            {eq && <LabelBubble label={EQUIPMENT_TAG.label} color={EQUIPMENT_TAG} />}
+          </span>
+        );
       }
       return <span>{strVal}</span>;
     }
@@ -562,7 +569,10 @@ const AssetDetailView: React.FC<{
         <DetailRow label="Asset Code">{asset.assetCode || '—'}</DetailRow>
         <DetailRow label="Name">{asset.name || '—'}</DetailRow>
         <DetailRow label="Category">
-          {cat ? <LabelBubble label={cat.label} short={(asset as any).categoryShort} color={cat} /> : categoryLabel}
+          <span className="inline-flex flex-wrap items-center gap-2">
+            {cat ? <LabelBubble label={cat.label} short={(asset as any).categoryShort} color={cat} /> : categoryLabel}
+            {asset.isEquipment && <LabelBubble label={EQUIPMENT_TAG.label} color={EQUIPMENT_TAG} />}
+          </span>
         </DetailRow>
         <DetailRow label="Status">
           <LabelBubble label={statusLabel} short={(asset as any).statusShort} color={statusColor ?? undefined} />

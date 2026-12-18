@@ -9,7 +9,7 @@ import {
   PROCUREMENT_COLORS,
   PROCUREMENT_TYPES,
 } from '../constants/assetOptions';
-import { CATEGORY_MAP } from '../constants/categoryMap';
+import { CATEGORY_MAP, EQUIPMENT_TAG } from '../constants/categoryMap';
 import { STATUS_COLORS } from '../constants/statusColors';
 import { formatMoney } from '../utils/money';
 import { buildSwimlanes, categoryKeyOf, edgeScrollDir, rowMatches, type BoardRow } from '../utils/swimlanes';
@@ -52,6 +52,7 @@ const PanelBody: React.FC<{ asset: AssetFull }> = ({ asset }) => {
       <PanelField label="Name">{asset.name || '—'}</PanelField>
       <div className="flex flex-wrap items-center gap-2">
         {cat && <LabelBubble label={cat.label} color={cat} />}
+        {asset.isEquipment && <LabelBubble label={EQUIPMENT_TAG.label} color={EQUIPMENT_TAG} />}
         {asset.statusKey && <LabelBubble label={statusLabel} color={STATUS_COLORS[asset.statusKey]} />}
         {asset.procurementType && <LabelBubble label={ptLabel} color={PROCUREMENT_COLORS[asset.procurementType]} />}
       </div>
@@ -253,7 +254,7 @@ const AssetBoard: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
                   ? 'rounded-full border px-3 py-1.5 text-sm font-medium transition-colors'
                   : 'rounded-full border border-[#3f3f46] px-3 py-1.5 text-sm font-medium text-[#a1a1aa] transition-colors hover:border-[#52525b] hover:text-[#e4e4e7]'
               }
-              style={active ? { color: tint.text, borderColor: tint.text, backgroundColor: tint.bg } : undefined}
+              style={active && tint ? { color: tint.text, borderColor: tint.text, backgroundColor: tint.bg } : undefined}
             >
               {c.label} ({matches.filter((r) => categoryKeyOf(r.category) === c.key).length})
             </button>
@@ -344,7 +345,10 @@ const AssetBoard: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
                     onClick={() => setPanelId(card.id)}
                     className="cursor-pointer rounded-md border border-[#3f3f46] bg-[#27272a] p-3 text-left transition-colors hover:border-violet-500"
                   >
-                    <div className="text-xs text-[#a1a1aa]">{card.code}</div>
+                    <div className="flex items-center gap-1.5 text-xs text-[#a1a1aa]">
+                      <span className="truncate">{card.code}</span>
+                      {card.isEquipment && <LabelBubble label={EQUIPMENT_TAG.label} color={EQUIPMENT_TAG} />}
+                    </div>
                     <div className="text-sm text-[#fafafa]">{card.name || '—'}</div>
                     {card.cost != null && (
                       <div className="mt-1 text-xs text-[#34d399]">{formatMoney(card.cost)}</div>

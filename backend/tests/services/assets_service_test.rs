@@ -71,6 +71,7 @@ mod assets_service_tests {
             cad_drawing_filename: None,
             unit_cost: None,
             product_url: None,
+            is_equipment: false,
             created_at: now,
             updated_at: now,
         };
@@ -145,6 +146,7 @@ mod assets_service_tests {
             cad_drawing_filename: None,
             unit_cost: None,
             product_url: None,
+            is_equipment: false,
             created_at: updated_asset.created_at,
             updated_at: updated_asset.updated_at,
         };
@@ -202,6 +204,7 @@ mod assets_service_tests {
             cad_drawing_filename: ActiveValue::NotSet,
             unit_cost: ActiveValue::NotSet,
             product_url: ActiveValue::NotSet,
+            is_equipment: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -253,6 +256,7 @@ mod assets_service_tests {
             cad_drawing_filename: ActiveValue::NotSet,
             unit_cost: ActiveValue::NotSet,
             product_url: ActiveValue::NotSet,
+            is_equipment: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -300,6 +304,7 @@ mod assets_service_tests {
             cad_drawing_filename: ActiveValue::NotSet,
             unit_cost: ActiveValue::NotSet,
             product_url: ActiveValue::NotSet,
+            is_equipment: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -349,6 +354,7 @@ mod assets_service_tests {
             cad_drawing_filename: ActiveValue::NotSet,
             unit_cost: ActiveValue::NotSet,
             product_url: ActiveValue::NotSet,
+            is_equipment: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -391,6 +397,7 @@ mod assets_service_tests {
             cad_drawing_filename: ActiveValue::NotSet,
             unit_cost: ActiveValue::NotSet,
             product_url: ActiveValue::NotSet,
+            is_equipment: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -433,6 +440,7 @@ mod assets_service_tests {
             cad_drawing_filename: ActiveValue::NotSet,
             unit_cost: ActiveValue::NotSet,
             product_url: ActiveValue::NotSet,
+            is_equipment: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };

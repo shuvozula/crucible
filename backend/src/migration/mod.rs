@@ -22,6 +22,7 @@ mod m20261212_016_inventory;
 mod m20261212_018_cages_inventory_lots;
 mod m20261213_023_cage_lot_positions;
 mod m20261214_024_cage_lot_many_items;
+mod m20261217_028_work_center_layout;
 // Registered last in the Migrator vector, after the data migrations — a schema
 // change that must run after the seeds; see the file header.
 mod m20261214_026_drop_item_lot_number;
@@ -41,6 +42,8 @@ mod d20261213_021_seed_inventory_alignment;
 mod d20261213_022_seed_cages;
 mod d20261214_025_seed_lot_assignments;
 mod d20261215_027_seed_cad_drawings;
+mod d20261217_029_seed_equipment_assets;
+mod d20261217_030_seed_work_centers;
 
 // Re-export plumbing at crate root so submodules can access it.
 pub use schema_util::exec_raw_sql;
@@ -67,6 +70,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261212_018_cages_inventory_lots::Migration) as Box<dyn MigrationTrait>,
             Box::new(m20261213_023_cage_lot_positions::Migration) as Box<dyn MigrationTrait>,
             Box::new(m20261214_024_cage_lot_many_items::Migration) as Box<dyn MigrationTrait>,
+            Box::new(m20261217_028_work_center_layout::Migration) as Box<dyn MigrationTrait>,
             // ── Data migrations (seed/reference data — always runs last) ──
             Box::new(d20250101_001_db_seed_data::Migration) as Box<dyn MigrationTrait>,
             Box::new(d20250602_005_bom_seed_data::Migration) as Box<dyn MigrationTrait>,
@@ -81,6 +85,8 @@ impl MigratorTrait for Migrator {
             Box::new(d20261213_022_seed_cages::Migration) as Box<dyn MigrationTrait>,
             Box::new(d20261214_025_seed_lot_assignments::Migration) as Box<dyn MigrationTrait>,
             Box::new(d20261215_027_seed_cad_drawings::Migration) as Box<dyn MigrationTrait>,
+            Box::new(d20261217_029_seed_equipment_assets::Migration) as Box<dyn MigrationTrait>,
+            Box::new(d20261217_030_seed_work_centers::Migration) as Box<dyn MigrationTrait>,
             // A schema migration deliberately placed after the data migrations:
             // the seeds insert `inventory_items.lot_number` and d025 matches on
             // it, so the column drop must run last. See the file header.

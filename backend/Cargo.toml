@@ -33,7 +33,6 @@ sea-orm-migration = { version = "2.0", features = ["runtime-tokio-rustls", "sqlx
 
 [dev-dependencies]
 mockall = "0.15"
-actix-web = "4.4"
 testcontainers = "0.27"
 testcontainers-modules = { version = "0.15", features = ["postgres"] }
 rstest = "0.28"

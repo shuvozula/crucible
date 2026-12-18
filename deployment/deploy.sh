@@ -73,11 +73,23 @@ echo "Tagging and pushing frontend image to registry..."
 docker tag crucible-frontend:latest ${REGISTRY}/crucible-frontend:latest
 docker push ${REGISTRY}/crucible-frontend:latest
 
+# Build PostGIS image (postgis/postgis is amd64-only upstream; this is the
+# native arm64 build for Apple Silicon k3d nodes — see Dockerfile.postgis)
+echo ""
+echo "Building PostGIS image..."
+docker build -t postgis/postgis:15-3.5 -f deployment/Dockerfile.postgis deployment/
+
+echo ""
+echo "Tagging and pushing PostGIS image to registry..."
+docker tag postgis/postgis:15-3.5 ${REGISTRY}/postgis/postgis:15-3.5
+docker push ${REGISTRY}/postgis/postgis:15-3.5
+
 echo ""
 echo "Images built and pushed successfully!"
 echo "  - crucible-backend:latest"
 echo "  - crucible-db-migration:latest"
 echo "  - crucible-frontend:latest"
+echo "  - postgis/postgis:15-3.5"
 
 # Deploy to kubernetes
 echo ""
