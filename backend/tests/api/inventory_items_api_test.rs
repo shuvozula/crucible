@@ -38,6 +38,7 @@ mod inventory_items_api_tests {
             cad_drawing_filename: ActiveValue::NotSet,
             unit_cost: ActiveValue::NotSet,
             product_url: ActiveValue::NotSet,
+            is_equipment: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         }

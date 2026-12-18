@@ -7,3 +7,4 @@ patchesStrategicMerge:
 - backend-dev-patch.yaml
 - frontend-dev-patch.yaml
 - db-migration-dev-patch.yaml
+- postgresql-dev-patch.yaml

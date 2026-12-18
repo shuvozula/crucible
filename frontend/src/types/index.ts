@@ -17,6 +17,9 @@ export interface Asset {
   vendorId?: number;
   vendorName?: string;
   versionId?: number;
+  /** Shop-equipment tag (fix 2026-12-18): equipment is a flag on a lifecycle
+   *  category, not a category of its own. Read-only — the seed decides it. */
+  isEquipment?: boolean;
 }
 
 export interface AssetFull extends Asset {
@@ -182,3 +185,50 @@ export interface LotItemRow {
   asset_name?: string;
   quantity: number;
 }
+
+// ── Work Centers (spec 2026-12-17-work-centers-design) ─────────────────────
+
+/** A shop-floor room. Wire quirk: `GET /api/work-centers` serializes the Rust
+ *  model verbatim, so the active flag arrives snake_case (`is_active`) while
+ *  `PUT /api/work-centers/{id}` takes camelCase `isActive` in its body. */
+export interface WorkCenter {
+  id: number;
+  code: string;
+  name: string;
+  description?: string | null;
+  location?: string | null;
+  capacity?: number | null;
+  is_active: boolean;
+  /** Floor outline as an open GeoJSON-style ring `[[x,y],…]` in px; `[]` = no outline yet. */
+  shape: number[][];
+  /** Stations seated in this center (row-enriched on GET). */
+  stationCount?: number;
+}
+
+/** A bay (desk|bench|table|machine|stand|hood) inside a work center. */
+export interface WorkStation {
+  id: number;
+  workCenterId: number;
+  code: string;
+  name: string;
+  description?: string | null;
+  kind: string;
+  /** Footprint as an open ring `[[x,y],…]` in absolute canvas px — any polygon
+   *  (round 4.5: replaced posX/posY/width/height so U-shaped bays are possible). */
+  shape: number[][];
+  isActive: boolean;
+  equipment?: WorkStationAsset[];
+}
+
+/** One equipment assignment. `id` is the `work_station_assets` row id — the
+ *  handle `DELETE /api/work-station-assets/{id}` removes. */
+export interface WorkStationAsset {
+  id: number;
+  assetId: number;
+  assetCode: string;
+  name: string;
+  /** Offset within the station; null = auto-grid by the frontend. */
+  posX?: number | null;
+  posY?: number | null;
+}
+

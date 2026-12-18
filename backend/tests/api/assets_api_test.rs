@@ -36,6 +36,7 @@ mod assets_api_tests {
             cad_drawing_filename: ActiveValue::NotSet,
             unit_cost: ActiveValue::NotSet,
             product_url: ActiveValue::NotSet,
+            is_equipment: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         }
@@ -71,6 +72,7 @@ mod assets_api_tests {
             cad_drawing_filename: ActiveValue::NotSet,
             unit_cost: ActiveValue::NotSet,
             product_url: ActiveValue::NotSet,
+            is_equipment: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -148,6 +150,7 @@ mod assets_api_tests {
             cad_drawing_filename: ActiveValue::NotSet,
             unit_cost: ActiveValue::NotSet,
             product_url: ActiveValue::NotSet,
+            is_equipment: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -190,6 +193,7 @@ mod assets_api_tests {
             cad_drawing_filename: ActiveValue::NotSet,
             unit_cost: ActiveValue::NotSet,
             product_url: ActiveValue::NotSet,
+            is_equipment: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -232,6 +236,7 @@ mod assets_api_tests {
             cad_drawing_filename: ActiveValue::NotSet,
             unit_cost: ActiveValue::NotSet,
             product_url: ActiveValue::NotSet,
+            is_equipment: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -274,6 +279,7 @@ mod assets_api_tests {
             cad_drawing_filename: ActiveValue::NotSet,
             unit_cost: ActiveValue::NotSet,
             product_url: ActiveValue::NotSet,
+            is_equipment: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -316,6 +322,7 @@ mod assets_api_tests {
             cad_drawing_filename: ActiveValue::NotSet,
             unit_cost: ActiveValue::NotSet,
             product_url: ActiveValue::NotSet,
+            is_equipment: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };
@@ -444,6 +451,7 @@ mod assets_api_tests {
             cad_drawing_filename: ActiveValue::Set(Some("bracket.step".to_string())),
             unit_cost: ActiveValue::Set(Some(rust_decimal::Decimal::from_str("12.99").unwrap())),
             product_url: ActiveValue::Set(Some("https://www.mcmaster.com/91299A123".to_string())),
+            is_equipment: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         };

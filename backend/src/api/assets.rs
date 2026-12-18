@@ -107,6 +107,8 @@ async fn get_assets(db: web::Data<DatabaseConnection>, req: HttpRequest) -> Resu
                         if let Some(val) = obj.remove("cad_drawing_filename") { obj.insert("cadDrawingFilename".to_string(), val); }
                         if let Some(val) = obj.remove("unit_cost") { obj.insert("unitCost".to_string(), val); }
                         if let Some(val) = obj.remove("product_url") { obj.insert("productUrl".to_string(), val); }
+                        // Equipment tag (fix 2026-12-18) — read-only; the seed sets it.
+                        if let Some(val) = obj.remove("is_equipment") { obj.insert("isEquipment".to_string(), val); }
                         // Drives the violet BOM icon and its tooltip on the Assets list.
                         let asset_id = obj.get("id").and_then(|v| v.as_i64()).map(|v| v as i32);
                         obj.insert("hasBom".to_string(), json!(asset_id.is_some_and(|i| bom_map.contains_key(&i))));
@@ -155,6 +157,8 @@ async fn get_asset_by_id(db: web::Data<DatabaseConnection>, path: web::Path<i32>
                 if let Some(val) = obj.remove("cad_drawing_filename") { obj.insert("cadDrawingFilename".to_string(), val); }
                 if let Some(val) = obj.remove("unit_cost") { obj.insert("unitCost".to_string(), val); }
                 if let Some(val) = obj.remove("product_url") { obj.insert("productUrl".to_string(), val); }
+                // Equipment tag (fix 2026-12-18) — read-only; the seed sets it.
+                if let Some(val) = obj.remove("is_equipment") { obj.insert("isEquipment".to_string(), val); }
                 // Asset value for the Edit-Asset panel; omitted when the roll-up errs.
                 if let Some(val) = values.get(&id) {
                     obj.insert("rolledUpCost".to_string(), serde_json::to_value(val.total).unwrap_or_default());
@@ -362,6 +366,7 @@ async fn create_asset(db: web::Data<DatabaseConnection>, body: web::Json<serde_j
         cad_drawing_filename,
         unit_cost,
         product_url,
+        is_equipment: ActiveValue::NotSet,
         created_at: ActiveValue::Set(now),
         updated_at: ActiveValue::Set(now),
     };
@@ -530,6 +535,8 @@ async fn update_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>, b
         cad_drawing_filename,
         unit_cost,
         product_url,
+        // Read-only: the equipment tag is decided by the seed, never by PUT.
+        is_equipment: ActiveValue::NotSet,
         created_at: ActiveValue::NotSet,
         updated_at: ActiveValue::Set(now),
     };
@@ -559,6 +566,8 @@ async fn update_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>, b
                 if let Some(val) = obj.remove("cad_drawing_filename") { obj.insert("cadDrawingFilename".to_string(), val); }
                 if let Some(val) = obj.remove("unit_cost") { obj.insert("unitCost".to_string(), val); }
                 if let Some(val) = obj.remove("product_url") { obj.insert("productUrl".to_string(), val); }
+                // Equipment tag (fix 2026-12-18) — read-only; the seed sets it.
+                if let Some(val) = obj.remove("is_equipment") { obj.insert("isEquipment".to_string(), val); }
             }
             Ok(HttpResponse::Ok().json(json!({"status": "success", "data": data})))
         }

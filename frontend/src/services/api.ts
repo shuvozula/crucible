@@ -2,6 +2,8 @@
 // API Service — fetches from backend, navigates between modules
 // ============================================
 
+import type { WorkCenter, WorkStation } from '../types';
+
 async function jsonResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const body = (await res.json()) as any;
@@ -120,7 +122,51 @@ export const api = {
       fetch(`/api/xbom-items/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
   },
   productionRuns: { getAll: () => fetch('/api/production-runs').then(r => jsonResponse<any[]>(r)) },
-  workCenters: { getAll: () => fetch('/api/work-centers').then(r => jsonResponse<any[]>(r)) },
+  workCenters: {
+    getAll: () => fetch('/api/work-centers').then(r => jsonResponse<WorkCenter[]>(r)),
+    getById: (id: number) => fetch(`/api/work-centers/${id}`).then(r => jsonResponse<WorkCenter>(r)),
+    /** First grid spot where a width×height station fits inside the floor polygon (PostGIS placement, round 4). */
+    getFreeSpot: (id: number, width: number, height: number) =>
+      fetch(`/api/work-centers/${id}/free-spot?width=${width}&height=${height}`).then(r => jsonResponse<{ x: number; y: number }>(r)),
+    /** Partial update, camelCase body: {name?, description?, location?, capacity?, isActive?, shape?}. */
+    update: (id: number, data: Record<string, unknown>) =>
+      fetch(`/api/work-centers/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+  },
+  workStations: {
+    // The list filter is snake_case `work_center_id` server-side.
+    getByCenter: (workCenterId: number) =>
+      fetch(`/api/work-stations?work_center_id=${workCenterId}`).then(r => jsonResponse<WorkStation[]>(r)),
+    /** Body: {workCenterId, code, name, kind?, description?, shape?}. Omitted shape →
+     *  the backend auto-places a default 160×100 rect at the first free spot. */
+    create: (data: Record<string, unknown>) =>
+      fetch('/api/work-stations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    update: (id: number, data: Record<string, unknown>) =>
+      fetch(`/api/work-stations/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    remove: (id: number) =>
+      fetch(`/api/work-stations/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
+    /** posX/posY (or null) offset the equipment inside the station; absent = auto-grid. */
+    assignAsset: (workStationId: number, data: { assetId: number; posX?: number | null; posY?: number | null }) =>
+      fetch(`/api/work-stations/${workStationId}/assets`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    /** `id` is the WorkStationAsset row id from the station's equipment list. */
+    unassignAsset: (workStationAssetId: number) =>
+      fetch(`/api/work-station-assets/${workStationAssetId}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
+  },
   manufacturingOrders: { getAll: () => fetch('/api/manufacturing-orders').then(r => jsonResponse<any[]>(r)) },
   unitOfMeasures: {
     getAll: () => fetch('/api/unit-of-measures').then(r => jsonResponse<any[]>(r)),

@@ -38,6 +38,7 @@ mod work_orders_service_tests {
             cad_drawing_filename: ActiveValue::NotSet,
             unit_cost: ActiveValue::NotSet,
             product_url: ActiveValue::NotSet,
+            is_equipment: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         }
@@ -91,7 +92,9 @@ mod work_orders_service_tests {
             id: 1,
             work_order_number: "WO-001".to_string(),
             work_instruction_id: None,
-            work_center_id: Some(1),
+            // No center: d20261217_030 seeds five, and a hardcoded id would now
+            // resolve to one of them instead of proving the link is optional.
+            work_center_id: None,
             product_id: Some(1),
             asset_id: Some(asset.id),
             quantity: Decimal::from(100),

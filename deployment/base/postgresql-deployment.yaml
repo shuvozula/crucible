@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
       - name: postgresql
-        image: postgres:15
+        image: postgis/postgis:15-3.5
         env:
         - name: POSTGRES_DB
           value: "crucible"

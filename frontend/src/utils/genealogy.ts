@@ -31,6 +31,8 @@ export interface AssetNode extends AssetGenealogyNodeBase {
   statusShort?: string;
   categoryShort?: string;
   category?: string;
+  /** Shop-equipment tag (fix 2026-12-18): a flag, not a category. */
+  isEquipment?: boolean;
   procurementType?: string;
   vendorId?: number;
   rolledUpCost?: number | string | null;
@@ -64,6 +66,7 @@ export interface AssetRow {
   statusShort?: string | null;
   categoryShort?: string | null;
   category?: string | null;
+  isEquipment?: boolean | null;
   procurementType?: string | null;
   /** The list endpoint keeps these snake_case; by-id renames to camel — read both. */
   vendorId?: number | null;
@@ -155,6 +158,7 @@ export function buildGenealogyForest(
       statusShort: a.statusShort ?? undefined,
       categoryShort: a.categoryShort ?? undefined,
       category: a.category ?? undefined,
+      isEquipment: a.isEquipment ?? undefined,
       procurementType: a.procurementType ?? undefined,
       vendorId: a.vendorId ?? a.vendor_id ?? undefined,
       rolledUpCost: a.rolledUpCost,

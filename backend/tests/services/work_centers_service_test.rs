@@ -61,6 +61,7 @@ mod work_centers_service_tests {
             description: Some("This is a test work center".to_string()),
             location: Some("Floor 1".to_string()),
             capacity: Some(100),
+            shape: serde_json::json!([]),
             is_active: true,
             created_at: now,
             updated_at: now,
@@ -109,5 +110,47 @@ mod work_centers_service_tests {
             .await
             .expect("Failed to delete work center");
         assert!(deleted);
+    }
+
+    #[rstest]
+    #[tokio::test]
+    async fn test_shape_round_trip(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        // Store a floor shape and read it back: the ring must survive
+        // ST_GeomFromGeoJSON's ring closure + ST_AsGeoJSON's closing-point
+        // strip unchanged (catches the geometry round-trip bugs of rounds 4/4.5).
+        let now = Utc::now().naive_utc();
+        let wc = work_centers_service::create_work_center(
+            db,
+            &work_centers::ActiveModel {
+                id: ActiveValue::NotSet,
+                code: ActiveValue::Set("WC-SVC-SHAPE-01".to_string()),
+                name: ActiveValue::Set("Shape Round Trip".to_string()),
+                description: ActiveValue::NotSet,
+                location: ActiveValue::NotSet,
+                capacity: ActiveValue::NotSet,
+                is_active: ActiveValue::Set(true),
+                created_at: ActiveValue::Set(now),
+                updated_at: ActiveValue::Set(now),
+            },
+        )
+        .await
+        .expect("create work center");
+
+        let ring = serde_json::json!([[10, 10], [210, 10], [210, 160], [10, 160]]);
+        work_centers_service::set_work_center_shape(db, wc.id, &ring)
+            .await
+            .expect("set shape");
+        let fetched = work_centers_service::get_work_center_by_id(db, wc.id)
+            .await
+            .expect("get by id")
+            .expect("center found");
+        assert_eq!(fetched.shape, ring);
     }
 }

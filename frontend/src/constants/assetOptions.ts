@@ -30,34 +30,36 @@ export const ASSET_STATUSES: Array<{ key: string; label: string }> = [
   { key: 'completed', label: 'Completed' },
 ];
 
+/** Status keys grouped by category key (mirrors backend's statuses_by_category).
+ *  A category with no entry (unknown or legacy key) falls back to all statuses. */
+export const CATEGORY_STATUS_KEYS: Record<string, string[]> = {
+  part_design: [
+    'design_draft',
+    'design_under_review',
+    'released_as_prototype',
+    'released_to_production',
+    'obsolete_design',
+  ],
+  order_serialization: [
+    'planned_scheduled',
+    'kitted_allocated',
+    'serialized_for_pre_production',
+  ],
+  production: [
+    'queued_for_production',
+    'work_in_progress',
+    'non_conformance',
+    'rework',
+    'quality_tests',
+    'completed',
+  ],
+};
+
 /// Filter statuses by category key (mirrors backend's statuses_for_category).
 export function statusesForCategory(categoryKey: string): Array<{ key: string; label: string }> {
   if (!categoryKey) return ASSET_STATUSES;
 
-  const categoryStatuses: Record<string, string[]> = {
-    part_design: [
-      'design_draft',
-      'design_under_review',
-      'released_as_prototype',
-      'released_to_production',
-      'obsolete_design',
-    ],
-    order_serialization: [
-      'planned_scheduled',
-      'kitted_allocated',
-      'serialized_for_pre_production',
-    ],
-    production: [
-      'queued_for_production',
-      'work_in_progress',
-      'non_conformance',
-      'rework',
-      'quality_tests',
-      'completed',
-    ],
-  };
-
-  const keys = categoryStatuses[categoryKey];
+  const keys = CATEGORY_STATUS_KEYS[categoryKey];
   if (!keys) return ASSET_STATUSES;
 
   return ASSET_STATUSES.filter(s => keys.includes(s.key));

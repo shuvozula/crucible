@@ -6,6 +6,7 @@ import Assets from './pages/Assets';
 import BOMManagement from './pages/BOMManagement';
 import Inventory from './pages/Inventory';
 import Cages from './pages/Cages';
+import WorkCenters from './pages/WorkCenters';
 import WorkOrders from './pages/WorkOrders';
 import PurchaseOrders from './pages/PurchaseOrders';
 import ProductionRuns from './pages/ProductionRuns';
@@ -59,6 +60,7 @@ const App: React.FC = () => {
       case 'bom': return <BOMManagement />;
       case 'inventory': return <Inventory />;
       case 'cages': return <Cages />;
+      case 'work-centers': return <WorkCenters />;
       case 'work-orders': return <WorkOrders />;
       case 'purchase-orders': return <PurchaseOrders />;
       case 'production-runs': return <ProductionRuns />;

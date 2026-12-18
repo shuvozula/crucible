@@ -38,6 +38,7 @@ mod inventory_service_tests {
             cad_drawing_filename: ActiveValue::NotSet,
             unit_cost: ActiveValue::NotSet,
             product_url: ActiveValue::NotSet,
+            is_equipment: ActiveValue::NotSet,
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         }
@@ -150,7 +151,11 @@ mod inventory_service_tests {
         // Inventory:Assets is 1:1 — a row for every planted asset, and none for
         // an asset no migration planted.
         assert_eq!(rows.len(), seeded.len(), "every asset should have exactly one stock row");
-        assert_eq!(seeded.len(), 68, "d015 (39) + d019 engine (19) + d020 first-stage/vehicle (10)");
+        assert_eq!(
+            seeded.len(),
+            99,
+            "d015 (39) + d019 engine (19) + d020 first-stage/vehicle (10) + d029 equipment (31)"
+        );
 
         let id_of = |code: &str| -> i32 {
             match seeded.iter().find(|a| a.asset_code == code) {

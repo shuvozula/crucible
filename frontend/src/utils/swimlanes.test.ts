@@ -136,9 +136,9 @@ describe('buildSwimlanes', () => {
       'part_design',
     );
     const cards = lanes[0]!.cards;
-    expect(cards[0]).toEqual({ id: 9, code: 'OLD-9', name: 'Asset 9', cost: '12.50' });
+    expect(cards[0]).toEqual({ id: 9, code: 'OLD-9', name: 'Asset 9', cost: '12.50', isEquipment: false });
     expect(cards[1]!.cost).toBe(3);
-    expect(cards[2]).toEqual({ id: 11, code: '#11', name: '', cost: null });
+    expect(cards[2]).toEqual({ id: 11, code: '#11', name: '', cost: null, isEquipment: false });
   });
 });
 
