@@ -92,6 +92,35 @@ ending, the pointer leaving a zone (the middle 60% stops it), or leaving the
 strip stops the loop. The direction is re-read every frame, so dragging
 across the strip mid-loop flips the scroll without restarting it.
 
+**Amendment 6 (2026-12-18):** the Production tab is gone. Production progress
+is tracked by work orders — serial-numbered instances of an asset — not by the
+asset itself, so the asset vocabulary ends at the handoff:
+`queued_for_production` is the only production status the frontend offers and
+the board shows just the Part Design and Order & Serialization tabs
+(`BOARD_CATEGORIES` in `AssetBoard.tsx`). Handed-off assets still appear at
+the end of the Order & Serialization tab as non-draggable mirror cards in the
+Queued for Production bridge lane; their title now reads "production is
+tracked by work orders" instead of naming a tab. `swimlanes.ts` needed no
+changes — its bridge lookup still finds production as the next category, and
+the Production category itself stays valid in data (List view, dropdowns, edit
+form). Backend enum, `/api/assets/statuses` and the seed data are untouched:
+the old generic seed's post-queue assets (ASSET-010..014) were already deleted
+at runtime by `d20261208_015_seed_rocket_factory`. Details:
+`docs/specs/2026-12-18-asset-swimlane-production-removal.md`. This amendment
+supersedes the earlier "3 category tabs" / "Production's 6 lanes" verification
+lines below.
+
+**Amendment 7 (2026-12-18):** the board left the Assets page for a module of
+its own. The sidebar gained `Development` (directly above Production) →
+`/development` → `Development.tsx`, which renders `<AssetBoard />` bare: no
+page header, because the board's own category tabs identify the page and the
+lane-strip height math assumes the board is the page's only chrome. `App.tsx`
+gained the import + case; module ids resolve by identity, so `api.ts` needed
+nothing. The Assets page is now the list alone — the List|Swimlanes `viewTab`
+bar, its `assets-view-tab` localStorage key and the board's `onChanged` prop
+(its only caller was the tab) are gone, and the strip's height constant was
+retuned 14.5rem → 11.8rem (the viewTabs bar's ~43px no longer sits above it).
+
 ## Approaches considered (drag mechanics)
 
 | Approach | Trade-off | Verdict |

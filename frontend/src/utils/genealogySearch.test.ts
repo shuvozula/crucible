@@ -494,8 +494,9 @@ describe('suggestGenealogyQuery', () => {
     ]);
   });
 
-  it('caps at 10 and closes once the typed value is already canonical', () => {
-    expect(suggestGenealogyQuery('status = ')).toHaveLength(10); // 14 statuses exist
+  it('offers every status value and closes once the typed value is already canonical', () => {
+    // The trimmed vocabulary (ends at queued_for_production) is under the cap of 10.
+    expect(suggestGenealogyQuery('status = ')).toHaveLength(9);
     expect(suggestGenealogyQuery('procurement = Buy (Off-the-shelf)')).toEqual([]);
   });
 
