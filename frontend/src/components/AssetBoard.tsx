@@ -16,15 +16,16 @@ import { buildSwimlanes, categoryKeyOf, edgeScrollDir, rowMatches, type BoardRow
 import type { AssetFull } from '../types';
 
 /**
- * JIRA-style swimlane board — a sibling view to the Assets list: one tab per
- * category, one vertical lane per status of that category, one card per asset.
- * Dragging a card to another lane PUTs the new status (optimistic, reverts on
- * failure); a drop onto a bridge lane also moves the category so the card
- * lands in the next tab — and the bridge lane keeps showing it (mirrored from
- * the next category's first status) until it moves on there. Clicking a card
+ * JIRA-style swimlane board — the Development page: one tab per
+ * lifecycle category (Part Design, Order & Serialization — production is
+ * work-order territory, see BOARD_CATEGORIES), one vertical lane per status
+ * of that category, one card per asset. Dragging a card to another lane PUTs
+ * the new status (optimistic, reverts on failure); a drop onto a bridge lane
+ * also moves the category, and the bridge lane keeps showing the handed-off
+ * card (mirrored from the next category's first status). Clicking a card
  * opens a short detail drawer with a link to the full asset page.
  *
- * The board fetches its own rows: the parent list's items carry its
+ * The board fetches its own rows: the Assets list's items carry its
  * server-side search filter, which must not leak into the board.
  *
  * Dragging within the left or right 20% of the strip auto-scrolls it that way,
@@ -33,6 +34,11 @@ import type { AssetFull } from '../types';
  * shortcut: native HTML5 drag events — mouse only; @dnd-kit is the upgrade
  * path if touch dragging ever matters.
  */
+
+/** The board ends at the handoff: anything past Queued for Production is a
+ *  work order's business, so production gets no tab — handed-off assets show
+ *  as mirror cards in the Order & Serialization tab's bridge lane. */
+const BOARD_CATEGORIES = ASSET_CATEGORIES.filter((c) => c.key !== 'production');
 
 const PanelField: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="flex flex-col gap-1">
@@ -43,7 +49,8 @@ const PanelField: React.FC<{ label: string; children: React.ReactNode }> = ({ la
 
 const PanelBody: React.FC<{ asset: AssetFull }> = ({ asset }) => {
   const cat = CATEGORY_MAP[categoryKeyOf(asset.category)];
-  const statusLabel = ASSET_STATUSES.find((s) => s.key === asset.statusKey)?.label ?? '';
+  // Legacy post-queue statuses are no longer in ASSET_STATUSES — show the raw key.
+  const statusLabel = ASSET_STATUSES.find((s) => s.key === asset.statusKey)?.label ?? asset.statusKey ?? '';
   const ptLabel =
     PROCUREMENT_TYPES.find((pt) => pt.key === asset.procurementType)?.label ?? asset.procurementType ?? '';
 
@@ -81,14 +88,14 @@ const PanelBody: React.FC<{ asset: AssetFull }> = ({ asset }) => {
   );
 };
 
-const AssetBoard: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
+const AssetBoard: React.FC = () => {
   const [rows, setRows] = useState<BoardRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // Remembered across navigation and hard refresh; a missing/invalid key falls
   // back to the first category.
   const [categoryKey, setCategoryKey] = useState(() =>
-    ASSET_CATEGORIES.find((c) => c.key === localStorage.getItem('asset-board-category'))?.key ?? ASSET_CATEGORIES[0].key);
+    BOARD_CATEGORIES.find((c) => c.key === localStorage.getItem('asset-board-category'))?.key ?? BOARD_CATEGORIES[0].key);
   /** Client-side filter over the board's own rows — the list's search box is server-side. */
   const [query, setQuery] = useState('');
   /** Optimistic status overrides from drags, keyed by asset id; deleted on PUT failure. */
@@ -171,7 +178,7 @@ const AssetBoard: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
     setError(null);
     setMoved((m) => ({ ...m, [id]: laneKey }));
     // Bridge lanes hold the next category's first status — carry its category
-    // so the asset really lands in that tab. The PUT handler reads
+    // so the asset really lands in that category. The PUT handler reads
     // asset_code/name with unwrap_or("") — carry both so a status-only change
     // can never blank them. Everything else stays NotSet.
     const bridge = lanes.find((l) => l.key === laneKey)?.bridgeOf;
@@ -184,11 +191,10 @@ const AssetBoard: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
       })
       .then(() => {
         // The board fetches once on mount: fold the move back into local rows so
-        // the next tab shows the card without a reload.
+        // the card shows in its new lane without a reload.
         setRows((rs) =>
           rs.map((r) => (r.id === id ? { ...r, statusKey: laneKey, category: bridge ?? r.category } : r)),
         );
-        onChanged?.();
       })
       .catch(() => {
         setMoved((m) => {
@@ -241,7 +247,7 @@ const AssetBoard: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
   return (
     <div className="flex flex-col gap-4 p-6">
       <div className="flex items-center gap-2">
-        {ASSET_CATEGORIES.map((c) => {
+        {BOARD_CATEGORIES.map((c) => {
           const active = c.key === categoryKey;
           const tint = CATEGORY_MAP[c.key];
           return (
@@ -281,14 +287,14 @@ const AssetBoard: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#334155] border-t-violet-500" />
         </div>
       ) : (
-        // 100vh − shell chrome above and below (header, viewTabs, board padding, footer) so the strip ends at <main>'s bottom.
+        // 100vh − shell chrome above and below (header, board padding, footer) so the strip ends at <main>'s bottom.
         <div
           ref={stripRef}
           onDragOver={(e) => autoScrollOver(e.clientX)}
           onDragLeave={(e) => {
             if (!e.currentTarget.contains(e.relatedTarget as Node | null)) stopAutoScroll();
           }}
-          className="flex h-[calc(100vh-14.5rem)] gap-3 overflow-x-auto pb-2"
+          className="flex h-[calc(100vh-11.8rem)] gap-3 overflow-x-auto pb-2"
         >
           {lanes.map((lane) => {
             // Bridge lanes carry the next category's tint so the handoff reads at a glance.
@@ -331,7 +337,9 @@ const AssetBoard: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
                     draggable={!card.crossCategory}
                     title={
                       card.crossCategory
-                        ? `Handed off — move this asset in the ${nextLabel} tab`
+                        ? lane.bridgeOf === 'production'
+                          ? 'Handed off — production is tracked by work orders'
+                          : `Handed off — move this asset in the ${nextLabel} tab`
                         : undefined
                     }
                     onDragStart={(e) => {

@@ -49,16 +49,17 @@ describe('buildSwimlanes', () => {
   it('buckles unknown and missing statusKey rows into a trailing Other lane', () => {
     const lanes = buildSwimlanes(
       [
-        row(1, { category: 'production', statusKey: 'work_in_progress' }),
-        row(2, { category: 'production', statusKey: 'design_draft' }), // another category's status
+        row(1, { category: 'production', statusKey: 'queued_for_production' }),
+        row(2, { category: 'production', statusKey: 'work_in_progress' }), // legacy post-queue status
         row(3, { category: 'production' }), // no statusKey at all
       ],
       'production',
     );
-    expect(lanes).toHaveLength(7); // 6 production lanes + Other
-    expect(lanes[6]!.key).toBe('other');
-    expect(lanes[1]!.cards.map((c) => c.id)).toEqual([1]); // work_in_progress
-    expect(lanes[6]!.cards.map((c) => c.id)).toEqual([2, 3]);
+    expect(lanes).toHaveLength(2); // the single production lane + Other
+    expect(lanes[0]!.key).toBe('queued_for_production');
+    expect(lanes[0]!.cards.map((c) => c.id)).toEqual([1]);
+    expect(lanes[1]!.key).toBe('other');
+    expect(lanes[1]!.cards.map((c) => c.id)).toEqual([2, 3]);
   });
 
   it('omits the Other lane when every row has a known status', () => {
@@ -109,10 +110,14 @@ describe('buildSwimlanes', () => {
     expect(bridge.cards[0]!.crossCategory).toBe(true);
   });
 
-  it('production — the last category — gets no bridge lane', () => {
-    const lanes = buildSwimlanes([row(1, { category: 'production', statusKey: 'completed' })], 'production');
-    expect(lanes).toHaveLength(6);
-    expect(lanes.every((l) => l.bridgeOf === undefined)).toBe(true);
+  it('production — the last category — is one handoff lane with no bridge', () => {
+    const lanes = buildSwimlanes(
+      [row(1, { category: 'production', statusKey: 'queued_for_production' })],
+      'production',
+    );
+    expect(lanes.map((l) => l.key)).toEqual(['queued_for_production']);
+    expect(lanes[0]!.bridgeOf).toBeUndefined();
+    expect(lanes[0]!.cards.map((c) => c.id)).toEqual([1]);
   });
 
   it('falls back to snake_case asset_code, the id, and unitCost for card fields', () => {

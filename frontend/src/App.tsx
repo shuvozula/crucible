@@ -9,6 +9,7 @@ import Cages from './pages/Cages';
 import WorkCenters from './pages/WorkCenters';
 import WorkOrders from './pages/WorkOrders';
 import PurchaseOrders from './pages/PurchaseOrders';
+import Development from './pages/Development';
 import ProductionRuns from './pages/ProductionRuns';
 import TestData from './pages/TestData';
 import UOMManagement from './pages/UOMManagement';
@@ -63,6 +64,7 @@ const App: React.FC = () => {
       case 'work-centers': return <WorkCenters />;
       case 'work-orders': return <WorkOrders />;
       case 'purchase-orders': return <PurchaseOrders />;
+      case 'development': return <Development />;
       case 'production-runs': return <ProductionRuns />;
       case 'test-data': return <TestData />;
       case 'unit-of-measures': return <UOMManagement />;

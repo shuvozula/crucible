@@ -1,7 +1,8 @@
 /** Dropdown options for asset category and status selects.
  *  Keys use snake_case to match backend ENUM statusKey values.
- *  Mirrors the backend's list_categories and list_statuses to ensure
- *  the dropdowns always have options, even when the API is unavailable.
+ *  Categories mirror the backend's list_categories; the status list is a
+ *  deliberate subset (see ASSET_STATUSES) — dropdowns always have options,
+ *  even when the API is unavailable.
  */
 
 export const ASSET_CATEGORIES: Array<{ key: string; label: string }> = [
@@ -21,17 +22,15 @@ export const ASSET_STATUSES: Array<{ key: string; label: string }> = [
   { key: 'planned_scheduled', label: 'Planned Scheduled' },
   { key: 'kitted_allocated', label: 'Kitted and Allocated' },
   { key: 'serialized_for_pre_production', label: 'Serialized for Pre-production' },
-  // Production
+  // Production — the asset lifecycle ends at the handoff: past the queue,
+  // production is tracked by work orders (serial-numbered instances), so the
+  // backend's legacy post-queue statuses are deliberately not offered here.
   { key: 'queued_for_production', label: 'Queued for Production' },
-  { key: 'work_in_progress', label: 'Work in Progress' },
-  { key: 'non_conformance', label: 'Non-conformance' },
-  { key: 'rework', label: 'Rework' },
-  { key: 'quality_tests', label: 'Quality Tests' },
-  { key: 'completed', label: 'Completed' },
 ];
 
-/** Status keys grouped by category key (mirrors backend's statuses_by_category).
- *  A category with no entry (unknown or legacy key) falls back to all statuses. */
+/** Status keys grouped by category key (frontend subset of the backend's
+ *  statuses_by_category). A category with no entry (unknown or legacy key)
+ *  falls back to all statuses. */
 export const CATEGORY_STATUS_KEYS: Record<string, string[]> = {
   part_design: [
     'design_draft',
@@ -45,17 +44,11 @@ export const CATEGORY_STATUS_KEYS: Record<string, string[]> = {
     'kitted_allocated',
     'serialized_for_pre_production',
   ],
-  production: [
-    'queued_for_production',
-    'work_in_progress',
-    'non_conformance',
-    'rework',
-    'quality_tests',
-    'completed',
-  ],
+  production: ['queued_for_production'],
 };
 
-/// Filter statuses by category key (mirrors backend's statuses_for_category).
+/// Filter statuses by category key (the frontend's statuses_for_category —
+/// see ASSET_STATUSES for the trimmed vocabulary).
 export function statusesForCategory(categoryKey: string): Array<{ key: string; label: string }> {
   if (!categoryKey) return ASSET_STATUSES;
 
