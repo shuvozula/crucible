@@ -4,6 +4,7 @@ pub mod users;
 pub mod assets;
 pub mod work_centers;
 pub mod work_orders;
+pub mod work_instructions;
 pub mod manufacturing_orders;
 pub mod purchase_orders;
 pub mod purchase_order_items;
@@ -41,5 +42,6 @@ pub fn config(cfg: &mut web::ServiceConfig) {
         .configure(inventory_items::config)
         .configure(cages::config)
         .configure(inventory_lots::config)
-        .configure(work_stations::config);
+        .configure(work_stations::config)
+        .configure(work_instructions::config);
 }

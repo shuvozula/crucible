@@ -109,19 +109,33 @@ pub struct UpdateWorkOrder {
 }
 
 // ========================================
-// WorkOrderStatus enum (5 values)
+// WorkOrderStatus enum (9 values)
 // ========================================
 
-/// Represents the status of a work order.
+/// Represents the status of a work order. The six production lanes
+/// (todo → in_progress → quality_tests → completed, plus the exception lanes
+/// non_conformance and rework) drive the Work-Orders board; pending/approved/
+/// cancelled are legacy pre-production states.
+/// `rename_all = "snake_case"` keeps the JSON wire shape aligned with the DB
+/// values and the frontend STATUS_COLORS keys (house pattern: AssetStatus).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, EnumIter, DeriveActiveEnum)]
+#[serde(rename_all = "snake_case")]
 #[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "work_order_status_type")]
 pub enum WorkOrderStatus {
     #[sea_orm(string_value = "pending")]
     Pending,
     #[sea_orm(string_value = "approved")]
     Approved,
+    #[sea_orm(string_value = "todo")]
+    Todo,
     #[sea_orm(string_value = "in_progress")]
     InProgress,
+    #[sea_orm(string_value = "non_conformance")]
+    NonConformance,
+    #[sea_orm(string_value = "rework") ]
+    Rework,
+    #[sea_orm(string_value = "quality_tests")]
+    QualityTests,
     #[sea_orm(string_value = "completed")]
     Completed,
     #[sea_orm(string_value = "cancelled")]
@@ -133,7 +147,11 @@ impl std::fmt::Display for WorkOrderStatus {
         match self {
             WorkOrderStatus::Pending => write!(f, "pending"),
             WorkOrderStatus::Approved => write!(f, "approved"),
+            WorkOrderStatus::Todo => write!(f, "todo"),
             WorkOrderStatus::InProgress => write!(f, "in_progress"),
+            WorkOrderStatus::NonConformance => write!(f, "non_conformance"),
+            WorkOrderStatus::Rework => write!(f, "rework"),
+            WorkOrderStatus::QualityTests => write!(f, "quality_tests"),
             WorkOrderStatus::Completed => write!(f, "completed"),
             WorkOrderStatus::Cancelled => write!(f, "cancelled"),
         }
@@ -146,7 +164,11 @@ impl std::str::FromStr for WorkOrderStatus {
         match s {
             "pending" => Ok(WorkOrderStatus::Pending),
             "approved" => Ok(WorkOrderStatus::Approved),
+            "todo" => Ok(WorkOrderStatus::Todo),
             "in_progress" => Ok(WorkOrderStatus::InProgress),
+            "non_conformance" => Ok(WorkOrderStatus::NonConformance),
+            "rework" => Ok(WorkOrderStatus::Rework),
+            "quality_tests" => Ok(WorkOrderStatus::QualityTests),
             "completed" => Ok(WorkOrderStatus::Completed),
             "cancelled" => Ok(WorkOrderStatus::Cancelled),
             _ => Err(()),

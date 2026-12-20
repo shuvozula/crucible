@@ -22,3 +22,4 @@ pub mod inventory_items_service;
 pub mod cage_service;
 pub mod inventory_lot_service;
 pub mod work_stations_service;
+pub mod work_instructions_service;

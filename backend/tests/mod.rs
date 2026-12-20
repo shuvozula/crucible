@@ -34,5 +34,7 @@ mod api {
     mod inventory_api_test;
     mod inventory_items_api_test;
     mod inventory_lots_api_test;
+    mod work_instructions_api_test;
+    mod work_orders_api_test;
     mod work_stations_api_test;
 }
