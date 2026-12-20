@@ -79,7 +79,50 @@ export const api = {
       fetch(`/api/assets/statuses${category ? `?category=${encodeURIComponent(category)}` : ''}`).then(r => jsonResponse<Array<{ key: string; label: string }>>(r)),
   },
   users: { getAll: () => fetch('/api/users').then(r => jsonResponse<any[]>(r)) },
-  workOrders: { getAll: () => fetch('/api/work-orders').then(r => jsonResponse<any[]>(r)) },
+  workOrders: {
+    getAll: () => fetch('/api/work-orders').then(r => jsonResponse<any[]>(r)),
+    create: (data: Record<string, unknown>) =>
+      fetch('/api/work-orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    update: (id: number, data: Record<string, unknown>) =>
+      fetch(`/api/work-orders/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    /** Attach a catalog instruction to a work order (the WO form's Add). */
+    attachInstruction: (woId: number, instructionId: number) =>
+      fetch(`/api/work-orders/${woId}/instructions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ instruction_id: instructionId }),
+      }).then(r => jsonResponse<any>(r)),
+  },
+  workInstructions: {
+    /** Create a standalone catalog instruction (the catalog's New button); the
+     *  backend forces status `draft` and detaches any work-order link. */
+    create: (data: Record<string, unknown>) =>
+      fetch('/api/work-instructions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    /** The instruction catalog; `woId` narrows to that work order's attachments. */
+    getAll: (woId?: number) =>
+      fetch(woId ? `/api/work-instructions?work_order_id=${woId}` : '/api/work-instructions').then(r => jsonResponse<any[]>(r)),
+    /** Status change (Approve) — the backend stamps `approved_at` server-side. */
+    update: (id: number, data: Record<string, unknown>) =>
+      fetch(`/api/work-instructions/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    /** One instruction's steps, ordered by step number. */
+    getSteps: (id: number) => fetch(`/api/work-instructions/${id}/steps`).then(r => jsonResponse<any[]>(r)),
+  },
   purchaseOrders: { getAll: () => fetch('/api/purchase-orders').then(r => jsonResponse<any[]>(r)) },
   xboms: {
     getAll: (q?: string) => fetch(q ? `/api/xboms?q=${encodeURIComponent(q)}` : '/api/xboms').then(r => jsonResponse<any[]>(r)),

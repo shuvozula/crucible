@@ -8,6 +8,7 @@ import Inventory from './pages/Inventory';
 import Cages from './pages/Cages';
 import WorkCenters from './pages/WorkCenters';
 import WorkOrders from './pages/WorkOrders';
+import WorkInstruction from './pages/WorkInstruction';
 import PurchaseOrders from './pages/PurchaseOrders';
 import Development from './pages/Development';
 import ProductionRuns from './pages/ProductionRuns';
@@ -63,6 +64,7 @@ const App: React.FC = () => {
       case 'cages': return <Cages />;
       case 'work-centers': return <WorkCenters />;
       case 'work-orders': return <WorkOrders />;
+      case 'work-instructions': return <WorkInstruction />;
       case 'purchase-orders': return <PurchaseOrders />;
       case 'development': return <Development />;
       case 'production-runs': return <ProductionRuns />;

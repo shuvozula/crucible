@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Factory, ListTree, Package, Warehouse, ClipboardList, ShoppingCart, Kanban, Settings as SettingsIcon, TestTube, Users, Ruler, Cog, Pin, PinOff, Map } from 'lucide-react';
+import { Factory, ListTree, Package, Warehouse, ClipboardList, ShoppingCart, Kanban, Settings as SettingsIcon, TestTube, Users, Ruler, Cog, Pin, PinOff, Map, BookOpen } from 'lucide-react';
 import { moduleNavigator } from '../../services/api';
 
 export interface MESModule {
@@ -14,6 +14,7 @@ const MODULES: Array<{ id: string; label: string; icon: JSX.Element }> = [
   { id: 'inventory', label: 'Inventory', icon: <Package className="w-5 h-5" /> },
   { id: 'development', label: 'Development', icon: <Kanban className="w-5 h-5" /> },
   { id: 'production-runs', label: 'Production', icon: <SettingsIcon className="w-5 h-5" /> },
+  { id: 'work-instructions', label: 'Work Instructions', icon: <BookOpen className="w-5 h-5" /> },
   { id: 'test-data', label: 'Test Data', icon: <TestTube className="w-5 h-5" /> },
   { id: 'user-management', label: 'Users', icon: <Users className="w-5 h-5" /> },
   { id: 'settings', label: 'Settings', icon: <Cog className="w-5 h-5" /> },

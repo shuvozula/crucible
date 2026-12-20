@@ -96,6 +96,23 @@ impl MigrationTrait for Migration {
             ago -= 1;
         }
 
+        // ── 2b. Queue the production-ready engine assets for the Work-Orders
+        // board (spec 2026-12-19): its sidebar lists Make assets that are
+        // `queued_for_production`, but ASSET-059/060 seed as released and
+        // would never appear. House rule: fix demo seed data by editing the
+        // seed file in place, never a follow-up migration.
+        exec_raw_sql(
+            manager,
+            r#"
+            UPDATE assets
+            SET status = 'queued_for_production'::asset_status_type,
+                category = 'production',
+                updated_at = NOW()
+            WHERE asset_code IN ('ASSET-059', 'ASSET-060');
+            "#,
+        )
+        .await?;
+
         // ── 3. One BOM per make asset, named after its subject ────────────────
         for (subject, description, status) in BOM_SEED {
             exec_raw_sql(

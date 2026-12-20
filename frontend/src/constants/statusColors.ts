@@ -13,8 +13,10 @@ export const STATUS_COLORS: Record<string, { text: string; bg: string }> = {
   serialized_for_pre_production: { text: '#d97706', bg: 'rgba(217,119,6,0.15)' },
 
   // Production → green family (with red/orange for exceptions)
+  todo:                  { text: '#16a34a', bg: 'rgba(22,163,74,0.15)' },
   queued_for_production: { text: '#86efac', bg: 'rgba(134,239,172,0.15)' },
   work_in_progress:      { text: '#4ade80', bg: 'rgba(74,222,128,0.15)' },
+  in_progress:           { text: '#4ade80', bg: 'rgba(74,222,128,0.15)' },
   non_conformance:      { text: '#f87171', bg: 'rgba(248,113,113,0.15)' },
   rework:              { text: '#fb923c', bg: 'rgba(251,146,60,0.15)' },
   quality_tests:        { text: '#a3e635', bg: 'rgba(163,230,53,0.15)' },

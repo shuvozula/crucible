@@ -3,6 +3,8 @@ pub mod unit_of_measures;
 pub mod assets;
 pub mod work_centers;
 pub mod work_orders;
+pub mod work_instructions;
+pub mod work_instruction_steps;
 pub mod manufacturing_orders;
 pub mod purchase_orders;
 pub mod purchase_order_items;
