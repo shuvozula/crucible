@@ -21,6 +21,7 @@ pub mod inventory_items;
 pub mod cages;
 pub mod inventory_lots;
 pub mod work_stations;
+pub mod tools;
 
 pub fn config(cfg: &mut web::ServiceConfig) {
     cfg.configure(users::config)
@@ -43,5 +44,6 @@ pub fn config(cfg: &mut web::ServiceConfig) {
         .configure(cages::config)
         .configure(inventory_lots::config)
         .configure(work_stations::config)
-        .configure(work_instructions::config);
+        .configure(work_instructions::config)
+        .configure(tools::config);
 }

@@ -219,22 +219,17 @@ mod work_orders_api_tests {
             "the gate must carry a readable message"
         );
 
-        // Attach a draft catalog instruction (d034): still blocked.
-        let req = test::TestRequest::get()
+        // Create a draft catalog instruction through the API — the seed no
+        // longer leaves one unattached (d034 now attaches all six production
+        // WOs, so the catalog has no unattached draft to borrow).
+        let req = test::TestRequest::post()
             .uri("/api/work-instructions")
+            .set_json(serde_json::json!({ "title": "Gate-test instruction" }))
             .to_request();
         let resp = test::call_service(&app, req).await;
-        assert_eq!(resp.status(), 200, "GET /api/work-instructions must be reachable");
+        assert_eq!(resp.status(), 201, "POST /api/work-instructions must be reachable");
         let body: serde_json::Value = test::read_body_json(resp).await;
-        let draft = body["data"]
-            .as_array()
-            .expect("array")
-            .iter()
-            .find(|i| {
-                i["status"].as_str() == Some("draft") && i["work_order_id"].is_null()
-            })
-            .expect("d034 seeds an unattached draft instruction");
-        let draft_id = draft["id"].as_i64().expect("draft instruction id");
+        let draft_id = body["data"]["id"].as_i64().expect("draft instruction id");
 
         let req = test::TestRequest::post()
             .uri(&format!("/api/work-orders/{gated_id}/instructions"))

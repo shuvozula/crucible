@@ -20,6 +20,8 @@ interface StationNodeData extends Record<string, unknown> {
   selected: boolean;
   /** Raw absolute ring `[[x,y],…]` — drag translates it, render normalizes it. */
   shape: number[][];
+  /** Queued work orders (spec 2026-12-20) — badge shows when > 0. */
+  queueCount?: number;
   /** Inline create card (round-3 fix) — renders inputs instead of values. */
   isDraft?: boolean;
 }
@@ -32,6 +34,7 @@ export const STATION_KINDS = ['desk', 'bench', 'table', 'machine', 'stand', 'hoo
  *  size (round 4.5); the card is only the form around that spot. */
 export const DRAFT_STATION_SIZE = { width: 220, height: 170 };
 const DRAFT_STATION_ID = -1;
+
 
 /** Station kind → glyph; unknown kinds fall back to the bench (wrench) icon. */
 const KIND_ICONS: Record<string, React.ElementType> = {
@@ -76,7 +79,7 @@ const RoomNode = ({ data }: NodeProps) => {
 };
 
 const StationNode = ({ data }: NodeProps) => {
-  const { code, name, kind, equipment, selected, shape, isDraft } = data as StationNodeData;
+  const { code, name, kind, equipment, selected, shape, isDraft, queueCount } = data as StationNodeData;
   const Icon = KIND_ICONS[kind] ?? Wrench;
   if (isDraft) {
     // Inline create card — the Cages "+ New Cage" pattern: uncontrolled inputs,
@@ -147,6 +150,14 @@ const StationNode = ({ data }: NodeProps) => {
         <div className="flex items-center gap-1.5">
           <Icon className="h-6 w-6 shrink-0 text-violet-400" />
           <span className="truncate text-base font-semibold text-[#fafafa]">{code}</span>
+          {(queueCount ?? 0) > 0 && (
+            <span
+              className="ml-auto shrink-0 rounded-full bg-[rgba(139,92,246,0.15)] px-1.5 py-0.5 text-[11px] font-semibold text-violet-300"
+              title={`${queueCount} work orders queued`}
+            >
+              {queueCount}
+            </span>
+          )}
         </div>
         <span className="truncate text-base text-[#a1a1aa]">{name}</span>
         {equipment.length > 0 && (
@@ -166,8 +177,26 @@ const StationNode = ({ data }: NodeProps) => {
   );
 };
 
+/** Tool cabinet (STI, spec 2026-12-20 round 3c): a work-station row with
+ *  isCabinet, drawn as a wall-flush closet — two door-swing arcs over a dashed
+ *  shelf line, sized by its stored polygon. Clicking it opens the page's tools
+ *  side-panel; dragging reuses the station ring path. */
+const CabinetNode = ({ data }: NodeProps) => {
+  const { code } = data as StationNodeData;
+  return (
+    <div className="relative h-full w-full rounded-md border border-[#3f3f46] bg-[#1c1c1f] transition-colors duration-150 hover:border-violet-500/60">
+      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 160 44" preserveAspectRatio="none" aria-hidden="true">
+        <line x1="8" y1="22" x2="152" y2="22" stroke="#52525b" strokeWidth="2" strokeDasharray="6 5" />
+        <path d="M 8 6 A 32 32 0 0 1 40 38" fill="none" stroke="#71717a" strokeWidth="2" />
+        <path d="M 152 6 A 32 32 0 0 0 120 38" fill="none" stroke="#71717a" strokeWidth="2" />
+      </svg>
+      <span className="absolute inset-x-0 top-0.5 truncate px-1.5 text-center text-[10px] font-semibold text-[#a1a1aa]">{code}</span>
+    </div>
+  );
+};
+
 // Module scope: React Flow re-renders whenever nodeTypes identity changes.
-const nodeTypes = { room: RoomNode, station: StationNode };
+const nodeTypes = { room: RoomNode, station: StationNode, cabinet: CabinetNode };
 
 const SNAP_GRID: [number, number] = [1, 1];
 
@@ -180,6 +209,7 @@ function buildNodes(
   stations: WorkStation[],
   selectedStationId: number | null,
   draft: { x: number; y: number } | null,
+  stationQueueCounts?: Record<number, number>,
 ): Node[] {
   const shape = normalizePolygon(center.shape);
   const room: Node = {
@@ -198,7 +228,7 @@ function buildNodes(
     const ys = st.shape.map((p) => p[1]);
     return {
       id: `station-${st.id}`,
-      type: 'station',
+      type: st.isCabinet ? 'cabinet' : 'station',
       position: { x: xs.length ? Math.min(...xs) : 0, y: ys.length ? Math.min(...ys) : 0 },
       data: {
         stationId: st.id,
@@ -208,11 +238,12 @@ function buildNodes(
         equipment: (st.equipment ?? []).map((eq) => ({ assetCode: eq.assetCode, name: eq.name })),
         selected: st.id === selectedStationId,
         shape: st.shape,
+        queueCount: stationQueueCounts?.[st.id] ?? 0,
       },
       style: { width: layout.width, height: layout.height },
     };
   });
-  // Room first so stations render on top of it.
+  // Room first so the cabinets and stations render on top of it.
   const nodes: Node[] = [room, ...stationNodes];
   if (draft) {
     nodes.push({
@@ -247,6 +278,10 @@ interface WorkCenterMapProps {
   onDeselect?: () => void;
   /** Inline create card (round-3 fix): position inside the room, or null. */
   draftStation?: { x: number; y: number } | null;
+  /** Per-station queue counts (spec 2026-12-20) — badge on each station node. */
+  stationQueueCounts?: Record<number, number>;
+  /** Cabinet node click — opens the page's tools side-panel. */
+  onCabinetClick?: () => void;
   onDraftCommit?: (code: string, name: string, kind: string) => void;
   onDraftDiscard?: () => void;
   onDraftValidationError?: (message: string) => void;
@@ -260,19 +295,41 @@ const WorkCenterMap: React.FC<WorkCenterMapProps> = ({
   onStationClick,
   onDeselect,
   draftStation = null,
+  stationQueueCounts,
+  onCabinetClick,
   onDraftCommit,
   onDraftDiscard,
   onDraftValidationError,
 }) => {
   const [flowNodes, setFlowNodes] = useState<Node[]>(() =>
-    buildNodes(center, stations, selectedStationId, draftStation),
+    buildNodes(
+      center,
+      stations,
+      selectedStationId,
+      draftStation,
+      stationQueueCounts,
+    ),
   );
   const [rfInstance, setRfInstance] = useState<ReactFlowInstance | null>(null);
   const fittedFor = useRef<number | null>(null);
 
   useEffect(() => {
-    setFlowNodes(buildNodes(center, stations, selectedStationId, draftStation));
-  }, [center, stations, selectedStationId, draftStation]);
+    setFlowNodes(
+      buildNodes(
+        center,
+        stations,
+        selectedStationId,
+        draftStation,
+        stationQueueCounts,
+      ),
+    );
+  }, [
+    center,
+    stations,
+    selectedStationId,
+    draftStation,
+    stationQueueCounts,
+  ]);
 
   // Fit the view once per center, including stations dragged beyond the room.
   useEffect(() => {
@@ -312,6 +369,10 @@ const WorkCenterMap: React.FC<WorkCenterMapProps> = ({
     // The room node covers the floor, so clicking it counts as "outside" too.
     if (node.type === 'room') {
       onDeselect?.();
+      return;
+    }
+    if (node.type === 'cabinet') {
+      onCabinetClick?.();
       return;
     }
     if (node.type !== 'station') return;

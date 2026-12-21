@@ -17,6 +17,7 @@ import UOMManagement from './pages/UOMManagement';
 import UserManagement from './pages/UserManagement';
 import AssetGenealogy from './pages/AssetGenealogy';
 import Settings from './pages/Settings';
+import Tools from './pages/Tools';
 import { moduleNavigator } from './services/api';
 
 const MODULES: Array<{ id: string; label: string; icon: string }> = [
@@ -72,6 +73,7 @@ const App: React.FC = () => {
       case 'unit-of-measures': return <UOMManagement />;
       case 'user-management': return <UserManagement />;
       case 'settings': return <Settings />;
+      case 'tools': return <Tools />;
       default: return <Home />;
     }
   };

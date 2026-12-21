@@ -38,6 +38,7 @@ mod work_stations_service_tests {
             kind: ActiveValue::Set("bench".to_string()),
             // shape is `#[sea_orm(ignore)]` — NULL until an API call stores one.
             is_active: ActiveValue::Set(true),
+            is_cabinet: ActiveValue::Set(false),
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
         }

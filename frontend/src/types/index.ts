@@ -216,6 +216,9 @@ export interface WorkStation {
   /** Footprint as an open ring `[[x,y],…]` in absolute canvas px — any polygon
    *  (round 4.5: replaced posX/posY/width/height so U-shaped bays are possible). */
   shape: number[][];
+  /** STI flag (round 3c): tool cabinets are work-station rows — the
+   *  station pickers exclude them, the map and wall-spot logic keep them. */
+  isCabinet?: boolean;
   isActive: boolean;
   equipment?: WorkStationAsset[];
 }

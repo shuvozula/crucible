@@ -1,9 +1,16 @@
 //! Seeds the work-instruction catalog and its steps (Work-Orders ToDo flow,
 //! spec `docs/specs/2026-12-19-work-order-todo-and-instructions-design.md`):
 //! six instructions across the three production assets (ASSET-058/059/060),
-//! each with three steps, and attaches two of them to the d032 work orders
-//! so the WO board's edit page shows non-empty instruction tables on a
-//! fresh DB.
+//! three steps each plus two child steps under 9103, and attaches two of them
+//! to the d032 work orders so the WO board's edit page shows non-empty
+//! instruction tables on a fresh DB.
+//!
+//! Steps are tagged with a work center (spec
+//! `docs/specs/2026-12-20-work-instruction-step-routing-design.md`) so the
+//! demo routes across centers: 9103 Machining → Test & QA, 9105 Welding →
+//! Test & QA. 9103 also nests, exercising child steps end to end, and two of
+//! its children pin an exact bench (spec
+//! `docs/specs/2026-12-20-work-instruction-station-queues-design.md`).
 //!
 //! Statuses mix approved/active with two drafts: the ToDo → In Progress
 //! gate needs a draft an operator can approve in-app to unblock a WO.
@@ -63,41 +70,63 @@ const INSTRUCTIONS: &[(i32, &str, &str, &str, &str, &str, &str)] = &[
     ),
 ];
 
-/// (instruction_id, step_number, description, required_tools, safety_precautions,
-/// quality_checkpoints, estimated_time minutes)
-const STEPS: &[(i32, i32, &str, &str, &str, &str, i32)] = &[
-    // 9101 Vehicle Stage-Mate Procedure
-    (9101, 1, "Verify stage-mate fixture level and clear of personnel", "Crane load cell, spirit level", "No personnel under suspended load", "Fixture level within 0.5 mm/m", 30),
-    (9101, 2, "Lower first stage onto upper stage ring and pin alignment", "Overhead crane, alignment pins", "Two-person lift team, hard hats", "Alignment pins seated, gap under 1 mm", 90),
-    (9101, 3, "Torque stage separation bolt pattern to spec", "Calibrated torque wrench, torque multiplier", "Lockout/tagout on crane", "Torque log signed, 100 percent fasteners verified", 120),
+/// (instruction_id, step_number, sub_number, work_center_code, description,
+/// required_tools, safety_precautions, quality_checkpoints, estimated_time minutes)
+///
+/// `sub_number` 0 is the step itself, 1+ its children — children share the
+/// parent's `step_number` and are linked afterwards (see the UPDATE in `up`).
+/// The center code resolves to `work_center_id` by join, never a hardcoded id.
+/// Only 9103 nests, which is enough to exercise the feature end to end.
+const STEPS: &[(i32, i32, i32, &str, &str, &str, &str, &str, i32)] = &[
+    // 9101 Vehicle Stage-Mate Procedure — one center, no handoff
+    (9101, 1, 0, "WC-ASSY", "Verify stage-mate fixture level and clear of personnel", "Crane load cell, spirit level", "No personnel under suspended load", "Fixture level within 0.5 mm/m", 30),
+    (9101, 2, 0, "WC-ASSY", "Lower first stage onto upper stage ring and pin alignment", "Overhead crane, alignment pins", "Two-person lift team, hard hats", "Alignment pins seated, gap under 1 mm", 90),
+    (9101, 3, 0, "WC-ASSY", "Torque stage separation bolt pattern to spec", "Calibrated torque wrench, torque multiplier", "Lockout/tagout on crane", "Torque log signed, 100 percent fasteners verified", 120),
     // 9102 Structural Acceptance Test Run
-    (9102, 1, "Install strain gauges and load cells at test stations", "Strain gauge indicator, soldering kit", "ESD strap when handling instrumentation", "Channel count verified against test plan", 60),
-    (9102, 2, "Pressurize tanks to 100 percent flight limit while monitoring", "Pressurization panel, data recorder", "Evacuate test cell during pressurization", "No gauge reads beyond 95 percent of limit", 180),
-    (9102, 3, "Unload, inspect, and sign the test report", "Borescope, inspection lights", "Confined space entry permit", "Report signed by QA", 45),
-    // 9103 Turbo-pump Engine Build
-    (9103, 1, "Assemble turbopump housing with new gaskets", "Precision torque driver, gasket kit", "Solvent gloves, eye protection", "Torque values logged per fastener", 75),
-    (9103, 2, "Route feed plumbing and manifold lines", "Flaring tool, tube bender", "Verify oxygen cleanliness before LOX-side work", "Bend radius at least 3x tube diameter, no kinks", 90),
-    (9103, 3, "Run cold flow leak check at nominal pressure", "Leak check rig, pressure regulator", "Barricade test cell", "Zero visible leaks at hold pressure", 40),
+    (9102, 1, 0, "WC-TEST", "Install strain gauges and load cells at test stations", "Strain gauge indicator, soldering kit", "ESD strap when handling instrumentation", "Channel count verified against test plan", 60),
+    (9102, 2, 0, "WC-TEST", "Pressurize tanks to 100 percent flight limit while monitoring", "Pressurization panel, data recorder", "Evacuate test cell during pressurization", "No gauge reads beyond 95 percent of limit", 180),
+    (9102, 3, 0, "WC-TEST", "Unload, inspect, and sign the test report", "Borescope, inspection lights", "Confined space entry permit", "Report signed by QA", 45),
+    // 9103 Turbo-pump Engine Build — Machining hands off to Test & QA
+    (9103, 1, 0, "WC-MACH", "Assemble turbopump housing with new gaskets", "Precision torque driver, gasket kit", "Solvent gloves, eye protection", "Torque values logged per fastener", 75),
+    (9103, 1, 1, "WC-MACH", "Dry-fit housing halves and confirm gasket seating", "Feeler gauge, lifting fixture", "Two-person lift, hands clear of the parting line", "Gasket fully seated, no pinch points", 30),
+    (9103, 1, 2, "WC-MACH", "Torque housing fasteners in star pattern to spec", "Calibrated torque driver", "Lockout/tagout on the test stand", "Torque log signed per fastener", 45),
+    (9103, 2, 0, "WC-MACH", "Route feed plumbing and manifold lines", "Flaring tool, tube bender", "Verify oxygen cleanliness before LOX-side work", "Bend radius at least 3x tube diameter, no kinks", 90),
+    (9103, 3, 0, "WC-TEST", "Run cold flow leak check at nominal pressure", "Leak check rig, pressure regulator", "Barricade test cell", "Zero visible leaks at hold pressure", 40),
     // 9104 Turbopump Manifold Reseal
-    (9104, 1, "Depressurize and drain the manifold lines", "Vent valve, drain container", "Verify zero pressure at gauge before loosening", "Pressure gauge reads zero", 25),
-    (9104, 2, "Replace manifold seals with new kit parts", "Seal pick kit, lubricant", "Nitrile gloves", "Seal part numbers match kit manifest", 50),
-    (9104, 3, "Repeat cold flow leak check", "Leak check rig", "Barricade test cell", "Zero leaks at hold pressure", 40),
-    // 9105 Frame Weldment NDT Inspection
-    (9105, 1, "Clean weld zones and apply dye penetrant", "Penetrant kit, lint-free wipes", "Solvent ventilation, gloves", "Penetrant dwell time observed", 45),
-    (9105, 2, "Ultrasonic scan thrust-path welds", "UT flaw detector, couplant", "Electrical safety near high-voltage probe", "No indications above baseline rejection", 90),
-    (9105, 3, "Document and disposition findings", "NDT report form", "None", "QA disposition signed", 30),
+    (9104, 1, 0, "WC-MACH", "Depressurize and drain the manifold lines", "Vent valve, drain container", "Verify zero pressure at gauge before loosening", "Pressure gauge reads zero", 25),
+    (9104, 2, 0, "WC-MACH", "Replace manifold seals with new kit parts", "Seal pick kit, lubricant", "Nitrile gloves", "Seal part numbers match kit manifest", 50),
+    (9104, 3, 0, "WC-TEST", "Repeat cold flow leak check", "Leak check rig", "Barricade test cell", "Zero leaks at hold pressure", 40),
+    // 9105 Frame Weldment NDT Inspection — Welding hands off to Test & QA
+    (9105, 1, 0, "WC-WELD", "Clean weld zones and apply dye penetrant", "Penetrant kit, lint-free wipes", "Solvent ventilation, gloves", "Penetrant dwell time observed", 45),
+    (9105, 2, 0, "WC-TEST", "Ultrasonic scan thrust-path welds", "UT flaw detector, couplant", "Electrical safety near high-voltage probe", "No indications above baseline rejection", 90),
+    (9105, 3, 0, "WC-TEST", "Document and disposition findings", "NDT report form", "None", "QA disposition signed", 30),
     // 9106 Engine Frame Machining Batch
-    (9106, 1, "Mill thrust-path faces to print", "CNC mill, edge finder", "Chip guard in place", "Surface finish within print", 120),
-    (9106, 2, "Drill and ream fastener holes", "Drill press, reamers", "Debias before hole start", "Hole positions within 0.05 mm", 80),
-    (9106, 3, "Deburr and final wash", "Deburr tool, wash station", "Eye protection during wash", "No burrs on mating faces", 35),
+    (9106, 1, 0, "WC-MACH", "Mill thrust-path faces to print", "CNC mill, edge finder", "Chip guard in place", "Surface finish within print", 120),
+    (9106, 2, 0, "WC-MACH", "Drill and ream fastener holes", "Drill press, reamers", "Debias before hole start", "Hole positions within 0.05 mm", 80),
+    (9106, 3, 0, "WC-MACH", "Deburr and final wash", "Deburr tool, wash station", "Eye protection during wash", "No burrs on mating faces", 35),
 ];
 
-/// (instruction_id, work_order_number) — the pre-attached demo rows: the
-/// engine build instruction hangs off WO-003 and the NDT inspection off
-/// WO-005, so those cards' edit pages show a non-empty table on a fresh DB.
+/// (instruction_id, step_number, sub_number, station_code) — exact-bench pins
+/// for steps whose center houses several machines and the job belongs to one
+/// (spec `docs/specs/2026-12-20-work-instruction-station-queues-design.md`):
+/// the dry-fit runs on the CNC mill, the torque sequence at the manual bench.
+/// Everything else stays center-assigned. The station code resolves to
+/// `work_station_id` by join, never a hardcoded id.
+const STATION_PINS: &[(i32, i32, i32, &str)] = &[
+    (9103, 1, 1, "WS-MACH-01"),
+    (9103, 1, 2, "WS-MACH-03"),
+];
+
+/// (instruction_id, work_order_number) — every seeded instruction attaches to
+/// its 1:1 production WO, so all six WO cards' edit pages show a non-empty
+/// instruction table on a fresh DB.
 const ATTACHMENTS: &[(i32, &str)] = &[
+    (9101, "WO-001"),
+    (9102, "WO-002"),
     (9103, "WO-003"),
+    (9104, "WO-004"),
     (9105, "WO-005"),
+    (9106, "WO-006"),
 ];
 
 #[async_trait::async_trait]
@@ -135,9 +164,9 @@ impl MigrationTrait for Migration {
 
         let step_rows = STEPS
             .iter()
-            .map(|(wi_id, step_number, description, tools, safety, checkpoints, est_time)| {
+            .map(|(wi_id, step_number, sub_number, center_code, description, tools, safety, checkpoints, est_time)| {
                 format!(
-                    "({wi_id}, {step_number}, '{description}', '{tools}', '{safety}', '{checkpoints}', {est_time})"
+                    "({wi_id}, {step_number}, {sub_number}, '{center_code}', '{description}', '{tools}', '{safety}', '{checkpoints}', {est_time})"
                 )
             })
             .collect::<Vec<_>>()
@@ -148,23 +177,65 @@ impl MigrationTrait for Migration {
             &format!(
                 r#"
                 INSERT INTO work_instruction_steps (
-                    work_instruction_id, step_number, description, required_tools,
-                    safety_precautions, quality_checkpoints, estimated_time, created_at, updated_at
+                    work_instruction_id, step_number, sub_number, description, required_tools,
+                    safety_precautions, quality_checkpoints, estimated_time, work_center_id,
+                    created_at, updated_at
                 )
-                SELECT v.work_instruction_id, v.step_number, v.description, v.required_tools,
-                       v.safety_precautions, v.quality_checkpoints, v.estimated_time, NOW(), NOW()
+                SELECT v.work_instruction_id, v.step_number, v.sub_number, v.description, v.required_tools,
+                       v.safety_precautions, v.quality_checkpoints, v.estimated_time, wc.id, NOW(), NOW()
                 FROM (VALUES
                     {step_rows}
-                ) AS v(work_instruction_id, step_number, description, required_tools, safety_precautions, quality_checkpoints, estimated_time)
+                ) AS v(work_instruction_id, step_number, sub_number, center_code, description, required_tools, safety_precautions, quality_checkpoints, estimated_time)
+                LEFT JOIN work_centers wc ON wc.code = v.center_code
                 WHERE NOT EXISTS (
                     SELECT 1 FROM work_instruction_steps s
                     WHERE s.work_instruction_id = v.work_instruction_id
                       AND s.step_number = v.step_number
+                      AND s.sub_number = v.sub_number
                 );
                 "#,
             ),
         )
         .await?;
+
+        // Children link to their parent in a second pass: one INSERT ... SELECT
+        // reads a pre-statement snapshot, so a child cannot see the parent row
+        // the same statement is inserting.
+        exec_raw_sql(
+            manager,
+            r#"
+            UPDATE work_instruction_steps s
+            SET parent_step_id = p.id
+            FROM work_instruction_steps p
+            WHERE p.work_instruction_id = s.work_instruction_id
+              AND p.step_number = s.step_number
+              AND p.sub_number = 0
+              AND s.sub_number > 0
+              AND s.parent_step_id IS NULL;
+            "#,
+        )
+        .await?;
+
+        // Station pins resolve by code and stay idempotent — the guard keeps a
+        // re-run (or a hand-pinned row) from overwriting an existing pin.
+        for (wi_id, step_number, sub_number, station_code) in STATION_PINS {
+            exec_raw_sql(
+                manager,
+                &format!(
+                    r#"
+                    UPDATE work_instruction_steps s
+                    SET work_station_id = ws.id
+                    FROM work_stations ws
+                    WHERE ws.code = '{station_code}'
+                      AND s.work_instruction_id = {wi_id}
+                      AND s.step_number = {step_number}
+                      AND s.sub_number = {sub_number}
+                      AND s.work_station_id IS NULL;
+                    "#,
+                ),
+            )
+            .await?;
+        }
 
         for (wi_id, wo_number) in ATTACHMENTS {
             exec_raw_sql(
