@@ -259,6 +259,161 @@ pub async fn find_free_spot(
 }
 
 /**
+The first wall-flush spot for a `width`×`height` box in work center `center_id`,
+or None when nothing fits (or the center has no floor shape).
+
+Default-at-create placement for tool cabinets (spec 2026-12-20 round 3c): the
+backend port of the frontend's `findWallSpot` (deleted from
+`workCenterLayout.ts` in the same change). Scans the floor's horizontal edges
+top-down and walks each edge in `EDGE_STEP` steps, keeping spots whose corners
+sit `CONTAIN_EPS` inside the floor and that clear every station already in the
+center by `WALL_GAP`. Coordinates stay absolute canvas px — the scan is
+translation-invariant, so the frontend's node-local normalization was surplus.
+
+shortcut: corner-only containment is exact for the orthogonal seeded floors —
+upgrade to edge sampling if curved/concave floors appear.
+*/
+pub async fn find_wall_spot(db: &DatabaseConnection, center_id: i32, width: i32, height: i32) -> Result<Option<(i32, i32)>, DbErr> {
+    let rings = |rows: Vec<ShapeRow>| -> Vec<Vec<[i32; 2]>> {
+        rows.into_iter()
+            .filter_map(|r| r.geo)
+            .map(|g| crate::geometry::points_from_geojson(&serde_json::from_str(&g).unwrap_or_default()))
+            .collect()
+    };
+    let floor_stmt = Statement::from_string(
+        DbBackend::Postgres,
+        format!("SELECT id, ST_AsGeoJSON(shape) AS geo FROM work_centers WHERE id = {center_id} AND shape IS NOT NULL"),
+    );
+    let floors: Vec<ShapeRow> = ShapeRow::find_by_statement(floor_stmt).all(db).await?;
+    let floor = rings(floors).into_iter().next().unwrap_or_default();
+    let obstacle_stmt = Statement::from_string(
+        DbBackend::Postgres,
+        format!(
+            "SELECT id, ST_AsGeoJSON(shape) AS geo FROM work_stations WHERE work_center_id = {center_id} AND shape IS NOT NULL"
+        ),
+    );
+    let obstacle_rows: Vec<ShapeRow> = ShapeRow::find_by_statement(obstacle_stmt).all(db).await?;
+    Ok(wall_spot_in(&floor, &rings(obstacle_rows), width, height))
+}
+
+/**
+Pure wall-flush placement geometry behind `find_wall_spot` (behavioral port of
+the frontend's `findWallSpot`): the first `(x, y)` where a `width`×`height` box
+hangs inside `ring` without touching any obstacle rings. Horizontal edges are
+scanned top-down; each edge is walked in `EDGE_STEP` steps from its left end,
+and the box's far edge is tried last so an edge narrower than one step still
+gets checked.
+*/
+fn wall_spot_in(ring: &[[i32; 2]], obstacles: &[Vec<[i32; 2]>], width: i32, height: i32) -> Option<(i32, i32)> {
+    if ring.len() < 3 {
+        return None;
+    }
+    const WALL_GAP: i32 = 4;
+    const EDGE_STEP: i32 = 10;
+    const CONTAIN_EPS: i32 = 2;
+
+    // Ray casting in f64, mirroring the JS original's float division.
+    let point_in_polygon = |px: i32, py: i32| -> bool {
+        let mut inside = false;
+        let n = ring.len();
+        for i in 0..n {
+            let [xi, yi] = ring[i];
+            let [xj, yj] = ring[(i + n - 1) % n];
+            let (px, py) = (px as f64, py as f64);
+            if (yi as f64 > py) != (yj as f64 > py) && px < ((xj as f64 - xi as f64) * (py - yi as f64)) / (yj as f64 - yi as f64) + xi as f64 {
+                inside = !inside;
+            }
+        }
+        inside
+    };
+
+    // Obstacle bounding boxes; rings too short to bound a box are skipped.
+    let boxes: Vec<(i32, i32, i32, i32)> = obstacles
+        .iter()
+        .filter(|r| r.len() >= 2)
+        .map(|r| {
+            let xs: Vec<i32> = r.iter().map(|p| p[0]).collect();
+            let ys: Vec<i32> = r.iter().map(|p| p[1]).collect();
+            let (min_x, max_x) = (xs.iter().min().copied().unwrap_or(0), xs.iter().max().copied().unwrap_or(0));
+            let (min_y, max_y) = (ys.iter().min().copied().unwrap_or(0), ys.iter().max().copied().unwrap_or(0));
+            (min_x, min_y, max_x - min_x, max_y - min_y)
+        })
+        .collect();
+
+    let fits = |x: i32, y: i32| -> bool {
+        let inside = point_in_polygon(x + CONTAIN_EPS, y + CONTAIN_EPS)
+            && point_in_polygon(x + width - CONTAIN_EPS, y + CONTAIN_EPS)
+            && point_in_polygon(x + CONTAIN_EPS, y + height - CONTAIN_EPS)
+            && point_in_polygon(x + width - CONTAIN_EPS, y + height - CONTAIN_EPS);
+        inside
+            && !boxes
+                .iter()
+                .any(|&(ox, oy, ow, oh)| {
+                    x - WALL_GAP < ox + ow && x + width + WALL_GAP > ox && y - WALL_GAP < oy + oh && y + height + WALL_GAP > oy
+                })
+    };
+
+    let mut edges: Vec<(i32, i32, i32)> = Vec::new();
+    let n = ring.len();
+    for i in 0..n {
+        let [ax, ay] = ring[i];
+        let [bx, by] = ring[(i + 1) % n];
+        if (ay - by).abs() < 1 {
+            edges.push((ay, std::cmp::min(ax, bx), std::cmp::max(ax, bx)));
+        }
+    }
+    edges.sort_by_key(|e| e.0);
+
+    for (edge_y, min_x, max_x) in edges {
+        let last_x = max_x - width;
+        for y in [edge_y, edge_y - height] {
+            let mut x = min_x;
+            while x <= last_x {
+                if fits(x, y) {
+                    return Some((x, y));
+                }
+                x += EDGE_STEP;
+            }
+            if last_x > min_x && fits(last_x, y) {
+                return Some((last_x, y));
+            }
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod placement_tests {
+    use super::*;
+
+    /// A rectangular floor in the seeded centers' shape family.
+    fn floor() -> Vec<[i32; 2]> {
+        vec![[0, 0], [400, 0], [400, 300], [0, 300]]
+    }
+
+    #[test]
+    fn wall_spot_lands_flush_under_the_top_wall() {
+        let spot = wall_spot_in(&floor(), &[], 160, 44).expect("a spot on an empty floor");
+        assert_eq!(spot, (0, 0), "the scan starts at the top-left corner");
+    }
+
+    #[test]
+    fn wall_spot_steps_along_the_wall_past_an_obstacle() {
+        let obstacle = vec![[0, 0], [100, 0], [100, 80], [0, 80]];
+        let spot = wall_spot_in(&floor(), &[obstacle], 160, 44).expect("a spot right of the station");
+        assert_eq!(spot.1, 0, "still flush with the top wall");
+        assert!(spot.0 >= 100, "clear of the station's bounding box");
+    }
+
+    #[test]
+    fn wall_spot_none_on_a_too_small_or_missing_floor() {
+        assert_eq!(wall_spot_in(&[], &[], 160, 44), None, "a missing floor fits nothing");
+        let tiny = vec![[0, 0], [50, 0], [50, 20], [0, 20]];
+        assert_eq!(wall_spot_in(&tiny, &[], 160, 44), None, "a 50×20 floor cannot hold a 160×44 closet");
+    }
+}
+
+/**
 Stores a station's footprint shape (`shape` geometry column).
 
 `points` is the wire shape `[[x,y],…]` in absolute canvas px (validated by the

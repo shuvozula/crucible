@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pencil, Trash2, X } from 'lucide-react';
 import { api, moduleNavigator } from '../services/api';
 import { useDialog } from '../components/dialog';
@@ -6,6 +6,17 @@ import SearchSelect, { type SearchSelectOption } from '../components/SearchSelec
 import DataPage, { renderValue } from './DataPage';
 import { backButtonClass, backArrow } from './XBomItem';
 import WorkCenterMap, { STATION_KINDS } from '../components/WorkCenterMap';
+import LabelBubble from '../components/LabelBubble';
+import SideDrawer, { PanelField } from '../components/SideDrawer';
+import {
+  deliverTo,
+  stepLabel,
+  workOrdersQueuedAtCenter,
+  workOrdersQueuedAtStation,
+  type QueueOrder,
+  type QueuedWorkOrder,
+  type RoutingStep,
+} from '../utils/workInstructionRouting';
 import type { WorkCenter, WorkStation } from '../types';
 
 /** `/work-centers/{id}` — App switches on the first path segment only, so this
@@ -17,6 +28,24 @@ const readWorkCenterId = (): number | null => {
   return Number.isInteger(id) ? id : null;
 };
 
+/** `?station={id}` — the deep link a work instruction's Workstation field
+ *  carries (spec 2026-12-20): opens that station's drawer once on load. */
+const readStationParam = (): number | null => {
+  const raw = new URLSearchParams(window.location.search).get('station');
+  if (raw == null) return null;
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
+
+/** `?tool={id}` — the deep link a work instruction's tool bubble carries
+ *  (spec 2026-12-20): opens this center's cabinet panel with that tool. */
+const readToolParam = (): number | null => {
+  const raw = new URLSearchParams(window.location.search).get('tool');
+  if (raw == null) return null;
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
+
 const inputClass =
   'w-full px-3 py-2 bg-[#27272a] border border-[#3f3f46] rounded-md text-[#fafafa] text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent placeholder:text-[#71717a]';
 const labelClass = 'block text-sm font-medium text-[#a1a1aa] mb-1';
@@ -26,6 +55,17 @@ const msg = (e: unknown): string => (e instanceof Error ? e.message : 'Something
 /** Default created-station footprint (round 4.5): the draft card probes a free
  *  spot for this size and commits exactly this rect as an open ring. */
 const STATION_SIZE = { width: 160, height: 100 };
+
+/** One tools-registry row for the cabinet panel (spec 2026-12-20 round 3c):
+ *  the tool type IS its asset (asset_name), the SN is server-generated. */
+interface CabinetTool {
+  id: number;
+  asset_id: number;
+  asset_name: string;
+  serial_number: string;
+  description?: string | null;
+  work_center_id?: number | null;
+}
 
 /** The house dialog always renders its footer Cancel/Confirm; custom children
  *  carry the fields and Confirm triggers the save. Field values live in a plain
@@ -45,17 +85,39 @@ const DetailRow: React.FC<{ label: string; children: React.ReactNode }> = ({ lab
   </div>
 );
 
+/** Queue bubbles share the WO-chip violet (WorkInstruction's woChip). */
+const WO_BUBBLE = { text: '#c4b5fd', bg: 'rgba(139,92,246,0.15)' };
+
+/** The queue bucket (spec 2026-12-20): a vertical, bottom-less container —
+ *  WO bubbles stack top-down in route order and the open base reads as the
+ *  queue still filling. Derived from routing rows, never stored. */
+const QueueBucket: React.FC<{ orders: QueuedWorkOrder[] }> = ({ orders }) => (
+  <div className="mt-2 space-y-1.5 rounded-t-lg border border-b-0 border-[#3f3f46] bg-[#18181b] p-2">
+    {orders.map((o) => (
+      <div key={o.id}>
+        <LabelBubble
+          label={o.work_order_number ?? `WO #${o.id}`}
+          color={WO_BUBBLE}
+          tip={o.instruction_title ?? undefined}
+        />
+      </div>
+    ))}
+  </div>
+);
+
 /** Station details slide in over the map — same side-window pattern as the
  *  swimlane board's card drawer (AssetBoard): backdrop + fixed right panel. */
 const StationDrawer: React.FC<{
   station: WorkStation;
+  /** Work orders queued at this bench — derived, spec 2026-12-20. */
+  queued: QueuedWorkOrder[];
   onEdit: (st: WorkStation) => void;
   onDelete: (st: WorkStation) => void;
   onAssign: (stationId: number, assetId: number) => void;
   onUnassign: (assignmentId: number) => void;
   onClose: () => void;
   fetchEquipment: (q: string) => Promise<SearchSelectOption[]>;
-}> = ({ station, onEdit, onDelete, onAssign, onUnassign, onClose, fetchEquipment }) => (
+}> = ({ station, queued, onEdit, onDelete, onAssign, onUnassign, onClose, fetchEquipment }) => (
   <>
     <div className="fixed inset-0 z-40 bg-black/50" onClick={onClose} />
     <aside className="fixed inset-y-0 right-0 z-50 flex w-[28rem] flex-col overflow-y-auto border-l border-[#3f3f46] bg-[#18181b] p-4 shadow-2xl">
@@ -104,6 +166,15 @@ const StationDrawer: React.FC<{
         <DetailRow label="Kind:">{station.kind}</DetailRow>
       </div>
 
+      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#71717a]">
+        Queued work orders{queued.length > 0 ? ` · ${queued.length}` : ''}
+      </p>
+      {queued.length > 0 ? (
+        <QueueBucket orders={queued} />
+      ) : (
+        <p className="mb-2 text-xs text-[#71717a]">No work orders waiting at this station.</p>
+      )}
+
       <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#71717a]">Equipment</p>
       {station.equipment && station.equipment.length > 0 ? (
         <ul className="mb-2 space-y-1">
@@ -139,24 +210,128 @@ const StationDrawer: React.FC<{
   </>
 );
 
+/** Tool cabinet panel (spec 2026-12-20): the cabinet node's side-panel. With a
+ *  selected tool (?tool= deep link) it shows the tool card and its location;
+ *  otherwise it lists the cabinet's tools as bubbles that open each tool's
+ *  registry record. */
+const ToolCabinetDrawer: React.FC<{
+  center: WorkCenter;
+  tools: CabinetTool[];
+  selected: CabinetTool | null;
+  onClose: () => void;
+  /** Opens a tool's registry record, stamping ?tool= so Back restores focus. */
+  onOpen: (toolId: number) => void;
+}> = ({ center, tools, selected, onClose, onOpen }) => (
+  <SideDrawer title={selected ? selected.asset_name : 'Tool Cabinet'} onClose={onClose}>
+    {selected ? (
+      <div className="space-y-4">
+        <PanelField label="Tool type">{selected.asset_name}</PanelField>
+        <PanelField label="Serial number">
+          <span className="font-mono text-[#e4e4e7]">{selected.serial_number}</span>
+        </PanelField>
+        <PanelField label="Description">{selected.description ?? '—'}</PanelField>
+        <PanelField label="Location">
+          {center.code} — {center.name} tool cabinet
+        </PanelField>
+        <button
+          type="button"
+          onClick={() => onOpen(selected.id)}
+          className="text-sm font-medium text-violet-400 transition-colors duration-150 hover:text-violet-300"
+        >
+          Open in Tools registry →
+        </button>
+      </div>
+    ) : tools.length > 0 ? (
+      <div className="space-y-1.5">
+        {tools.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => onOpen(t.id)}
+            className="block text-left"
+          >
+            <LabelBubble
+              label={t.asset_name}
+              color={WO_BUBBLE}
+              tip={`${t.serial_number}${t.description ? ` — ${t.description}` : ''}`}
+            />
+          </button>
+        ))}
+      </div>
+    ) : (
+      <p className="text-xs text-[#71717a]">No tools in this cabinet yet.</p>
+    )}
+  </SideDrawer>
+);
+
 const WorkCenters: React.FC = () => {
   const { openDialog, confirm: showConfirm } = useDialog();
   const [workCenterId, setWorkCenterId] = useState<number | null>(readWorkCenterId);
 
   // List state
   const [centers, setCenters] = useState<WorkCenter[]>([]);
+  /** Routing rows + WO rows behind the list's derived Queue column. */
+  const [queueSteps, setQueueSteps] = useState<RoutingStep[]>([]);
+  const [queueOrders, setQueueOrders] = useState<QueueOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // Detail state
-  const [detail, setDetail] = useState<{ center: WorkCenter; stations: WorkStation[] } | null>(null);
+  const [detail, setDetail] = useState<{
+    center: WorkCenter;
+    stations: WorkStation[];
+    /** Steps routed into this center (spec 2026-12-20); empty on failure. */
+    routed: RoutingStep[];
+    /** Every WO row — statuses filter the derived queue buckets. */
+    orders: QueueOrder[];
+    /** Registry tools; the cabinet lists those pinned to this center. */
+    tools: CabinetTool[];
+  } | null>(null);
   const [detailLoading, setDetailLoading] = useState(true);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [selectedStationId, setSelectedStationId] = useState<number | null>(null);
   /** Inline create card position (round-3 fix) — null when no card is open. */
   const [draftStation, setDraftStation] = useState<{ x: number; y: number } | null>(null);
+  /** Tooling cabinet (spec 2026-12-20): panel open + the ?tool= deep-link pick. */
+  const [cabinetOpen, setCabinetOpen] = useState(false);
+  const [selectedToolId, setSelectedToolId] = useState<number | null>(null);
 
   const [refreshKey, setRefreshKey] = useState(0);
+
+  /** Routed-work rows for the detail panel, each with its derived handoff. */
+  const routedRows = useMemo(
+    () => (detail?.routed ?? []).map((step) => ({ step, handoff: deliverTo(detail.routed, step.id) })),
+    [detail],
+  );
+
+  /** The center's queue bucket — WOs whose route steps land in this center. */
+  const centerQueue = useMemo(
+    () => (detail ? workOrdersQueuedAtCenter(detail.routed, detail.orders, detail.center.id) : []),
+    [detail],
+  );
+
+  /** Per-station queue buckets (the drawer) and counts (the map badges). */
+  const { stationQueues, stationQueueCounts } = useMemo(() => {
+    const queues: Record<number, QueuedWorkOrder[]> = {};
+    const counts: Record<number, number> = {};
+    if (detail) {
+      for (const st of detail.stations) {
+        const q = workOrdersQueuedAtStation(detail.routed, detail.orders, st.id);
+        queues[st.id] = q;
+        counts[st.id] = q.length;
+      }
+    }
+    return { stationQueues: queues, stationQueueCounts: counts };
+  }, [detail]);
+
+  /** Per-center queue counts for the list's Queue column. */
+  const queueCounts = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const c of centers) {
+      counts.set(c.id, workOrdersQueuedAtCenter(queueSteps, queueOrders, c.id).length);
+    }
+    return counts;
+  }, [centers, queueSteps, queueOrders]);
 
   // App only re-renders the page on module change, so sync the sub-path here.
   useEffect(() => {
@@ -175,6 +350,8 @@ const WorkCenters: React.FC = () => {
   useEffect(() => {
     setSelectedStationId(null);
     setDraftStation(null);
+    setCabinetOpen(false);
+    setSelectedToolId(null);
   }, [workCenterId]);
 
   useEffect(() => {
@@ -184,10 +361,47 @@ const WorkCenters: React.FC = () => {
     }
     let cancelled = false;
     setDetailLoading(true);
-    Promise.all([api.workCenters.getById(workCenterId), api.workStations.getByCenter(workCenterId)])
-      .then(([center, stations]) => {
+    Promise.all([
+      api.workCenters.getById(workCenterId),
+      api.workStations.getByCenter(workCenterId),
+      api.workInstructionSteps.getAll({ workCenterId }).catch(() => [] as RoutingStep[]),
+      api.workOrders.getAll().catch(() => [] as QueueOrder[]),
+      // The center's tools (spec 2026-12-20); the cabinet panel lists them.
+      api.tools.getAll().catch(() => [] as CabinetTool[]),
+    ])
+      .then(([center, stations, routed, orders, toolRows]) => {
         if (cancelled) return;
-        setDetail({ center, stations });
+        setDetail({
+          center,
+          stations,
+          routed: Array.isArray(routed) ? routed : [],
+          orders: Array.isArray(orders) ? (orders as QueueOrder[]) : [],
+          tools: Array.isArray(toolRows) ? toolRows : [],
+        });
+        // A ?station= deep link selects the station — the map node highlights
+        // and its drawer opens. The param is consumed here so a later mutation
+        // refetch can't re-open a drawer the user closed.
+        const wanted = readStationParam();
+        if (wanted != null && Array.isArray(stations) && stations.some((s) => s.id === wanted)) {
+          setSelectedStationId(wanted);
+          const url = new URL(window.location.href);
+          url.searchParams.delete('station');
+          window.history.replaceState(null, '', url.toString());
+        }
+        // A ?tool= deep link opens the cabinet panel; the id must belong to this
+        // center or the panel falls back to the tool list. Unlike ?station= the
+        // param persists until the panel closes, so a mutation refetch keeps the
+        // selection.
+        const wantedTool = readToolParam();
+        if (wantedTool != null) {
+          setCabinetOpen(true);
+          setSelectedToolId(
+            Array.isArray(toolRows) &&
+              toolRows.some((t) => t.id === wantedTool && t.work_center_id === center.id)
+              ? wantedTool
+              : null,
+          );
+        }
         setDetailError(null);
       })
       .catch((e) => {
@@ -205,11 +419,18 @@ const WorkCenters: React.FC = () => {
     if (workCenterId != null) return;
     let cancelled = false;
     setLoading(true);
-    api.workCenters
-      .getAll()
-      .then((rows) => {
+    // The Queue column is derived — routing rows × WO statuses, no queue table
+    // (spec 2026-12-20). A failed extras fetch zeroes the column, not the page.
+    Promise.all([
+      api.workCenters.getAll(),
+      api.workInstructionSteps.getAll().catch(() => [] as RoutingStep[]),
+      api.workOrders.getAll().catch(() => [] as QueueOrder[]),
+    ])
+      .then(([rows, steps, orders]) => {
         if (cancelled) return;
         setCenters(rows);
+        setQueueSteps(Array.isArray(steps) ? steps : []);
+        setQueueOrders(Array.isArray(orders) ? (orders as QueueOrder[]) : []);
         setError(null);
       })
       .catch((e) => {
@@ -227,6 +448,12 @@ const WorkCenters: React.FC = () => {
   const center = detail?.center ?? null;
   const stations = detail?.stations ?? [];
   const selectedStation = stations.find((s) => s.id === selectedStationId) ?? null;
+  /** The tools stored in this center's cabinet, and the ?tool= deep-link pick. */
+  const cabinetTools = useMemo(
+    () => (detail ? detail.tools.filter((t) => t.work_center_id === detail.center.id) : []),
+    [detail],
+  );
+  const selectedTool = cabinetTools.find((t) => t.id === selectedToolId) ?? null;
 
   // Only equipment with stock on hand is offered: installed units are consumed
   // from inventory (note 2026-12-18), so the aggregate quantity is the filter.
@@ -244,7 +471,27 @@ const WorkCenters: React.FC = () => {
     });
 
   // Clicking the floor/pane resets selection (fix 2026-12-18).
-  const handleDeselect = () => setSelectedStationId(null);
+  const handleDeselect = () => {
+    setSelectedStationId(null);
+    closeToolCabinet();
+  };
+
+  // Cabinet click (spec 2026-12-20): the tools side-panel replaces the station
+  // drawer — only one overlay is up at a time.
+  const openToolCabinet = () => {
+    setSelectedStationId(null);
+    setCabinetOpen(true);
+  };
+
+  const closeToolCabinet = () => {
+    setCabinetOpen(false);
+    setSelectedToolId(null);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('tool')) {
+      url.searchParams.delete('tool');
+      window.history.replaceState(null, '', url.toString());
+    }
+  };
 
   // Inline create card (round-3 fix): "+ New Station" drops a Cages-style card
   // on the canvas instead of navigating to a create page.
@@ -296,6 +543,47 @@ const WorkCenters: React.FC = () => {
       setDetailError(msg(e));
       setRefreshKey((k) => k + 1); // refetch snaps the station back to its stored polygon
     }
+  };
+
+  /** New cabinet (spec 2026-12-20 round 3c): POST a station with isCabinet —
+   *  the backend places it wall-flush; drag/delete then reuse the station paths. */
+  const openNewCabinet = () => {
+    if (!center) return;
+    const f = { code: '', name: '' };
+    openDialog({
+      type: 'custom',
+      title: 'New Cabinet',
+      message: null,
+      icon: 'none',
+      confirmLabel: 'Create',
+      children: (
+        <div className="space-y-3">
+          <Field label="Code">
+            <input className={inputClass} defaultValue="" placeholder="e.g. WS-CAB-01" onChange={(e) => { f.code = e.target.value; }} />
+          </Field>
+          <Field label="Name">
+            <input className={inputClass} defaultValue="" placeholder="e.g. Tool cabinet" onChange={(e) => { f.name = e.target.value; }} />
+          </Field>
+        </div>
+      ),
+    })
+      .then(async () => {
+        try {
+          await api.workStations.create({
+            workCenterId: center.id,
+            code: f.code.trim(),
+            name: f.name.trim(),
+            kind: 'cabinet',
+            isCabinet: true,
+          });
+          setRefreshKey((k) => k + 1);
+        } catch (e) {
+          setDetailError(msg(e)); // the 422 messages are user-facing
+        }
+      })
+      .catch(() => {
+        /* cancelled */
+      });
   };
 
   const openEditCenter = (c: WorkCenter) => {
@@ -357,6 +645,16 @@ const WorkCenters: React.FC = () => {
       .catch(() => {
         /* cancelled */
       });
+  };
+
+  /** Open a tool's registry record keeping this page restorable: ?tool= is
+   *  stamped onto the current history entry first, so Back lands here with the
+   *  cabinet panel still focused (spec item 1). */
+  const openToolPage = (toolId: number) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('tool', String(toolId));
+    window.history.replaceState(null, '', url.toString());
+    moduleNavigator.navigateTo(`/tools/${toolId}`);
   };
 
   const openEditStation = (st: WorkStation) => {
@@ -465,12 +763,13 @@ const WorkCenters: React.FC = () => {
         loading={loading}
         error={error}
         emptyMessage="No work centers yet."
-        columns={['code', 'name', 'location', 'stationCount', 'capacity', 'is_active']}
+        columns={['code', 'name', 'location', 'stationCount', 'queue', 'capacity', 'is_active']}
         columnLabels={{
           code: 'Code',
           name: 'Name',
           location: 'Location',
           stationCount: 'Stations',
+          queue: 'Queue',
           capacity: 'Capacity',
           is_active: 'Active',
         }}
@@ -478,6 +777,7 @@ const WorkCenters: React.FC = () => {
         renderCell={(col, item) => {
           if (col === 'code') return <span className="font-medium text-[#fafafa]">{item.code}</span>;
           if (col === 'stationCount') return renderValue(item.stationCount);
+          if (col === 'queue') return renderValue(queueCounts.get(item.id) ?? 0);
           if (col === 'is_active') {
             return (
               <span className={item.is_active ? 'text-emerald-400' : 'text-[#71717a]'}>
@@ -488,6 +788,7 @@ const WorkCenters: React.FC = () => {
           return undefined;
         }}
         onRowClick={(item: WorkCenter) => moduleNavigator.navigateTo(`/work-centers/${item.id}`)}
+        sortValue={(item, col) => (col === 'queue' ? queueCounts.get(item.id) ?? 0 : undefined)}
       />
     );
   }
@@ -538,6 +839,13 @@ const WorkCenters: React.FC = () => {
               >
                 + New Station
               </button>
+              <button
+                type="button"
+                onClick={openNewCabinet}
+                className="rounded-md border border-violet-500/50 px-3 py-1.5 text-sm font-medium text-violet-400 transition-colors duration-150 hover:border-violet-500 hover:bg-violet-500/10"
+              >
+                + New Cabinet
+              </button>
             </div>
           </div>
           <p className="mb-4 text-xs text-[#71717a]">
@@ -550,10 +858,15 @@ const WorkCenters: React.FC = () => {
               stations={stations}
               selectedStationId={selectedStationId}
               draftStation={draftStation}
+              stationQueueCounts={stationQueueCounts}
+              onCabinetClick={openToolCabinet}
               onPositionChange={(id, shape) => {
                 void handlePositionChange(id, shape);
               }}
-              onStationClick={(id) => setSelectedStationId(id)}
+              onStationClick={(id) => {
+                setSelectedStationId(id);
+                closeToolCabinet(); // station and cabinet panels are exclusive
+              }}
               onDeselect={handleDeselect}
               onDraftCommit={(code, name, kind) => {
                 void handleDraftCommit(code, name, kind);
@@ -563,9 +876,45 @@ const WorkCenters: React.FC = () => {
             />
           </div>
 
+          {/* Queue bucket — the WOs waiting at this center (derived). */}
+          {centerQueue.length > 0 && (
+            <div className="mt-3 rounded-lg border border-[#3f3f46] bg-[#1c1c1f] p-4">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-[#71717a]">
+                Queued work orders · {centerQueue.length}
+              </h3>
+              <QueueBucket orders={centerQueue} />
+            </div>
+          )}
+
+          {/* Routed work — the steps other instructions hand into this center. */}
+          {routedRows.length > 0 && (
+            <div className="mt-3 rounded-lg border border-[#3f3f46] bg-[#1c1c1f] p-4">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-[#71717a]">Routed work</h3>
+              <ul className="mt-2 space-y-1.5">
+                {routedRows.map(({ step, handoff }) => (
+                  <li key={step.id} className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                    <span className="font-mono text-xs text-[#a1a1aa]">{stepLabel(step)}</span>
+                    <span className="text-[#fafafa]">
+                      {step.instruction_title ?? `Instruction #${step.work_instruction_id}`}
+                    </span>
+                    {step.work_order_number && (
+                      <span className="text-xs text-[#71717a]">{step.work_order_number}</span>
+                    )}
+                    {handoff && (
+                      <span className="text-xs text-[#71717a]">
+                        → {handoff.work_center_name} (step {stepLabel(handoff)})
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {selectedStation && (
             <StationDrawer
               station={selectedStation}
+              queued={stationQueues[selectedStation.id] ?? []}
               onEdit={openEditStation}
               onDelete={(st) => {
                 void deleteStation(st);
@@ -578,6 +927,16 @@ const WorkCenters: React.FC = () => {
               }}
               onClose={() => setSelectedStationId(null)}
               fetchEquipment={equipmentFetch}
+            />
+          )}
+
+          {cabinetOpen && (
+            <ToolCabinetDrawer
+              center={center}
+              tools={cabinetTools}
+              selected={selectedTool}
+              onClose={closeToolCabinet}
+              onOpen={openToolPage}
             />
           )}
         </>

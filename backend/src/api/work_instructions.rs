@@ -15,7 +15,9 @@ pub fn config(cfg: &mut web::ServiceConfig) {
         .route("/work-orders/{id}/instructions", web::post().to(attach_instruction))
         .route("/api/work-orders/{id}/instructions", web::post().to(attach_instruction))
         .route("/work-instructions/{id}/steps", web::get().to(get_work_instruction_steps))
-        .route("/api/work-instructions/{id}/steps", web::get().to(get_work_instruction_steps));
+        .route("/api/work-instructions/{id}/steps", web::get().to(get_work_instruction_steps))
+        .route("/work-instruction-steps", web::get().to(get_routing_steps))
+        .route("/api/work-instruction-steps", web::get().to(get_routing_steps));
 }
 
 /**
@@ -301,6 +303,49 @@ async fn get_work_instruction_steps(
         Err(e) => Ok(HttpResponse::InternalServerError().json(json!({
             "status": "error",
             "message": format!("Failed to load work instruction steps: {e}"),
+        }))),
+    }
+}
+
+/**
+Lists work-instruction steps enriched with their work center, instruction and
+work order — the routing rows behind step grouping on the instruction page and
+the "Routed work" panel on the work centers page (spec
+`docs/specs/2026-12-20-work-instruction-step-routing-design.md`).
+
+`?work_center_id=` and `?work_order_id=` are optional and combine; with
+neither, every routed and unrouted step is returned. A non-integer filter is a
+readable 422.
+*/
+async fn get_routing_steps(
+    db: web::Data<DatabaseConnection>,
+    query: web::Query<std::collections::HashMap<String, String>>,
+) -> Result<HttpResponse> {
+    let mut work_center_id: Option<i32> = None;
+    let mut work_order_id: Option<i32> = None;
+
+    for (key, target) in [("work_center_id", &mut work_center_id), ("work_order_id", &mut work_order_id)] {
+        if let Some(raw) = query.get(key) {
+            match raw.parse::<i32>() {
+                Ok(id) => *target = Some(id),
+                Err(_) => {
+                    return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                        "status": "error",
+                        "message": format!("{key} must be an integer, got '{raw}'"),
+                    })))
+                }
+            }
+        }
+    }
+
+    match crate::services::work_instructions_service::get_routing_steps(&db, work_center_id, work_order_id).await {
+        Ok(steps) => Ok(HttpResponse::Ok().json(json!({
+            "status": "success",
+            "data": steps,
+        }))),
+        Err(e) => Ok(HttpResponse::InternalServerError().json(json!({
+            "status": "error",
+            "message": format!("Failed to load routing steps: {e}"),
         }))),
     }
 }

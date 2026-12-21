@@ -583,5 +583,51 @@ mod work_stations_api_tests {
         assert_eq!(resp.status(), 200, "PUT keeping its own ring must pass (self-exclusion)");
         let body: serde_json::Value = test::read_body_json(resp).await;
         assert_eq!(body["data"]["shape"], u_shape);
+
+        // ── tool cabinets (spec 2026-12-20 round 3c): `isCabinet` rides the
+        // wire, and a shape-less cabinet auto-places as a wall-flush 160×44
+        // closet — the next one must dodge it. ──────────────────────────────
+        let post_cabinet = |code: &str| {
+            let req = test::TestRequest::post()
+                .uri("/api/work-stations")
+                .set_json(serde_json::json!({
+                    "workCenterId": first.id, "code": code,
+                    "name": format!("{code} cabinet"), "kind": "cabinet", "isCabinet": true,
+                }))
+                .to_request();
+            test::call_service(&app, req)
+        };
+        let resp = post_cabinet("WS-CAB-01").await;
+        assert_eq!(resp.status(), 201, "a cabinet auto-places wall-flush");
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        let cab_id = body["data"]["id"].as_i64().expect("cabinet id");
+        assert_eq!(body["data"]["is_cabinet"], true, "the created model carries the flag");
+        let cab = body["data"]["shape"].as_array().expect("cabinet ring");
+        assert_eq!(cab.len(), 4, "the default cabinet box is a rectangle");
+        assert_eq!(cab[1][0].as_i64().unwrap() - cab[0][0].as_i64().unwrap(), 160, "the default cabinet is 160 wide");
+        assert_eq!(cab[2][1].as_i64().unwrap() - cab[1][1].as_i64().unwrap(), 44, "the default cabinet is 44 deep");
+
+        // The GET wire carries isCabinet in camelCase.
+        let req = test::TestRequest::get()
+            .uri(&format!("/api/work-stations?work_center_id={}", first.id))
+            .to_request();
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), 200);
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        let listed = body["data"]
+            .as_array()
+            .expect("array")
+            .iter()
+            .find(|r| r["id"].as_i64() == Some(cab_id))
+            .expect("the cabinet is listed");
+        assert_eq!(listed["isCabinet"], true, "GET wire is camelCase");
+
+        // A second cabinet in the same center lands somewhere else — the first
+        // is an obstacle, not a spot to double-book.
+        let resp = post_cabinet("WS-CAB-02").await;
+        assert_eq!(resp.status(), 201, "a second cabinet still finds a wall spot");
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        let cab2 = body["data"]["shape"].as_array().expect("cabinet 2 ring");
+        assert_ne!(cab2, cab, "the second cabinet must not overlap the first");
     }
 }

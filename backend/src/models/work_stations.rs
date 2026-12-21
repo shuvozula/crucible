@@ -26,6 +26,9 @@ pub struct Model {
     #[sea_orm(ignore)]
     pub shape: serde_json::Value,
     pub is_active: bool,
+    /// Tool-cabinet discriminator (m038, spec 2026-12-20 round 3c): cabinets
+    /// are `work_stations` rows; station-specific pickers exclude them.
+    pub is_cabinet: bool,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
 }

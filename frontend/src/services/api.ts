@@ -123,6 +123,28 @@ export const api = {
     /** One instruction's steps, ordered by step number. */
     getSteps: (id: number) => fetch(`/api/work-instructions/${id}/steps`).then(r => jsonResponse<any[]>(r)),
   },
+  /** Cross-center routing view (spec 2026-12-20); both filters optional. */
+  workInstructionSteps: {
+    getAll: (filters: { workCenterId?: number; workOrderId?: number } = {}) => {
+      const q = new URLSearchParams();
+      if (filters.workCenterId != null) q.set('work_center_id', String(filters.workCenterId));
+      if (filters.workOrderId != null) q.set('work_order_id', String(filters.workOrderId));
+      const qs = q.toString();
+      return fetch(`/api/work-instruction-steps${qs ? `?${qs}` : ''}`).then(r => jsonResponse<any[]>(r));
+    },
+  },
+  /** The tools registry (Settings → Tools) — the instruction detail pane's
+   *  tool bubbles resolve each step-listed name against these rows. */
+  tools: {
+    getAll: () => fetch('/api/tools').then(r => jsonResponse<any[]>(r)),
+    /** Body: {name, description?, work_center_id?} — absent/null location = Unassigned. */
+    create: (data: Record<string, unknown>) =>
+      fetch('/api/tools', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+  },
   purchaseOrders: { getAll: () => fetch('/api/purchase-orders').then(r => jsonResponse<any[]>(r)) },
   xboms: {
     getAll: (q?: string) => fetch(q ? `/api/xboms?q=${encodeURIComponent(q)}` : '/api/xboms').then(r => jsonResponse<any[]>(r)),

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Factory, ListTree, Package, Warehouse, ClipboardList, ShoppingCart, Kanban, Settings as SettingsIcon, TestTube, Users, Ruler, Cog, Pin, PinOff, Map, BookOpen } from 'lucide-react';
+import { Factory, ListTree, Package, Warehouse, ClipboardList, ShoppingCart, Kanban, Settings as SettingsIcon, TestTube, Users, Ruler, Cog, Pin, PinOff, Map, BookOpen, Wrench } from 'lucide-react';
 import { moduleNavigator } from '../../services/api';
 
 export interface MESModule {
@@ -67,7 +67,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeModule, onNavigate, isLanding =
       >
         {pinned ? <Pin className="w-4 h-4" /> : <PinOff className="w-4 h-4" />}
       </button>
-      <nav className="flex flex-col items-center w-full">
+      <nav className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto w-full">
         {MODULES.map((mod) => (
           <React.Fragment key={mod.id}>
             <button
@@ -141,17 +141,29 @@ const Sidebar: React.FC<SidebarProps> = ({ activeModule, onNavigate, isLanding =
               </>
             )}
             {mod.id === 'settings' && (
-              // Nested child — units of measure are configuration, not a module.
-              <button
-                type="button"
-                className={`relative w-[calc(100%-8px)] mx-auto flex items-center gap-3 min-h-[40px] py-1.5 pr-4 text-[#71717a] hover:bg-violet-600/10 hover:text-violet-400 cursor-pointer transition-all duration-200 rounded-lg text-left ${pinned ? 'pl-10' : 'pl-4 group-hover:pl-10'} ${
-                  activeModule === 'unit-of-measures' ? 'bg-violet-600/20 text-violet-400 shadow-[0_0_12px_rgba(139,92,246,0.15)]' : ''
-                }`}
-                onClick={() => goTo('unit-of-measures')}
-              >
-                <span className="w-5 h-5 shrink-0 flex items-center justify-center"><Ruler className="w-5 h-5" /></span>
-                <span className={`text-sm font-medium text-[#a1a1aa] whitespace-nowrap transition-all duration-300 delay-150 ${pinned ? 'opacity-100' : 'w-0 overflow-hidden opacity-0 group-hover:opacity-100 group-hover:w-auto group-hover:overflow-visible'}`}>Units of Measure</span>
-              </button>
+              // Nested children — configuration registries, not modules of their own.
+              <>
+                <button
+                  type="button"
+                  className={`relative w-[calc(100%-8px)] mx-auto flex items-center gap-3 min-h-[40px] py-1.5 pr-4 text-[#71717a] hover:bg-violet-600/10 hover:text-violet-400 cursor-pointer transition-all duration-200 rounded-lg text-left ${pinned ? 'pl-10' : 'pl-4 group-hover:pl-10'} ${
+                    activeModule === 'unit-of-measures' ? 'bg-violet-600/20 text-violet-400 shadow-[0_0_12px_rgba(139,92,246,0.15)]' : ''
+                  }`}
+                  onClick={() => goTo('unit-of-measures')}
+                >
+                  <span className="w-5 h-5 shrink-0 flex items-center justify-center"><Ruler className="w-5 h-5" /></span>
+                  <span className={`text-sm font-medium text-[#a1a1aa] whitespace-nowrap transition-all duration-300 delay-150 ${pinned ? 'opacity-100' : 'w-0 overflow-hidden opacity-0 group-hover:opacity-100 group-hover:w-auto group-hover:overflow-visible'}`}>Units of Measure</span>
+                </button>
+                <button
+                  type="button"
+                  className={`relative w-[calc(100%-8px)] mx-auto flex items-center gap-3 min-h-[40px] py-1.5 pr-4 text-[#71717a] hover:bg-violet-600/10 hover:text-violet-400 cursor-pointer transition-all duration-200 rounded-lg text-left ${pinned ? 'pl-10' : 'pl-4 group-hover:pl-10'} ${
+                    activeModule === 'tools' ? 'bg-violet-600/20 text-violet-400 shadow-[0_0_12px_rgba(139,92,246,0.15)]' : ''
+                  }`}
+                  onClick={() => goTo('tools')}
+                >
+                  <span className="w-5 h-5 shrink-0 flex items-center justify-center"><Wrench className="w-5 h-5" /></span>
+                  <span className={`text-sm font-medium text-[#a1a1aa] whitespace-nowrap transition-all duration-300 delay-150 ${pinned ? 'opacity-100' : 'w-0 overflow-hidden opacity-0 group-hover:opacity-100 group-hover:w-auto group-hover:overflow-visible'}`}>Tools</span>
+                </button>
+              </>
             )}
           </React.Fragment>
         ))}

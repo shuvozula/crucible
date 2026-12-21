@@ -3,9 +3,11 @@ import { Info } from 'lucide-react';
 import { api, moduleNavigator } from '../services/api';
 import AssetDetailPanel from '../components/AssetDetailPanel';
 import SideDrawer, { PanelField } from '../components/SideDrawer';
-import WorkOrderForm from './WorkOrderForm';
+import LabelBubble from '../components/LabelBubble';
+import WorkOrderForm, { WI_STATUS_COLORS } from './WorkOrderForm';
 import { STATUS_COLORS } from '../constants/statusColors';
 import { buildWorkOrderLanes, WORK_ORDER_LANES, type WorkOrderRow } from '../utils/workOrderLanes';
+import { centersForWorkOrder, type RoutingStep } from '../utils/workInstructionRouting';
 import { useEdgeAutoScroll } from '../utils/useEdgeAutoScroll';
 import { formatAuditTimestamp } from '../utils/relativeTime';
 
@@ -19,7 +21,8 @@ import { formatAuditTimestamp } from '../utils/relativeTime';
  * swimlanes; dragging a WO card PUTs the new status (optimistic, reverts on
  * failure); "New Work-Order" opens the Create Work-Order page, where work
  * instructions are attached before the card may move to In Progress
- * (spec 2026-12-19).
+ * (spec 2026-12-19). A WO card click opens its drawer on its own route
+ * (`/work-orders/{woId}`), so Back from an instruction page restores it.
  */
 
 /** Loose asset row — the assets list endpoint's shape (AssetRow-compatible). */
@@ -32,6 +35,14 @@ interface CloudAsset {
   statusKey?: string | null;
 }
 
+/** Loose instruction row — the work-instructions endpoint's shape (drawer list). */
+interface InstructionRow {
+  id: number;
+  title?: string;
+  version?: string;
+  status?: string;
+}
+
 const inputClass =
   'px-3 py-2 bg-[#27272a] border border-[#3f3f46] rounded-md text-[#fafafa] text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent placeholder:text-[#71717a]';
 const PRIORITY_COLORS: Record<string, string> = {
@@ -41,12 +52,14 @@ const PRIORITY_COLORS: Record<string, string> = {
 };
 
 /** `/work-orders/new/{assetId}` and `/work-orders/edit/{woId}` render the
- *  WorkOrderForm; everything else is the board. App switches on the first
+ *  WorkOrderForm; `/work-orders/{woId}` is the board with that WO's drawer
+ *  open; everything else is the bare board. App switches on the first
  *  segment only, so this page owns the sub-path (Assets.tsx precedent). */
 type Route =
   | { mode: 'board' }
   | { mode: 'new'; assetId: number }
-  | { mode: 'edit'; woId: number };
+  | { mode: 'edit'; woId: number }
+  | { mode: 'wo'; woId: number };
 
 const readRoute = (): Route => {
   const seg = window.location.pathname.split('?')[0].split('/').filter(Boolean);
@@ -54,6 +67,9 @@ const readRoute = (): Route => {
   const id = Number(seg[2]);
   if (seg[1] === 'new' && Number.isInteger(id) && id > 0) return { mode: 'new', assetId: id };
   if (seg[1] === 'edit' && Number.isInteger(id) && id > 0) return { mode: 'edit', woId: id };
+  // A bare numeric segment is the WO drawer's own route — board plus panel.
+  const direct = Number(seg[1]);
+  if (Number.isInteger(direct) && direct > 0) return { mode: 'wo', woId: direct };
   return { mode: 'board' };
 };
 
@@ -61,6 +77,8 @@ const WorkOrders: React.FC = () => {
   const [route, setRoute] = useState<Route>(readRoute);
   const [cloud, setCloud] = useState<CloudAsset[]>([]);
   const [orders, setOrders] = useState<WorkOrderRow[]>([]);
+  /** Every routed step, for the derived center chips (spec 2026-12-20). */
+  const [routing, setRouting] = useState<RoutingStep[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -79,7 +97,16 @@ const WorkOrders: React.FC = () => {
     const saved = Number(localStorage.getItem('work-orders-asset-drawer'));
     return Number.isInteger(saved) && saved > 0 ? saved : null;
   });
-  const [detailWoId, setDetailWoId] = useState<number | null>(null);
+  // The WO drawer is route-owned (`/work-orders/{woId}`), not local state:
+  // Back from an instruction page restores it and the URL is shareable.
+  const detailWoId = route.mode === 'wo' ? route.woId : null;
+  // Closing the drawer route returns to the bare board (no-op otherwise).
+  const closeWoRoute = () => {
+    if (route.mode === 'wo') moduleNavigator.navigateTo('/work-orders');
+  };
+  /** The open WO's attached instructions — rows link to each instruction page
+   *  (attaching happens on the edit page, spec 2026-12-19); refetched per open. */
+  const [woInstructions, setWoInstructions] = useState<InstructionRow[]>([]);
   const { stripRef, autoScrollOver, stopAutoScroll } = useEdgeAutoScroll();
 
   useEffect(() => {
@@ -89,9 +116,15 @@ const WorkOrders: React.FC = () => {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.assets.getAll(), api.workOrders.getAll()])
-      .then(([assets, wos]) => {
+    Promise.all([
+      api.assets.getAll(),
+      api.workOrders.getAll(),
+      // Derived chips only — a failed routing fetch must not sink the board.
+      api.workInstructionSteps.getAll().catch(() => [] as RoutingStep[]),
+    ])
+      .then(([assets, wos, routingRows]) => {
         if (cancelled) return;
+        setRouting(Array.isArray(routingRows) ? routingRows : []);
         // Production-ready only (spec 2026-12-19): Make, never equipment, and
         // Queued for Production — the board's terminal handoff status. Nothing
         // earlier in the lifecycle is ready for a work order.
@@ -148,6 +181,19 @@ const WorkOrders: React.FC = () => {
     if (selectedId != null) localStorage.setItem('work-orders-asset', String(selectedId));
   }, [selectedId]);
 
+  // Centers each work order's instruction steps route through. Additive:
+  // `work_orders.work_center_id` stays the *owning* center.
+  const woCenters = useMemo(() => {
+    const byWo = new Map<number, RoutingStep[]>();
+    for (const s of routing) {
+      if (s.work_order_id == null) continue;
+      const list = byWo.get(s.work_order_id);
+      if (list) list.push(s);
+      else byWo.set(s.work_order_id, [s]);
+    }
+    return new Map([...byWo].map(([id, steps]) => [id, centersForWorkOrder(steps)]));
+  }, [routing]);
+
   const lanes = useMemo(() => {
     const visible = orders
       .filter((o) => o.asset_id === selected?.id)
@@ -160,6 +206,28 @@ const WorkOrders: React.FC = () => {
   const woDetail = detailWoId != null ? orders.find((o) => o.id === detailWoId) ?? null : null;
   const woDetailStatus = woDetail ? moved[woDetail.id] ?? woDetail.status : '';
   const woDetailAsset = woDetail ? cloud.find((c) => c.id === woDetail.asset_id) : undefined;
+
+  // The drawer's instruction list fetches per open WO; a failed fetch shows the
+  // empty state rather than sinking the drawer (routing-chip precedent above).
+  useEffect(() => {
+    if (detailWoId == null) {
+      setWoInstructions([]);
+      return;
+    }
+    let cancelled = false;
+    api.workInstructions
+      .getAll(detailWoId)
+      .then((rows) => {
+        if (cancelled) return;
+        setWoInstructions(Array.isArray(rows) ? (rows as InstructionRow[]) : []);
+      })
+      .catch(() => {
+        if (!cancelled) setWoInstructions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [detailWoId]);
 
   const handleDrop = (laneKey: string, e: React.DragEvent) => {
     e.preventDefault();
@@ -241,7 +309,7 @@ const WorkOrders: React.FC = () => {
                   title="Asset details"
                   aria-label={`Asset details — ${a.assetCode ?? `#${a.id}`}`}
                   onClick={() => {
-                    setDetailWoId(null);
+                    closeWoRoute();
                     setDetailAssetId(a.id);
                   }}
                   className="shrink-0 rounded-md p-1.5 text-[#71717a] transition-colors hover:bg-[#27272a] hover:text-violet-300"
@@ -341,7 +409,7 @@ const WorkOrders: React.FC = () => {
                         }}
                         onClick={() => {
                           setDetailAssetId(null);
-                          setDetailWoId(order.id);
+                          moduleNavigator.navigateTo(`/work-orders/${order.id}`);
                         }}
                         className="cursor-pointer rounded-md border border-[#3f3f46] bg-[#27272a] p-3 transition-colors hover:border-violet-500"
                       >
@@ -355,6 +423,19 @@ const WorkOrders: React.FC = () => {
                           </span>
                         </div>
                         <div className="text-sm text-[#fafafa]">Qty {Number(order.quantity)}</div>
+                        {/* Spans, not buttons: the card is the drag source. */}
+                        {(woCenters.get(order.id)?.length ?? 0) > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {woCenters.get(order.id)?.map((c) => (
+                              <span
+                                key={c.id}
+                                className="rounded-full bg-[#1c1c1f] px-1.5 py-0.5 text-[10px] text-[#a1a1aa]"
+                              >
+                                {c.name}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                         {order.notes && (
                           <div className="mt-1 truncate text-xs text-[#71717a]" title={order.notes}>
                             {order.notes}
@@ -382,12 +463,22 @@ const WorkOrders: React.FC = () => {
       )}
       {/* Work-order drawer — a card click shows the full row. */}
       {woDetail != null && (
-        <SideDrawer title={woDetail.work_order_number} onClose={() => setDetailWoId(null)}>
+        <SideDrawer title={woDetail.work_order_number} onClose={closeWoRoute}>
           <div className="flex flex-col gap-4">
             <PanelField label="Asset">
-              {woDetailAsset
-                ? `${woDetailAsset.assetCode ?? `#${woDetailAsset.id}`} — ${woDetailAsset.name ?? ''}`
-                : `Asset #${woDetail.asset_id}`}
+              {woDetail.asset_id != null ? (
+                <button
+                  type="button"
+                  onClick={() => moduleNavigator.navigateTo(`/asset/${woDetail.asset_id}`)}
+                  className="text-left text-violet-400 transition-colors duration-150 hover:text-violet-300"
+                >
+                  {woDetailAsset
+                    ? `${woDetailAsset.assetCode ?? `#${woDetailAsset.id}`} — ${woDetailAsset.name ?? ''}`
+                    : `Asset #${woDetail.asset_id}`}
+                </button>
+              ) : (
+                '—'
+              )}
             </PanelField>
             <PanelField label="Quantity">{String(Number(woDetail.quantity))}</PanelField>
             <PanelField label="Priority">
@@ -398,16 +489,45 @@ const WorkOrders: React.FC = () => {
             <PanelField label="Status">
               {WORK_ORDER_LANES.find((l) => l.key === woDetailStatus)?.label ?? woDetailStatus}
             </PanelField>
+            {/* Rows link to the instruction page; attach/approve still lives
+                on the edit page (spec 2026-12-19) — the drawer never mutates. */}
+            <PanelField label="Work Instructions">
+              {woInstructions.length === 0 ? (
+                <span className="text-xs text-[#71717a]">
+                  None attached — add them from Edit Work-Order.
+                </span>
+              ) : (
+                <div className="flex flex-col gap-1.5">
+                  {woInstructions.map((i) => (
+                    <button
+                      key={i.id}
+                      type="button"
+                      title="Open this work instruction"
+                      onClick={() => moduleNavigator.navigateTo(`/work-instructions/${i.id}`)}
+                      className="flex w-full items-center gap-2 rounded-md border border-[#3f3f46] px-2 py-1.5 text-left transition-colors duration-150 hover:border-violet-500"
+                    >
+                      <span className="truncate text-sm text-[#e4e4e7]">
+                        {i.title ?? `Instruction #${i.id}`}
+                      </span>
+                      <span className="ml-auto flex shrink-0 items-center gap-1.5">
+                        {i.version != null && <span className="text-xs text-[#71717a]">v{i.version}</span>}
+                        <LabelBubble label={i.status ?? 'draft'} color={WI_STATUS_COLORS[i.status ?? 'draft']} />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </PanelField>
+            <PanelField label="Routed through">
+              {(woCenters.get(woDetail.id) ?? []).map((c) => c.name).join(' → ') || '—'}
+            </PanelField>
             <PanelField label="Notes">{woDetail.notes || '—'}</PanelField>
             <PanelField label="Audit">
               {formatAuditTimestamp(woDetail.created_at, woDetail.updated_at) ?? '—'}
             </PanelField>
             <button
               type="button"
-              onClick={() => {
-                setDetailWoId(null);
-                moduleNavigator.navigateTo(`/work-orders/edit/${woDetail.id}`);
-              }}
+              onClick={() => moduleNavigator.navigateTo(`/work-orders/edit/${woDetail.id}`)}
               className="rounded-md bg-violet-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-violet-500"
             >
               Edit Work-Order

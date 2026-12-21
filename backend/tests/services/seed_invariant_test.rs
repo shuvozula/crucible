@@ -50,11 +50,11 @@ mod seed_invariant_tests {
             assert!(!empty, "center {} has an empty floor shape", c.code);
         }
 
-        // ── 32 stations, >=5 per center ─────────────────────────────────────
+        // ── 34 stations (32 + d039's two cabinets), >=5 per center ─────────────────────────────────────
         let stations = work_stations_service::get_all_work_stations(db)
             .await
             .expect("fetch stations");
-        assert_eq!(stations.len(), 32, "32 seeded work stations");
+        assert_eq!(stations.len(), 34, "34 seeded work stations (incl. 2 cabinets)");
         let mut per_center: HashMap<i32, usize> = HashMap::new();
         for s in &stations {
             *per_center.entry(s.work_center_id).or_default() += 1;

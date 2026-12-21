@@ -84,6 +84,7 @@ fn station_json(
         "kind": station.kind,
         "shape": station.shape,
         "isActive": station.is_active,
+        "isCabinet": station.is_cabinet,
         "equipment": equipment,
     })
 }
@@ -177,6 +178,9 @@ async fn create_work_station(db: web::Data<DatabaseConnection>, body: web::Json<
     }
 
     let kind = opt_str(&data, "kind").unwrap_or_else(|| "bench".to_string());
+    // Tool cabinets (spec 2026-12-20 round 3c): the discriminator is set at
+    // create only — the update handler never flips it.
+    let is_cabinet = opt_bool(&data, "isCabinet").unwrap_or(false);
     // Shape (round 4.5): stations are polygons, not rects. An explicit `shape`
     // ring must fit inside the floor and clear every other station; absent →
     // PostGIS places a default 160×100 rectangle on the first free 40px grid
@@ -184,12 +188,26 @@ async fn create_work_station(db: web::Data<DatabaseConnection>, body: web::Json<
     // into the database).
     let shape: serde_json::Value = match data.get("shape") {
         None | Some(serde_json::Value::Null) => {
-            let (x, y) = match crate::services::work_stations_service::find_free_spot(&db, work_center_id, 160, 100).await {
+            // Cabinets hang wall-flush as 160×44 closets; stations take the
+            // first free 160×100 grid spot.
+            let (w, h) = if is_cabinet { (160, 44) } else { (160, 100) };
+            let spot = if is_cabinet {
+                crate::services::work_stations_service::find_wall_spot(&db, work_center_id, w, h).await
+            } else {
+                crate::services::work_stations_service::find_free_spot(&db, work_center_id, w, h).await
+            };
+            let (x, y) = match spot {
                 Ok(Some((x, y))) => (x, y),
-                Ok(None) => return Ok(unprocessable("No free spot fits inside the floor polygon")),
+                Ok(None) => {
+                    return Ok(unprocessable(if is_cabinet {
+                        "No wall-flush spot fits inside the floor polygon"
+                    } else {
+                        "No free spot fits inside the floor polygon"
+                    }))
+                }
                 Err(e) => return Ok(server_error(&format!("Failed to find free spot: {e}"))),
             };
-            json!([[x, y], [x + 160, y], [x + 160, y + 100], [x, y + 100]])
+            json!([[x, y], [x + w, y], [x + w, y + h], [x, y + h]])
         }
         Some(v) => {
             let ring: Vec<[i32; 2]> = match serde_json::from_value::<Vec<[i32; 2]>>(v.clone()) {
@@ -214,6 +232,7 @@ async fn create_work_station(db: web::Data<DatabaseConnection>, body: web::Json<
         name: ActiveValue::Set(name),
         description: ActiveValue::Set(opt_str(&data, "description")),
         kind: ActiveValue::Set(kind),
+        is_cabinet: ActiveValue::Set(is_cabinet),
         is_active: ActiveValue::Set(is_active),
         created_at: ActiveValue::Set(now),
         updated_at: ActiveValue::Set(now),

@@ -15,6 +15,16 @@ pub struct Model {
     pub quality_checkpoints: Option<String>,
     pub estimated_time: Option<rust_decimal::Decimal>,
     pub sequence_number: Option<i32>,
+    /// Center the step is performed in; `None` until routed.
+    pub work_center_id: Option<i32>,
+    /// Exact bench the step is pinned to where the center's machinery is the
+    /// constraint; `None` = any station in the center can run it.
+    pub work_station_id: Option<i32>,
+    /// Child step (`1.1`) run before its parent hands off; `None` = top level.
+    pub parent_step_id: Option<i32>,
+    /// 0 for the step itself, 1+ for its children. Children share the parent's
+    /// `step_number` — a text sort key would order "10" before "2".
+    pub sub_number: i32,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
 }
