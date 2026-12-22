@@ -9,11 +9,9 @@ import { backButtonClass, backArrow } from './XBomItem';
  * button (`/work-orders/edit/{woId}`). The asset is locked
  * (greyed): a work order belongs to exactly one asset. The Work Instructions
  * table attaches approved catalog entries picked from a dropdown — the pick
- * adds the row immediately, and an × on each row removes it again. The amber
- * banner states the board's gate: the backend refuses ToDo → In Progress
- * until every attached instruction is approved. The form caches its draft in
- * sessionStorage, so navigating to a work instruction and back restores what
- * was being edited.
+ * adds the row immediately, and an × on each row removes it again. The form
+ * caches its draft in sessionStorage, so navigating to a work instruction and
+ * back restores what was being edited.
  */
 
 const inputClass =
@@ -264,13 +262,6 @@ const WorkOrderForm: React.FC<Props> = (props) => {
             {isEdit ? `Edit ${woNumber ?? `Work-Order #${woId}`}` : 'New Work-Order'}
           </span>
         </h2>
-
-        {/* The board's gate, made visible (spec 2026-12-19): the backend
-            refuses ToDo → In Progress until every attached instruction is
-            approved. */}
-        <div className="mb-4 rounded-lg border border-[#f59e0b]/30 bg-[rgba(245,158,11,0.05)] p-3 text-sm text-[#fbbf24]">
-          Work-Order's Work Instructions need to be approved, before it can be moved to "In Progress"
-        </div>
 
         {error && (
           <div className="mb-4 rounded-lg border border-[#ef4444]/30 bg-[rgba(239,68,68,0.05)] p-3 text-sm text-[#f87171]">

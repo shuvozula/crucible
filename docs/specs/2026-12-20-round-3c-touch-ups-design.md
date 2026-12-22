@@ -50,7 +50,6 @@ feature set, not touch-ups.
 
 ### Non-goals
 
-- Per-cabinet tool assignment (a `work_station_id` FK on `tools`) — tools stay center-level; deferred.
 - Editing cabinet geometry through a polygon editor — drag-to-move + delete reuse the station paths.
 - `routes`/`route_steps` — still deferred per the step-routing design.
 
@@ -74,8 +73,11 @@ feature set, not touch-ups.
     service, analogous to `find_free_spot` (corner-based point-in-polygon + horizontal-edge scan,
     `WALL_GAP=4`, `EDGE_STEP=10`, `CONTAIN_EPS=2`). The client-side `findWallSpot` in
     `workCenterLayout.ts` is **removed**.
-  - **Tools stay center-level:** tools keep `work_center_id` (placement is to a *center*, not a specific
-    cabinet); clicking any cabinet lists that center's tools.
+  - **Tools are shelved in one cabinet:** a tool keeps `work_center_id` *and* names the `work_stations`
+    row it sits in (`work_station_id`, `ON DELETE SET NULL`), so the Tools page focuses the exact closet
+    instead of "the first cabinet in the center". Supersedes the original center-level placement call —
+    with two cabinets per center that answer was ambiguous. The first cabinet also lists a center's
+    unshelved tools, so deleting one can never hide a tool.
 - **3 — the link button is the only new code.** The WO drawer is route-owned (`/work-orders/{woId}`) and
   board selection persists in localStorage, so Back restoration is free.
 - **4 — attachments only, no new instructions.** Each of the six 9100-range instructions already pairs

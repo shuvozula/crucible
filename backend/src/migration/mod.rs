@@ -111,10 +111,11 @@ impl MigratorTrait for Migrator {
             // `todo` enum value is only used by rows created after this pass.
             Box::new(m20261219_033_work_order_todo::Migration) as Box<dyn MigrationTrait>,
             Box::new(d20261219_034_seed_work_instructions::Migration) as Box<dyn MigrationTrait>,
+            // Cabinets first: d037 pins every tool instance into one, so the
+            // closets have to exist before the registry is derived.
+            Box::new(d20261220_039_seed_cabinets::Migration) as Box<dyn MigrationTrait>,
             // Derives the tools registry from the steps' own required_tools text.
             Box::new(d20261220_037_seed_tools::Migration) as Box<dyn MigrationTrait>,
-            // Seeds wall-flush tool cabinets into two centers (spec round 3c).
-            Box::new(d20261220_039_seed_cabinets::Migration) as Box<dyn MigrationTrait>,
             // A schema migration deliberately placed after the data migrations:
             // the seeds insert `inventory_items.lot_number` and d025 matches on
             // it, so the column drop must run last. See the file header.

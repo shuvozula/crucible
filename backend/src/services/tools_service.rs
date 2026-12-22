@@ -3,6 +3,7 @@ use crate::models::assets::{
 };
 use crate::models::tools::{ActiveModel, Column, Entity as Tool, Model as ToolModel};
 use crate::models::unit_of_measures::{Column as UomColumn, Entity as Uom};
+use crate::models::work_stations::{Column as StationColumn, Entity as Station};
 use sea_orm::*;
 use serde::Serialize;
 
@@ -58,6 +59,8 @@ from the DB — the work-orders create precedent.
 * `name` - Tool-type name; find-or-creates the asset
 * `description` - Optional description
 * `work_center_id` - Placement center; None = Unassigned
+* `work_station_id` - Cabinet it is shelved in; None falls back to the
+  center's first cabinet
 
 # Errors
 * Returns DbErr if the database query fails
@@ -67,12 +70,20 @@ pub async fn create_tool(
     name: &str,
     description: Option<String>,
     work_center_id: Option<i32>,
+    work_station_id: Option<i32>,
 ) -> Result<ToolRow, DbErr> {
     let asset_id = find_or_create_tooling_asset(db, name).await?;
+    // Shelving defaults to the center's first cabinet: an unshelved tool shows
+    // in no cabinet panel, and the New-Tool dialog has no picker to offer one.
+    let work_station_id = match work_station_id {
+        Some(id) => Some(id),
+        None => first_cabinet(db, work_center_id).await?,
+    };
     let tool = ActiveModel {
         asset_id: Set(asset_id),
         description: Set(description),
         work_center_id: Set(work_center_id),
+        work_station_id: Set(work_station_id),
         ..Default::default()
     }
     .insert(db)
@@ -81,6 +92,30 @@ pub async fn create_tool(
         tool,
         asset_name: name.to_string(),
     })
+}
+
+/// The center's first cabinet — the shelving default on create, and the panel
+/// that also lists a center's unshelved tools. None when no center was named or
+/// the center has no cabinet.
+///
+/// Ordered by id, not code: `get_work_stations_by_center` is id-ordered and the
+/// Work-Centers page takes its "first cabinet" from that list, so a different
+/// rule here would shelve a new tool in a closet the panel does not treat as
+/// the center's.
+async fn first_cabinet(
+    db: &DatabaseConnection,
+    work_center_id: Option<i32>,
+) -> Result<Option<i32>, DbErr> {
+    let Some(center_id) = work_center_id else {
+        return Ok(None);
+    };
+    Ok(Station::find()
+        .filter(StationColumn::WorkCenterId.eq(center_id))
+        .filter(StationColumn::IsCabinet.eq(true))
+        .order_by(StationColumn::Id, Order::Asc)
+        .one(db)
+        .await?
+        .map(|s| s.id))
 }
 
 /// Find-or-create the tool-type asset for a name. Reuses any existing asset

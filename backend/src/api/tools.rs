@@ -33,11 +33,14 @@ async fn get_tools(db: web::Data<DatabaseConnection>) -> Result<HttpResponse> {
 }
 
 /**
-Creates a tool instance. Body: `{name, description?, work_center_id?}` — the
-name find-or-creates the tool-type asset, an absent or null location means
-Unassigned, and the serial number is generated server-side (never accepted
-from the client). Validation at the trust boundary: blank name and unknown
-center 422. The same name twice is legal — two instances of one type.
+Creates a tool instance. Body: `{name, description?, work_center_id?,
+work_station_id?}` — the name find-or-creates the tool-type asset, an absent
+or null location means Unassigned, a named center shelves the tool in that
+center's first cabinet unless `work_station_id` says otherwise, and the
+serial number is generated server-side (never accepted from the client).
+Validation at the trust boundary: blank name, unknown center, and a
+`work_station_id` that is missing, not a cabinet, or in another center all
+422. The same name twice is legal — two instances of one type.
 */
 async fn create_tool(
     db: web::Data<DatabaseConnection>,
@@ -82,7 +85,55 @@ async fn create_tool(
             }
         }
     }
-    match crate::services::tools_service::create_tool(&db, name, description, work_center_id).await {
+    let work_station_id = data
+        .get("work_station_id")
+        .and_then(|v| v.as_i64())
+        .map(|id| id as i32);
+    if let Some(ws_id) = work_station_id {
+        let Some(wc_id) = work_center_id else {
+            return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                "status": "error",
+                "message": format!("work station {ws_id} requires a work center"),
+            })));
+        };
+        match crate::services::work_stations_service::get_work_station_by_id(&db, ws_id).await {
+            Ok(Some(ws)) => {
+                if !ws.is_cabinet {
+                    return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                        "status": "error",
+                        "message": format!("work station {ws_id} is not a tool cabinet"),
+                    })));
+                }
+                if ws.work_center_id != wc_id {
+                    return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                        "status": "error",
+                        "message": format!("work station {ws_id} is not in work center {wc_id}"),
+                    })));
+                }
+            }
+            Ok(None) => {
+                return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                    "status": "error",
+                    "message": format!("work station {ws_id} not found"),
+                })));
+            }
+            Err(e) => {
+                return Ok(HttpResponse::InternalServerError().json(json!({
+                    "status": "error",
+                    "message": format!("Failed to check work station: {e}"),
+                })));
+            }
+        }
+    }
+    match crate::services::tools_service::create_tool(
+        &db,
+        name,
+        description,
+        work_center_id,
+        work_station_id,
+    )
+    .await
+    {
         Ok(tool) => Ok(HttpResponse::Created().json(json!({
             "status": "success",
             "data": tool,

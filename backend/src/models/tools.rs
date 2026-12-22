@@ -6,9 +6,10 @@ use serde::{Deserialize, Serialize};
 /// assigned to a work center. The type itself is an `assets` row (one asset
 /// per type, e.g. "Calibrated torque driver"); this row points at it via
 /// `asset_id` and inherits its name. Instances are seeded from the steps'
-/// `required_tools` (`d20261220_037`): one per mentioning center, each with
-/// a generated serial number, so the instruction page resolves a step's tool
-/// bubble to the instance assigned to that step's center.
+/// `required_tools` (`d20261220_037`), plus the curated common-tool list and
+/// one spare of each specialty tool a center over, each with a generated
+/// serial number and shelved in a cabinet, so the instruction page resolves a
+/// step's tool bubble to the instance assigned to that step's center.
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "tools")]
 pub struct Model {
@@ -21,6 +22,10 @@ pub struct Model {
     pub description: Option<String>,
     /// The work center this instance lives in; NULL = Unassigned (create-time only).
     pub work_center_id: Option<i32>,
+    /// The cabinet (`work_stations.is_cabinet`) it is shelved in — the closet the
+    /// Tools page focuses. NULL = unshelved; a center's first cabinet also lists
+    /// those, so deleting a cabinet can never hide a tool.
+    pub work_station_id: Option<i32>,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
 }
