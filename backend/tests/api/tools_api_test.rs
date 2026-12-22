@@ -122,6 +122,10 @@ mod tools_api_tests {
                 t["work_center_id"].as_i64().is_some(),
                 "seeded instance of \"{name}\" must derive a placement from the steps' text"
             );
+            assert!(
+                t["work_station_id"].as_i64().is_some(),
+                "seeded instance of \"{name}\" must be shelved in a cabinet"
+            );
             let sn = t["serial_number"]
                 .as_str()
                 .unwrap_or_else(|| panic!("instance of \"{name}\" must have an SN"));
@@ -221,22 +225,77 @@ mod tools_api_tests {
         assert_eq!(resp.status(), 422, "unknown center must be rejected");
 
         // ── POST with a real center places the instance ─────────────────────
+        let assy = *id_by_code.get("WC-ASSY").expect("WC-ASSY seeded");
         let resp = test::call_service(
             &app,
             test::TestRequest::post()
                 .uri("/api/tools")
                 .set_json(&serde_json::json!({
                     "name": "Api-test micrometer",
-                    "work_center_id": id_by_code.get("WC-ASSY").expect("WC-ASSY seeded"),
+                    "work_center_id": assy,
                 }))
                 .to_request(),
         )
         .await;
         assert_eq!(resp.status(), 201);
         let body: serde_json::Value = test::read_body_json(resp).await;
+        assert_eq!(body["data"]["work_center_id"].as_i64(), Some(assy as i64));
+        // No cabinet named → shelved in the center's first, so a created tool is
+        // never invisible in every cabinet panel.
+        let stations_of = |code: &str| {
+            let id = *id_by_code.get(code).expect("seeded center");
+            crucible_backend::services::work_stations_service::get_work_stations_by_center(db, id)
+        };
+        let assy_stations = stations_of("WC-ASSY").await.expect("WC-ASSY stations");
+        let cabinets: Vec<&i32> = assy_stations.iter().filter(|s| s.is_cabinet).map(|s| &s.id).collect();
+        assert_eq!(cabinets.len(), 2, "d039 seeds two cabinets per center");
         assert_eq!(
-            body["data"]["work_center_id"].as_i64(),
-            Some(*id_by_code.get("WC-ASSY").expect("WC-ASSY seeded") as i64)
+            body["data"]["work_station_id"].as_i64(),
+            Some(*cabinets[0] as i64),
+            "create must default the shelf to the center's first cabinet by id"
         );
+
+        // ── A cabinet that is missing, foreign, not a cabinet, or uncentered:
+        //    every one of these would park the tool where no panel can show it ─
+        let foreign = stations_of("WC-MACH")
+            .await
+            .expect("WC-MACH stations")
+            .into_iter()
+            .find(|s| s.is_cabinet)
+            .expect("WC-MACH has a seeded cabinet");
+        let bench = assy_stations
+            .iter()
+            .find(|s| !s.is_cabinet)
+            .expect("WC-ASSY has a seeded station");
+        for (label, payload) in [
+            ("cabinet with no center", serde_json::json!({"name": "Api-test a", "work_station_id": cabinets[0]})),
+            ("cabinet of another center", serde_json::json!({"name": "Api-test b", "work_center_id": assy, "work_station_id": foreign.id})),
+            ("station that is not a cabinet", serde_json::json!({"name": "Api-test c", "work_center_id": assy, "work_station_id": bench.id})),
+            ("unknown station", serde_json::json!({"name": "Api-test d", "work_center_id": assy, "work_station_id": 999999})),
+        ] {
+            let resp = test::call_service(
+                &app,
+                test::TestRequest::post().uri("/api/tools").set_json(&payload).to_request(),
+            )
+            .await;
+            assert_eq!(resp.status(), 422, "{label} must be rejected");
+        }
+
+        // ── POST naming one of the center's cabinets shelves it there ───────
+        let resp = test::call_service(
+            &app,
+            test::TestRequest::post()
+                .uri("/api/tools")
+                .set_json(&serde_json::json!({
+                    "name": "Api-test dial indicator",
+                    "work_center_id": assy,
+                    "work_station_id": cabinets[1],
+                }))
+                .to_request(),
+        )
+        .await;
+        assert_eq!(resp.status(), 201, "naming a real cabinet must be accepted");
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        assert_eq!(body["data"]["work_station_id"].as_i64(), Some(*cabinets[1] as i64));
     }
 }

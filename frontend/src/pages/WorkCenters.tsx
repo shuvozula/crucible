@@ -65,6 +65,8 @@ interface CabinetTool {
   serial_number: string;
   description?: string | null;
   work_center_id?: number | null;
+  /** The cabinet this instance is shelved in; null = unshelved. */
+  work_station_id?: number | null;
 }
 
 /** The house dialog always renders its footer Cancel/Confirm; custom children
@@ -216,13 +218,19 @@ const StationDrawer: React.FC<{
  *  registry record. */
 const ToolCabinetDrawer: React.FC<{
   center: WorkCenter;
+  /** The open closet — names it in the title and the Location row. */
+  cabinet: { id: number; name: string } | null;
+  /** The tools shelved in it; the page does the narrowing. */
   tools: CabinetTool[];
   selected: CabinetTool | null;
   onClose: () => void;
   /** Opens a tool's registry record, stamping ?tool= so Back restores focus. */
   onOpen: (toolId: number) => void;
-}> = ({ center, tools, selected, onClose, onOpen }) => (
-  <SideDrawer title={selected ? selected.asset_name : 'Tool Cabinet'} onClose={onClose}>
+}> = ({ center, cabinet, tools, selected, onClose, onOpen }) => (
+  <SideDrawer
+    title={selected ? selected.asset_name : (cabinet?.name ?? 'Tool Cabinet')}
+    onClose={onClose}
+  >
     {selected ? (
       <div className="space-y-4">
         <PanelField label="Tool type">{selected.asset_name}</PanelField>
@@ -231,7 +239,7 @@ const ToolCabinetDrawer: React.FC<{
         </PanelField>
         <PanelField label="Description">{selected.description ?? '—'}</PanelField>
         <PanelField label="Location">
-          {center.code} — {center.name} tool cabinet
+          {center.code} — {cabinet?.name ?? `${center.name} tool cabinet`}
         </PanelField>
         <button
           type="button"
@@ -395,16 +403,16 @@ const WorkCenters: React.FC = () => {
         const wantedTool = readToolParam();
         if (wantedTool != null) {
           setCabinetOpen(true);
-          // Highlight the cabinet node so the map focuses on the panel's home.
-          // Tools are center-level (no cabinet FK), so with several cabinets
-          // the first one takes focus.
-          setSelectedStationId(stations.find((s) => s.isCabinet)?.id ?? null);
-          setSelectedToolId(
-            Array.isArray(toolRows) &&
-              toolRows.some((t) => t.id === wantedTool && t.work_center_id === center.id)
-              ? wantedTool
-              : null,
-          );
+          // Focus the cabinet this tool is actually shelved in. With two
+          // cabinets per center, "the first one" would name the wrong closet.
+          const here = Array.isArray(toolRows)
+            ? toolRows.find((t) => t.id === wantedTool && t.work_center_id === center.id)
+            : undefined;
+          const cab =
+            stations.find((s) => s.isCabinet && s.id === here?.work_station_id) ??
+            stations.find((s) => s.isCabinet);
+          setSelectedStationId(cab?.id ?? null);
+          setSelectedToolId(here ? wantedTool : null);
         }
         setDetailError(null);
       })
@@ -458,7 +466,22 @@ const WorkCenters: React.FC = () => {
     () => (detail ? detail.tools.filter((t) => t.work_center_id === detail.center.id) : []),
     [detail],
   );
-  const selectedTool = cabinetTools.find((t) => t.id === selectedToolId) ?? null;
+  // The open closet and its shelf. A tool is shelved in exactly one cabinet, so
+  // the panel narrows to it; the center's first cabinet also takes the
+  // unshelved leftovers a deleted one leaves (the FK is ON DELETE SET NULL), so
+  // no tool can vanish from the map.
+  const openCabinet = stations.find((s) => s.id === selectedStationId && s.isCabinet) ?? null;
+  const firstCabinetId = stations.find((s) => s.isCabinet)?.id ?? null;
+  const shelvedTools =
+    openCabinet == null
+      ? []
+      : cabinetTools.filter(
+          (t) =>
+            t.work_station_id === openCabinet.id ||
+            (t.work_station_id == null && openCabinet.id === firstCabinetId),
+        );
+  // Shelf-scoped, so switching closets can't leave the previous one's card up.
+  const selectedTool = shelvedTools.find((t) => t.id === selectedToolId) ?? null;
 
   // Only equipment with stock on hand is offered: installed units are consumed
   // from inventory (note 2026-12-18), so the aggregate quantity is the filter.
@@ -942,7 +965,8 @@ const WorkCenters: React.FC = () => {
           {cabinetOpen && (
             <ToolCabinetDrawer
               center={center}
-              tools={cabinetTools}
+              cabinet={openCabinet}
+              tools={shelvedTools}
               selected={selectedTool}
               onClose={closeToolCabinet}
               onOpen={openToolPage}

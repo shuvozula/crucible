@@ -153,8 +153,8 @@ mod inventory_service_tests {
         assert_eq!(rows.len(), seeded.len(), "every asset should have exactly one stock row");
         assert_eq!(
             seeded.len(),
-            139,
-            "d015 (39) + d019 engine (19) + d020 first-stage/vehicle (10) + d029 equipment (31) + d037 tooling (40)"
+            145,
+            "d015 (39) + d019 engine (19) + d020 first-stage/vehicle (10) + d029 equipment (31) + d037 tooling (46)"
         );
 
         let id_of = |code: &str| -> i32 {

@@ -50,11 +50,11 @@ mod seed_invariant_tests {
             assert!(!empty, "center {} has an empty floor shape", c.code);
         }
 
-        // ── 34 stations (32 + d039's two cabinets), >=5 per center ─────────────────────────────────────
+        // ── 42 stations (32 + d039's ten cabinets), >=5 per center ──────────
         let stations = work_stations_service::get_all_work_stations(db)
             .await
             .expect("fetch stations");
-        assert_eq!(stations.len(), 34, "34 seeded work stations (incl. 2 cabinets)");
+        assert_eq!(stations.len(), 42, "42 seeded work stations (incl. 10 cabinets)");
         let mut per_center: HashMap<i32, usize> = HashMap::new();
         for s in &stations {
             *per_center.entry(s.work_center_id).or_default() += 1;
@@ -63,6 +63,41 @@ mod seed_invariant_tests {
             let count = per_center.get(&c.id).copied().unwrap_or(0);
             assert!(count >= 5, "center {} has only {count} stations", c.code);
         }
+
+        // ── every center has somewhere to shelve tools ──────────────────────
+        // The bug this guards: d039 once seeded cabinets into only two centers,
+        // so three of five had no cabinet to focus when arriving from Tools.
+        let mut cabinets_per_center: HashMap<i32, usize> = HashMap::new();
+        for s in stations.iter().filter(|s| s.is_cabinet) {
+            *cabinets_per_center.entry(s.work_center_id).or_default() += 1;
+        }
+        for c in &centers {
+            let count = cabinets_per_center.get(&c.id).copied().unwrap_or(0);
+            assert!(count >= 1, "center {} has no tool cabinet", c.code);
+        }
+
+        // ── every center actually holds tools ───────────────────────────────
+        // The other half of the same bug: d037 once derived instances only from
+        // the steps' `required_tools`, so WC-COMP — which routes no steps — got
+        // a cabinet and an empty shelf.
+        #[derive(FromQueryResult)]
+        struct ToollessCenters {
+            toolless: i64,
+        }
+        let stmt = Statement::from_string(
+            DbBackend::Postgres,
+            "SELECT count(*) AS toolless FROM work_centers wc
+             WHERE NOT EXISTS (SELECT 1 FROM tools t WHERE t.work_center_id = wc.id)",
+        );
+        let rows: Vec<ToollessCenters> = ToollessCenters::find_by_statement(stmt)
+            .all(db)
+            .await
+            .expect("count toolless centers");
+        assert_eq!(
+            rows.first().map(|r| r.toolless),
+            Some(0),
+            "every work center holds at least one tool instance"
+        );
 
         // ── every station's shape lies inside its center's floor shape ──────
         // (ST_Covers: flush against a wall is fine; only spilling outside fails.)
@@ -84,6 +119,57 @@ mod seed_invariant_tests {
             rows.first().map(|r| r.violations),
             Some(0),
             "every seeded station lies inside its work-center floor shape"
+        );
+
+        // ── no two footprints in one center overlap ─────────────────────────
+        // The cabinet rects are hand-placed into bands d030 leaves clear; this
+        // is what proves the arithmetic rather than trusting it. Area of the
+        // intersection > 0 catches a real pile-up while still allowing two
+        // boxes to share an edge.
+        #[derive(FromQueryResult)]
+        struct Overlaps {
+            overlaps: i64,
+        }
+        let stmt = Statement::from_string(
+            DbBackend::Postgres,
+            "SELECT count(*) AS overlaps FROM work_stations a
+             JOIN work_stations b
+               ON a.work_center_id = b.work_center_id AND a.id < b.id
+             WHERE ST_Area(ST_Intersection(a.shape, b.shape)) > 0",
+        );
+        let rows: Vec<Overlaps> = Overlaps::find_by_statement(stmt)
+            .all(db)
+            .await
+            .expect("count footprint overlaps");
+        assert_eq!(
+            rows.first().map(|r| r.overlaps),
+            Some(0),
+            "no two seeded footprints in a work center overlap"
+        );
+
+        // ── every tool instance is shelved in a cabinet of its own center ───
+        // d037 pins each instance via `work_station_id`; the Tools page focuses
+        // that closet, so a NULL or a foreign/non-cabinet station is a bug.
+        #[derive(FromQueryResult)]
+        struct Unshelved {
+            violations: i64,
+        }
+        let stmt = Statement::from_string(
+            DbBackend::Postgres,
+            "SELECT count(*) AS violations FROM tools t
+             LEFT JOIN work_stations ws ON ws.id = t.work_station_id
+             WHERE t.work_station_id IS NULL
+                OR NOT ws.is_cabinet
+                OR ws.work_center_id <> t.work_center_id",
+        );
+        let rows: Vec<Unshelved> = Unshelved::find_by_statement(stmt)
+            .all(db)
+            .await
+            .expect("count unshelved tools");
+        assert_eq!(
+            rows.first().map(|r| r.violations),
+            Some(0),
+            "every seeded tool is shelved in a cabinet belonging to its own work center"
         );
 
         // ── equipment assets: inventory row exists, ledger quantity sums to 1 ─

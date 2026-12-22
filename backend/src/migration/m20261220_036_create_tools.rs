@@ -10,8 +10,10 @@
 //! `tool_serial_seq` via the column DEFAULT (`SN-0001`…), so they are unique
 //! by construction and never client-supplied.
 //!
-//! Placement is set at creation time only — no tool editor or mover yet.
-//! Per-cabinet assignment (a `work_station_id` FK) is the deferred follow-up.
+//! Placement is set at creation time only — no tool editor or mover yet. Each
+//! instance also names the cabinet it is shelved in (`work_station_id`, a
+//! `work_stations` row carrying `is_cabinet`), so the Tools page can deep-link
+//! to the exact closet rather than to "the first cabinet in the center".
 
 use sea_orm_migration::prelude::*;
 
@@ -34,10 +36,12 @@ impl MigrationTrait for Migration {
                 DEFAULT ('SN-' || lpad(nextval('tool_serial_seq')::text, 4, '0')),
               description TEXT,
               work_center_id INTEGER REFERENCES work_centers(id) ON DELETE SET NULL,
+              work_station_id INTEGER REFERENCES work_stations(id) ON DELETE SET NULL,
               created_at TIMESTAMP NOT NULL DEFAULT NOW(),
               updated_at TIMESTAMP NOT NULL DEFAULT NOW()
             );
             CREATE INDEX IF NOT EXISTS tools_center_idx ON tools(work_center_id);
+            CREATE INDEX IF NOT EXISTS tools_station_idx ON tools(work_station_id);
             "#,
         )
         .await?;
