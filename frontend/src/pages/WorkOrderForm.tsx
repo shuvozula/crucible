@@ -8,10 +8,12 @@ import { backButtonClass, backArrow } from './XBomItem';
  * Work-Order button (`/work-orders/new/{assetId}`) or the card drawer's Edit
  * button (`/work-orders/edit/{woId}`). The asset is locked
  * (greyed): a work order belongs to exactly one asset. The Work Instructions
- * table attaches seeded-catalog entries by ID; draft rows carry an Approve
- * button (the backend stamps `approved_at` server-side). The amber banner
- * states the board's gate: the backend refuses ToDo → In Progress until every
- * attached instruction is approved or active.
+ * table attaches approved catalog entries picked from a dropdown — the pick
+ * adds the row immediately, and an × on each row removes it again. The amber
+ * banner states the board's gate: the backend refuses ToDo → In Progress
+ * until every attached instruction is approved. The form caches its draft in
+ * sessionStorage, so navigating to a work instruction and back restores what
+ * was being edited.
  */
 
 const inputClass =
@@ -20,12 +22,11 @@ const labelClass = 'block text-sm font-medium text-[#a1a1aa] mb-1';
 
 const msg = (e: unknown): string => (e instanceof Error ? e.message : 'Something went wrong');
 
-/** Instruction status bubbles — only draft blocks the gate, so it reads
- *  muted; approved/active read green. */
+/** Instruction status bubbles — draft/obsolete block the gate, so they read
+ *  muted/red; approved reads green. */
 export const WI_STATUS_COLORS: Record<string, { text: string; bg: string }> = {
   draft: { text: '#a1a1aa', bg: 'rgba(161,161,170,0.15)' },
   approved: { text: '#4ade80', bg: 'rgba(74,222,128,0.15)' },
-  active: { text: '#34d399', bg: 'rgba(52,211,153,0.15)' },
   obsolete: { text: '#f87171', bg: 'rgba(248,113,113,0.15)' },
 };
 
@@ -34,16 +35,39 @@ interface InstructionRow {
   title: string;
   version: string;
   status: string;
+  work_order_id?: number | null;
   /** True while the attach POST is still owed — create mode, or an add made
    *  on the edit page. Flips false once the attach succeeds. */
   pending?: boolean;
 }
+
+interface FormDraft {
+  quantity: string;
+  priority: string;
+  notes: string;
+  attached: InstructionRow[];
+  createdId: number | null;
+}
+
+/** The form remounts on every navigation (popstate re-renders App), so the
+ *  editable state is cached per tab in sessionStorage and restored on the
+ *  way back. Cleared on submit, Cancel and Back — a navigation to a work
+ *  instruction is a peek, the draft survives it. */
+const readDraft = (key: string): FormDraft | null => {
+  try {
+    return JSON.parse(sessionStorage.getItem(key) ?? 'null') as FormDraft | null;
+  } catch {
+    return null;
+  }
+};
 
 type Props = { mode: 'new'; assetId: number } | { mode: 'edit'; woId: number };
 
 const WorkOrderForm: React.FC<Props> = (props) => {
   const woId = props.mode === 'edit' ? props.woId : null;
   const isEdit = woId != null;
+  const draftKey =
+    props.mode === 'edit' ? `wo-form-draft:edit:${props.woId}` : `wo-form-draft:new:${props.assetId}`;
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,8 +78,8 @@ const WorkOrderForm: React.FC<Props> = (props) => {
   const [notes, setNotes] = useState('');
   const [attached, setAttached] = useState<InstructionRow[]>([]);
   const [catalog, setCatalog] = useState<InstructionRow[]>([]);
-  const [pick, setPick] = useState('');
-  /** The created WO's id — a failed attach must not re-create it on retry. */
+  /** The created WO's id — a failed attach must not re-create it on retry.
+   *  Draft-cached, so it survives the navigation away and back too. */
   const [createdId, setCreatedId] = useState<number | null>(null);
 
   useEffect(() => {
@@ -79,16 +103,24 @@ const WorkOrderForm: React.FC<Props> = (props) => {
               ? `Asset #${resolvedAssetId}`
               : '',
         );
-        if (wo) {
-          setWoNumber(wo.work_order_number);
-          setQuantity(String(Number(wo.quantity) || 1));
-          setPriority(wo.priority ?? 'medium');
-          setNotes(wo.notes ?? '');
-        }
-        const rows = (attachedRows as InstructionRow[]).map((r) => ({ ...r }));
+        // A cached draft (a navigation peek away) wins over the server values;
+        // woNumber/assetLabel always come fresh from the server.
+        const draft = readDraft(draftKey);
+        if (wo) setWoNumber(wo.work_order_number);
+        setQuantity(draft?.quantity ?? (wo ? String(Number(wo.quantity) || 1) : '1'));
+        setPriority(draft?.priority ?? wo?.priority ?? 'medium');
+        setNotes(draft?.notes ?? wo?.notes ?? '');
+        const rows = draft?.attached ?? (attachedRows as InstructionRow[]).map((r) => ({ ...r }));
         setAttached(rows);
+        setCreatedId(draft?.createdId ?? null);
         const attachedIds = new Set(rows.map((r) => r.id));
-        setCatalog((catalogRows as InstructionRow[]).filter((r) => !attachedIds.has(r.id)));
+        // Approved AND free: the backend refuses an instruction that already
+        // belongs to a work order, so offering one would only fail on save.
+        setCatalog(
+          (catalogRows as InstructionRow[]).filter(
+            (r) => r.status === 'approved' && r.work_order_id == null && !attachedIds.has(r.id),
+          ),
+        );
       } catch (e) {
         if (!cancelled) setError(msg(e));
       } finally {
@@ -100,30 +132,41 @@ const WorkOrderForm: React.FC<Props> = (props) => {
     };
   }, []);
 
-  const addInstruction = () => {
-    const id = Number(pick);
-    if (!Number.isInteger(id) || id <= 0) {
-      setError('Enter a work-instruction ID from the catalog.');
-      return;
-    }
+  // Cache the editable state on every change so a navigation away (and back)
+  // restores the form. !loading: defaults never overwrite a fetch. !saving:
+  // a submitted form is cleared, not cached.
+  useEffect(() => {
+    if (loading || saving) return;
+    sessionStorage.setItem(draftKey, JSON.stringify({ quantity, priority, notes, attached, createdId }));
+  }, [loading, saving, draftKey, quantity, priority, notes, attached, createdId]);
+
+  const addInstruction = (id: number) => {
     const row = catalog.find((c) => c.id === id);
-    if (!row) {
-      setError(`Work-instruction #${id} is not in the catalog (or is already attached).`);
-      return;
-    }
+    if (!row) return;
     setAttached((rows) => [...rows, { ...row, pending: true }]);
     setCatalog((rows) => rows.filter((c) => c.id !== id));
-    setPick('');
     setError(null);
   };
 
-  const approveInstruction = async (id: number) => {
-    try {
-      await api.workInstructions.update(id, { status: 'approved' });
-      setAttached((rows) => rows.map((r) => (r.id === id ? { ...r, status: 'approved' } : r)));
-    } catch (e) {
-      setError(msg(e));
+  /** The × on an attached row: a pending row goes straight back to the
+   *  dropdown; a saved one detaches server-side first (edit mode). */
+  const removeInstruction = async (row: InstructionRow) => {
+    if (!row.pending) {
+      try {
+        await api.workOrders.detachInstruction(woId!, row.id);
+      } catch (e) {
+        setError(msg(e));
+        return;
+      }
     }
+    setAttached((rows) => rows.filter((r) => r.id !== row.id));
+    setCatalog((rows) => [...rows, row].sort((a, b) => a.id - b.id));
+  };
+
+  /** Leaves the form for the board, discarding the cached draft. */
+  const exit = () => {
+    sessionStorage.removeItem(draftKey);
+    moduleNavigator.navigateTo('/work-orders');
   };
 
   const submit = async () => {
@@ -177,7 +220,7 @@ const WorkOrderForm: React.FC<Props> = (props) => {
         // The board remembers the selected asset — land on it after creating.
         localStorage.setItem('work-orders-asset', String(props.assetId));
       }
-      moduleNavigator.navigateTo('/work-orders');
+      exit();
     } catch (e) {
       setError(msg(e));
       setSaving(false);
@@ -195,11 +238,7 @@ const WorkOrderForm: React.FC<Props> = (props) => {
   return (
     <div className="h-[calc(100vh-91px)] overflow-y-auto px-6 py-4">
       <div className="mx-auto max-w-3xl pb-6">
-        <button
-          type="button"
-          onClick={() => moduleNavigator.navigateTo('/work-orders')}
-          className={backButtonClass}
-        >
+        <button type="button" onClick={exit} className={backButtonClass}>
           {backArrow}
           Back to Work Orders
         </button>
@@ -214,7 +253,7 @@ const WorkOrderForm: React.FC<Props> = (props) => {
 
         {/* The board's gate, made visible (spec 2026-12-19): the backend
             refuses ToDo → In Progress until every attached instruction is
-            approved or active. */}
+            approved. */}
         <div className="mb-4 rounded-lg border border-[#f59e0b]/30 bg-[rgba(245,158,11,0.05)] p-3 text-sm text-[#fbbf24]">
           Work-Order's Work Instructions need to be approved, before it can be moved to "In Progress"
         </div>
@@ -276,7 +315,7 @@ const WorkOrderForm: React.FC<Props> = (props) => {
           <div className="mb-2 flex items-baseline gap-2">
             <h3 className="text-sm font-semibold text-[#fafafa]">Work Instructions</h3>
             <span className="text-xs text-[#71717a]">
-              {attached.length} attached — all must be approved or active before In Progress
+              {attached.length} attached — all must be approved before In Progress
             </span>
           </div>
           {attached.length === 0 ? (
@@ -291,7 +330,7 @@ const WorkOrderForm: React.FC<Props> = (props) => {
                   <th className="px-2 py-1.5 font-medium">Title</th>
                   <th className="px-2 py-1.5 font-medium">Version</th>
                   <th className="px-2 py-1.5 font-medium">Status</th>
-                  <th className="px-2 py-1.5" />
+                  <th className="px-2 py-1.5 font-medium" aria-label="Remove" />
                 </tr>
               </thead>
               <tbody>
@@ -313,50 +352,41 @@ const WorkOrderForm: React.FC<Props> = (props) => {
                       <LabelBubble label={ins.status} color={WI_STATUS_COLORS[ins.status]} />
                     </td>
                     <td className="px-2 py-2 text-right">
-                      {ins.status === 'draft' && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            approveInstruction(ins.id);
-                          }}
-                          className="rounded-md border border-[#3f3f46] px-2 py-1 text-xs text-[#a1a1aa] transition-colors hover:border-violet-500 hover:text-violet-300"
-                        >
-                          Approve
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeInstruction(ins);
+                        }}
+                        className="text-[#71717a] transition-colors hover:text-[#f87171]"
+                        aria-label={`Remove instruction #${ins.id}`}
+                        title="Remove"
+                      >
+                        ×
+                      </button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
-          {/* Add by ID (spec 2026-12-19): the datalist suggests the unattached
-              catalog; the input accepts any instruction ID. */}
-          <div className="mt-3 flex items-center gap-2">
-            <input
-              type="text"
-              list="wi-catalog"
-              value={pick}
-              onChange={(e) => setPick(e.target.value)}
-              placeholder="Work-instruction ID…"
-              className={inputClass}
-            />
-            <datalist id="wi-catalog">
-              {catalog.map((c) => (
-                <option key={c.id} value={String(c.id)}>
-                  {`#${c.id} — ${c.title}`}
-                </option>
-              ))}
-            </datalist>
-            <button
-              type="button"
-              onClick={addInstruction}
-              className="shrink-0 rounded-md border border-[#3f3f46] px-3 py-2 text-sm text-[#a1a1aa] transition-colors hover:border-violet-500 hover:text-violet-300"
-            >
-              Add
-            </button>
-          </div>
+          {/* Select-to-add: picking a row adds it immediately — the controlled
+              value stays "" so every pick fires and the select self-resets. */}
+          <select
+            value=""
+            onChange={(e) => {
+              const id = Number(e.target.value);
+              if (id > 0) addInstruction(id);
+            }}
+            className={`${inputClass} mt-3`}
+          >
+            <option value="">Add work instruction…</option>
+            {catalog.map((c) => (
+              <option key={c.id} value={String(c.id)}>
+                {`#${c.id} — ${c.title}`}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="mt-4 flex items-center gap-3">
@@ -370,7 +400,7 @@ const WorkOrderForm: React.FC<Props> = (props) => {
           </button>
           <button
             type="button"
-            onClick={() => moduleNavigator.navigateTo('/work-orders')}
+            onClick={exit}
             disabled={saving}
             className="px-4 py-2 text-sm text-[#a1a1aa] transition-colors hover:text-[#fafafa] disabled:opacity-50"
           >

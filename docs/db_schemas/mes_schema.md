@@ -165,7 +165,7 @@ CREATE TABLE work_instructions (
     title VARCHAR(255) NOT NULL,
     description TEXT,
     content TEXT, -- Could be HTML or markdown
-    status VARCHAR(20) DEFAULT 'draft', -- 'draft', 'approved', 'active', 'obsolete'
+    status VARCHAR(20) DEFAULT 'draft', -- 'draft', 'approved', 'obsolete' ('active' legacy, unused)
     created_by INTEGER REFERENCES users(id),
     approved_by INTEGER REFERENCES users(id),
     approved_at TIMESTAMP,

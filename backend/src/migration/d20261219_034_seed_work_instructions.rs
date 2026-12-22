@@ -1,9 +1,12 @@
 //! Seeds the work-instruction catalog and its steps (Work-Orders ToDo flow,
 //! spec `docs/specs/2026-12-19-work-order-todo-and-instructions-design.md`):
-//! six instructions across the three production assets (ASSET-058/059/060),
-//! three steps each plus two child steps under 9103, and attaches two of them
-//! to the d032 work orders so the WO board's edit page shows non-empty
-//! instruction tables on a fresh DB.
+//! nine instructions across the three production assets (ASSET-058/059/060).
+//! Six attach 1:1 to the d032 work orders — all approved, so every WO card's
+//! edit page shows a non-empty instruction table and the ToDo → In Progress
+//! gate passes on a fresh DB. Two (9107/9108) stay unattached drafts — absent
+//! from the WO form's approved-only dropdown — and one (9109) is approved and
+//! unattached: the one row that dropdown offers. Three steps each, plus two
+//! child steps under 9103.
 //!
 //! Steps are tagged with a work center (spec
 //! `docs/specs/2026-12-20-work-instruction-step-routing-design.md`) so the
@@ -12,8 +15,8 @@
 //! its children pin an exact bench (spec
 //! `docs/specs/2026-12-20-work-instruction-station-queues-design.md`).
 //!
-//! Statuses mix approved/active with two drafts: the ToDo → In Progress
-//! gate needs a draft an operator can approve in-app to unblock a WO.
+//! The `active` status is gone from the app (the PG enum keeps the legacy
+//! value); approved is the gate's only clearing status.
 //!
 //! Runs after m033 in the Migrator vector (which adds the `work_order_id`
 //! column the attachments set), before m026's column drop (stays last).
@@ -42,7 +45,7 @@ const INSTRUCTIONS: &[(i32, &str, &str, &str, &str, &str, &str)] = &[
         9102, "ASSET-058", "Structural Acceptance Test Run", "1.0",
         "Static structural acceptance test of the mated vehicle",
         "Instrumentation, pressurization limits, and abort criteria for the structural acceptance test.",
-        "draft",
+        "approved",
     ),
     (
         9103, "ASSET-059", "Turbo-pump Engine Build", "1.0",
@@ -54,7 +57,7 @@ const INSTRUCTIONS: &[(i32, &str, &str, &str, &str, &str, &str)] = &[
         9104, "ASSET-059", "Turbopump Manifold Reseal", "1.0",
         "Reseal procedure after a leak-check failure on the manifold",
         "Troubleshooting and reseal of the turbopump manifold seals.",
-        "draft",
+        "approved",
     ),
     (
         9105, "ASSET-060", "Frame Weldment NDT Inspection", "1.0",
@@ -66,7 +69,25 @@ const INSTRUCTIONS: &[(i32, &str, &str, &str, &str, &str, &str)] = &[
         9106, "ASSET-060", "Engine Frame Machining Batch", "1.0",
         "Machining batch for the engine frame thrust structure",
         "Mill and drill operations for the frame machining batch, released to assembly.",
-        "active",
+        "approved",
+    ),
+    (
+        9107, "ASSET-059", "First-Stage Engine Spin Test", "1.0",
+        "Functional spin test of the completed first-stage engine",
+        "Instrumentation, the run profile, and abort criteria for the engine spin test.",
+        "draft",
+    ),
+    (
+        9108, "ASSET-060", "Frame Weld Repair Procedure", "1.0",
+        "Repair procedure for weld indications found during NDT",
+        "Excavation, re-weld, and re-inspection of rejected frame weldments.",
+        "draft",
+    ),
+    (
+        9109, "ASSET-059", "Engine Leak Check Procedure", "1.0",
+        "Pressurize-and-hold leak check of the assembled engine feed lines",
+        "Rig-up, pressurization limits, hold times, and inspection criteria for the leak check.",
+        "approved",
     ),
 ];
 
@@ -104,6 +125,18 @@ const STEPS: &[(i32, i32, i32, &str, &str, &str, &str, &str, i32)] = &[
     (9106, 1, 0, "WC-MACH", "Mill thrust-path faces to print", "CNC mill, edge finder", "Chip guard in place", "Surface finish within print", 120),
     (9106, 2, 0, "WC-MACH", "Drill and ream fastener holes", "Drill press, reamers", "Debias before hole start", "Hole positions within 0.05 mm", 80),
     (9106, 3, 0, "WC-MACH", "Deburr and final wash", "Deburr tool, wash station", "Eye protection during wash", "No burrs on mating faces", 35),
+    // 9107 First-Stage Engine Spin Test — single center, unattached draft
+    (9107, 1, 0, "WC-TEST", "Instrument the engine and mount it on the spin test stand", "Leak check rig, data recorder", "Barricade test cell", "Instrument channels verified against the test plan", 60),
+    (9107, 2, 0, "WC-TEST", "Run the ramp profile to rated speed and hold", "Pressurization panel, data recorder", "Evacuate test cell during spin", "No vibration excursions beyond baseline", 90),
+    (9107, 3, 0, "WC-TEST", "Shutdown, inspect, and sign the spin test report", "Borescope, inspection lights", "Confined space entry permit", "Report signed by QA", 30),
+    // 9108 Frame Weld Repair Procedure — Welding hands off to Test & QA
+    (9108, 1, 0, "WC-WELD", "Grind out the flagged weld and prepare the joint for repair", "Angle grinder, weld prep kit", "Hot work permit, fire watch", "Joint geometry matches the WPS", 45),
+    (9108, 2, 0, "WC-WELD", "Re-weld the joint to the approved procedure", "TIG welder, filler rod", "Hot work permit", "Weld log signed, no porosity", 90),
+    (9108, 3, 0, "WC-TEST", "Repeat NDT on the repaired weld and disposition", "UT flaw detector, couplant", "Electrical safety near high-voltage probe", "No indications above baseline rejection", 60),
+    // 9109 Engine Leak Check Procedure — approved and unattached (what the WO form's dropdown offers); tool phrases reuse existing WC-TEST pairs so d037 derives nothing new
+    (9109, 1, 0, "WC-TEST", "Connect the engine under test to the leak check rig", "Leak check rig, data recorder", "Barricade test cell", "Rig connections torqued and tagged", 45),
+    (9109, 2, 0, "WC-TEST", "Pressurize to the hold limit and log the decay curve", "Pressurization panel, data recorder", "Evacuate test cell during pressurization", "Pressure decay within the acceptance rate", 60),
+    (9109, 3, 0, "WC-TEST", "Inspect fittings and welds for indications at hold pressure", "Borescope, inspection lights", "Confined space entry permit", "No indications above baseline rejection", 30),
 ];
 
 /// (instruction_id, step_number, sub_number, station_code) — exact-bench pins
@@ -117,9 +150,11 @@ const STATION_PINS: &[(i32, i32, i32, &str)] = &[
     (9103, 1, 2, "WS-MACH-03"),
 ];
 
-/// (instruction_id, work_order_number) — every seeded instruction attaches to
-/// its 1:1 production WO, so all six WO cards' edit pages show a non-empty
-/// instruction table on a fresh DB.
+/// (instruction_id, work_order_number) — the six attached instructions each
+/// attach to their 1:1 production WO, so all six WO cards' edit pages show a
+/// non-empty, approved instruction table on a fresh DB. 9107/9108 stay
+/// unattached drafts (absent from the WO form's approved-only dropdown);
+/// 9109 stays unattached and approved — the one row the dropdown offers.
 const ATTACHMENTS: &[(i32, &str)] = &[
     (9101, "WO-001"),
     (9102, "WO-002"),

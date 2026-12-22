@@ -202,8 +202,8 @@ async fn update_work_order(
     let id = path.into_inner();
 
     // ToDo → In Progress gate (spec 2026-12-19): production cannot start until
-    // the attached work instructions are all approved or active. Only moves
-    // *from* ToDo are gated; other lanes move freely.
+    // the attached work instructions are all approved. Only moves *from* ToDo
+    // are gated; other lanes move freely.
     if matches!(status, ActiveValue::Set(WorkOrderStatus::InProgress)) {
         let current =
             match crate::services::work_orders_service::get_work_order_by_id(&db, id).await {
@@ -234,12 +234,7 @@ async fn update_work_order(
                 }
                 let unapproved: Vec<String> = attached
                     .iter()
-                    .filter(|i| {
-                        !matches!(
-                            i.status,
-                            WorkInstructionStatus::Approved | WorkInstructionStatus::Active
-                        )
-                    })
+                    .filter(|i| !matches!(i.status, WorkInstructionStatus::Approved))
                     .map(|i| format!("#{} {}", i.id, i.status))
                     .collect();
                 if !unapproved.is_empty() {

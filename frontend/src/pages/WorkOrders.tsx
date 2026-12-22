@@ -489,8 +489,8 @@ const WorkOrders: React.FC = () => {
             <PanelField label="Status">
               {WORK_ORDER_LANES.find((l) => l.key === woDetailStatus)?.label ?? woDetailStatus}
             </PanelField>
-            {/* Rows link to the instruction page; attach/approve still lives
-                on the edit page (spec 2026-12-19) — the drawer never mutates. */}
+            {/* Rows link to the instruction page; attach still lives on the
+                edit page (spec 2026-12-19) — the drawer never mutates. */}
             <PanelField label="Work Instructions">
               {woInstructions.length === 0 ? (
                 <span className="text-xs text-[#71717a]">

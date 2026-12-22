@@ -100,6 +100,9 @@ export const api = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ instruction_id: instructionId }),
       }).then(r => jsonResponse<any>(r)),
+    /** Detach an instruction from a work order — the "X" on attached WO-form rows. */
+    detachInstruction: (woId: number, instructionId: number) =>
+      fetch(`/api/work-orders/${woId}/instructions/${instructionId}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
   },
   workInstructions: {
     /** Create a standalone catalog instruction (the catalog's New button); the

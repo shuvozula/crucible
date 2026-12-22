@@ -31,12 +31,14 @@ pub enum Relation {}
 impl ActiveModelBehavior for ActiveModel {}
 
 // ========================================
-// WorkInstructionStatus enum (4 values)
+// WorkInstructionStatus enum (3 values)
 // ========================================
 
-/// Mirrors `work_instruction_status_type` (m001): draft → approved →
-/// active, with obsolete retiring a revision. The Work-Orders approval gate
-/// treats approved/active as cleared and draft/obsolete as blocking.
+/// Mirrors `work_instruction_status_type` (m001): draft → approved, with
+/// obsolete retiring a revision. The Work-Orders approval gate treats
+/// approved as the only clearing status; draft/obsolete block. The PG enum
+/// still carries a legacy `active` value (PG cannot drop enum values), but
+/// this Rust enum no longer models it — a wire `active` is a readable 422.
 /// `rename_all = "snake_case"` keeps the JSON wire shape aligned with the DB
 /// values and the frontend status bubbles (house pattern: WorkOrderStatus).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, EnumIter, DeriveActiveEnum)]
@@ -47,8 +49,6 @@ pub enum WorkInstructionStatus {
     Draft,
     #[sea_orm(string_value = "approved")]
     Approved,
-    #[sea_orm(string_value = "active")]
-    Active,
     #[sea_orm(string_value = "obsolete")]
     Obsolete,
 }
@@ -58,7 +58,6 @@ impl std::fmt::Display for WorkInstructionStatus {
         match self {
             WorkInstructionStatus::Draft => write!(f, "draft"),
             WorkInstructionStatus::Approved => write!(f, "approved"),
-            WorkInstructionStatus::Active => write!(f, "active"),
             WorkInstructionStatus::Obsolete => write!(f, "obsolete"),
         }
     }
@@ -70,7 +69,6 @@ impl std::str::FromStr for WorkInstructionStatus {
         match s {
             "draft" => Ok(WorkInstructionStatus::Draft),
             "approved" => Ok(WorkInstructionStatus::Approved),
-            "active" => Ok(WorkInstructionStatus::Active),
             "obsolete" => Ok(WorkInstructionStatus::Obsolete),
             _ => Err(()),
         }
