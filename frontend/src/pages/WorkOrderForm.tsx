@@ -42,6 +42,10 @@ interface InstructionRow {
 }
 
 interface FormDraft {
+  /** Written only after a successful load. Drafts without it (older builds,
+   *  or a failed load) can be empty placeholders — ignoring them stops a
+   *  stale empty draft from shadowing the server rows in this tab. */
+  ok: true;
   quantity: string;
   priority: string;
   notes: string;
@@ -52,10 +56,12 @@ interface FormDraft {
 /** The form remounts on every navigation (popstate re-renders App), so the
  *  editable state is cached per tab in sessionStorage and restored on the
  *  way back. Cleared on submit, Cancel and Back — a navigation to a work
- *  instruction is a peek, the draft survives it. */
+ *  instruction is a peek, the draft survives it. sessionStorage outlives
+ *  reloads and redeploys, hence the ok-marker: unmarked drafts are ignored. */
 const readDraft = (key: string): FormDraft | null => {
   try {
-    return JSON.parse(sessionStorage.getItem(key) ?? 'null') as FormDraft | null;
+    const draft = JSON.parse(sessionStorage.getItem(key) ?? 'null') as FormDraft | null;
+    return draft && draft.ok === true ? draft : null;
   } catch {
     return null;
   }
@@ -69,6 +75,9 @@ const WorkOrderForm: React.FC<Props> = (props) => {
   const draftKey =
     props.mode === 'edit' ? `wo-form-draft:edit:${props.woId}` : `wo-form-draft:new:${props.assetId}`;
   const [loading, setLoading] = useState(true);
+  /** True only after the initial fetch succeeded — a failed load must not
+   *  cache a draft (an empty one would shadow the server rows on revisits). */
+  const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [assetLabel, setAssetLabel] = useState('');
@@ -121,6 +130,7 @@ const WorkOrderForm: React.FC<Props> = (props) => {
             (r) => r.status === 'approved' && r.work_order_id == null && !attachedIds.has(r.id),
           ),
         );
+        setLoaded(true);
       } catch (e) {
         if (!cancelled) setError(msg(e));
       } finally {
@@ -133,12 +143,16 @@ const WorkOrderForm: React.FC<Props> = (props) => {
   }, []);
 
   // Cache the editable state on every change so a navigation away (and back)
-  // restores the form. !loading: defaults never overwrite a fetch. !saving:
+  // restores the form. loaded: a failed load caches nothing — an empty draft
+  // would shadow the server rows on every later visit in this tab. !saving:
   // a submitted form is cleared, not cached.
   useEffect(() => {
-    if (loading || saving) return;
-    sessionStorage.setItem(draftKey, JSON.stringify({ quantity, priority, notes, attached, createdId }));
-  }, [loading, saving, draftKey, quantity, priority, notes, attached, createdId]);
+    if (!loaded || saving) return;
+    sessionStorage.setItem(
+      draftKey,
+      JSON.stringify({ ok: true, quantity, priority, notes, attached, createdId }),
+    );
+  }, [loaded, saving, draftKey, quantity, priority, notes, attached, createdId]);
 
   const addInstruction = (id: number) => {
     const row = catalog.find((c) => c.id === id);

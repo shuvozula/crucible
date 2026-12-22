@@ -114,7 +114,12 @@ const WorkOrders: React.FC = () => {
     else localStorage.removeItem('work-orders-asset-drawer');
   }, [detailAssetId]);
 
+  // The form route swaps inside this component (no remount), so the board
+  // list fetched on mount goes stale behind it: refetch on the way out, or a
+  // WO created on the form never shows up until a full reload.
+  const onForm = route.mode === 'new' || route.mode === 'edit';
   useEffect(() => {
+    if (onForm) return;
     let cancelled = false;
     Promise.all([
       api.assets.getAll(),
@@ -147,7 +152,7 @@ const WorkOrders: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [onForm]);
 
   // The route is authoritative — back/forward and moduleNavigator re-read it.
   useEffect(() => {
