@@ -241,7 +241,7 @@ mod work_orders_api_tests {
         let resp = put(gated_id, serde_json::json!({ "status": "in_progress" })).await;
         assert_eq!(resp.status(), 422, "a draft instruction must still block the move");
 
-        // Approve it (the WO form's Approve button), then the move succeeds.
+        // Approve it, then the move succeeds.
         let req = test::TestRequest::put()
             .uri(&format!("/api/work-instructions/{draft_id}"))
             .set_json(serde_json::json!({ "status": "approved" }))
@@ -271,5 +271,32 @@ mod work_orders_api_tests {
             .to_request();
         let resp = test::call_service(&app, req).await;
         assert_eq!(resp.status(), 404, "attaching an unknown instruction must be a 404");
+
+        // ── Detach: the "X" on each attached row of the WO form ─────────────
+        let req = test::TestRequest::delete()
+            .uri(&format!("/api/work-orders/{gated_id}/instructions/{draft_id}"))
+            .to_request();
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), 200, "DELETE detach must be reachable");
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        assert!(
+            body["data"]["work_order_id"].is_null(),
+            "detaching clears the work_order_id FK"
+        );
+
+        // Detaching again is a readable 422 — the row is no longer on this WO.
+        let req = test::TestRequest::delete()
+            .uri(&format!("/api/work-orders/{gated_id}/instructions/{draft_id}"))
+            .to_request();
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), 422, "detaching an unattached instruction must be a 422");
+
+        // The freed instruction re-attaches: the catalog pool accepted it back.
+        let req = test::TestRequest::post()
+            .uri(&format!("/api/work-orders/{gated_id}/instructions"))
+            .set_json(serde_json::json!({ "instruction_id": draft_id }))
+            .to_request();
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), 201, "a detached instruction must re-attach");
     }
 }

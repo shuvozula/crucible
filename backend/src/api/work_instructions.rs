@@ -14,6 +14,8 @@ pub fn config(cfg: &mut web::ServiceConfig) {
         .route("/api/work-instructions/{id}", web::put().to(update_work_instruction))
         .route("/work-orders/{id}/instructions", web::post().to(attach_instruction))
         .route("/api/work-orders/{id}/instructions", web::post().to(attach_instruction))
+        .route("/work-orders/{id}/instructions/{instruction_id}", web::delete().to(detach_instruction))
+        .route("/api/work-orders/{id}/instructions/{instruction_id}", web::delete().to(detach_instruction))
         .route("/work-instructions/{id}/steps", web::get().to(get_work_instruction_steps))
         .route("/api/work-instructions/{id}/steps", web::get().to(get_work_instruction_steps))
         .route("/work-instruction-steps", web::get().to(get_routing_steps))
@@ -233,9 +235,82 @@ async fn attach_instruction(
 }
 
 /**
-Approves (or re-statuses) a work instruction. Approving stamps
-`approved_at` server-side — the WO form's Approve button sends only
-`{"status": "approved"}`. A status the enum does not know is a readable
+Detaches a work instruction from its work order — the "X" control on each
+attached row of the WO form. An unknown work order or instruction is a 404;
+an instruction not attached to *this* work order is a readable 422.
+*/
+async fn detach_instruction(
+    db: web::Data<DatabaseConnection>,
+    path: web::Path<(i32, i32)>,
+) -> Result<HttpResponse> {
+    let (wo_id, instruction_id) = path.into_inner();
+
+    match crate::services::work_orders_service::get_work_order_by_id(&db, wo_id).await {
+        Ok(Some(_)) => {}
+        Ok(None) => {
+            return Ok(HttpResponse::NotFound().json(json!({
+                "status": "error",
+                "message": format!("work order {wo_id} not found"),
+            })))
+        }
+        Err(e) => {
+            return Ok(HttpResponse::InternalServerError().json(json!({
+                "status": "error",
+                "message": format!("Failed to load work order: {e}"),
+            })))
+        }
+    }
+
+    let instruction = match crate::services::work_instructions_service::get_work_instruction_by_id(&db, instruction_id).await {
+        Ok(i) => i,
+        Err(e) => {
+            return Ok(HttpResponse::InternalServerError().json(json!({
+                "status": "error",
+                "message": format!("Failed to load work instruction: {e}"),
+            })))
+        }
+    };
+    let instruction = match instruction {
+        Some(i) => i,
+        None => {
+            return Ok(HttpResponse::NotFound().json(json!({
+                "status": "error",
+                "message": format!("work instruction {instruction_id} not found"),
+            })))
+        }
+    };
+    if instruction.work_order_id != Some(wo_id) {
+        return Ok(HttpResponse::UnprocessableEntity().json(json!({
+            "status": "error",
+            "message": format!("work instruction {instruction_id} is not attached to work order {wo_id}"),
+        })));
+    }
+
+    let active_model = ActiveModel {
+        id: ActiveValue::Set(instruction_id),
+        work_order_id: ActiveValue::Set(None),
+        ..Default::default()
+    };
+    match crate::services::work_instructions_service::update_work_instruction(&db, instruction_id, &active_model).await {
+        Ok(Some(item)) => Ok(HttpResponse::Ok().json(json!({
+            "status": "success",
+            "data": item,
+        }))),
+        Ok(None) => Ok(HttpResponse::NotFound().json(json!({
+            "status": "error",
+            "message": format!("work instruction {instruction_id} not found"),
+        }))),
+        Err(e) => Ok(HttpResponse::InternalServerError().json(json!({
+            "status": "error",
+            "message": format!("Failed to detach work instruction: {e}"),
+        }))),
+    }
+}
+
+/**
+Approves (or re-statuses) a work instruction. Approving stamps `approved_at`
+server-side — `{"status": "approved"}` alone is the whole approve call. A
+status the enum does not know (the legacy `active` included) is a readable
 422; an unknown id is a 404.
 */
 async fn update_work_instruction(
