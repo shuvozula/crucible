@@ -41,3 +41,28 @@ export function normalizePolygon(polygon: number[][] | null | undefined): Polygo
 export function translateRing(ring: number[][], dx: number, dy: number): number[][] {
   return ring.map(([x, y]) => [x + dx, y + dy]);
 }
+
+/**
+ * React Flow viewport that fits `bounds` into a visible area of the given
+ * size and centers it there, with breathing room, zoom clamped to
+ * [minZoom, maxZoom]. Zero-size bounds fit to maxZoom instead of dividing
+ * by zero — callers keep the visible dims positive.
+ */
+export function focusViewport(
+  bounds: { x: number; y: number; width: number; height: number },
+  visibleWidth: number,
+  visibleHeight: number,
+  minZoom: number,
+  maxZoom: number,
+): { x: number; y: number; zoom: number } {
+  const fit = Math.min(
+    visibleWidth / (bounds.width * 1.25),
+    visibleHeight / (bounds.height * 1.25),
+  );
+  const zoom = Math.min(maxZoom, Math.max(minZoom, fit));
+  return {
+    zoom,
+    x: visibleWidth / 2 - (bounds.x + bounds.width / 2) * zoom,
+    y: visibleHeight / 2 - (bounds.y + bounds.height / 2) * zoom,
+  };
+}

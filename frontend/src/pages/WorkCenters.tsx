@@ -395,6 +395,10 @@ const WorkCenters: React.FC = () => {
         const wantedTool = readToolParam();
         if (wantedTool != null) {
           setCabinetOpen(true);
+          // Highlight the cabinet node so the map focuses on the panel's home.
+          // Tools are center-level (no cabinet FK), so with several cabinets
+          // the first one takes focus.
+          setSelectedStationId(stations.find((s) => s.isCabinet)?.id ?? null);
           setSelectedToolId(
             Array.isArray(toolRows) &&
               toolRows.some((t) => t.id === wantedTool && t.work_center_id === center.id)
@@ -447,7 +451,8 @@ const WorkCenters: React.FC = () => {
 
   const center = detail?.center ?? null;
   const stations = detail?.stations ?? [];
-  const selectedStation = stations.find((s) => s.id === selectedStationId) ?? null;
+  // Cabinets belong to the tools cabinet panel — never open the station drawer.
+  const selectedStation = stations.find((s) => s.id === selectedStationId && !s.isCabinet) ?? null;
   /** The tools stored in this center's cabinet, and the ?tool= deep-link pick. */
   const cabinetTools = useMemo(
     () => (detail ? detail.tools.filter((t) => t.work_center_id === detail.center.id) : []),
@@ -477,15 +482,19 @@ const WorkCenters: React.FC = () => {
   };
 
   // Cabinet click (spec 2026-12-20): the tools side-panel replaces the station
-  // drawer — only one overlay is up at a time.
-  const openToolCabinet = () => {
-    setSelectedStationId(null);
+  // drawer — only one overlay is up at a time. The clicked cabinet becomes the
+  // selection so the map highlights and focuses on it.
+  const openToolCabinet = (cabinetId: number) => {
+    setSelectedStationId(cabinetId);
     setCabinetOpen(true);
   };
 
   const closeToolCabinet = () => {
     setCabinetOpen(false);
     setSelectedToolId(null);
+    // Clear only a cabinet selection — onStationClick sets the new station in
+    // the same tick before calling this, and a blind null would clobber it.
+    setSelectedStationId((id) => (id != null && stations.find((s) => s.id === id)?.isCabinet ? null : id));
     const url = new URL(window.location.href);
     if (url.searchParams.has('tool')) {
       url.searchParams.delete('tool');

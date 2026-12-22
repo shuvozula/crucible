@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ReactFlow, type Node, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
 import '@xyflow/react/style.css';
 import { Cog, Laptop, Podium, Table, Trash2, Wind, Wrench } from 'lucide-react';
-import { normalizePolygon, translateRing, type PolygonLayout } from '../utils/workCenterLayout';
+import { focusViewport, normalizePolygon, translateRing, type PolygonLayout } from '../utils/workCenterLayout';
 import type { WorkCenter, WorkStation } from '../types';
 
 interface RoomNodeData extends Record<string, unknown> {
@@ -182,9 +182,13 @@ const StationNode = ({ data }: NodeProps) => {
  *  shelf line, sized by its stored polygon. Clicking it opens the page's tools
  *  side-panel; dragging reuses the station ring path. */
 const CabinetNode = ({ data }: NodeProps) => {
-  const { code } = data as StationNodeData;
+  const { code, selected } = data as StationNodeData;
   return (
-    <div className="relative h-full w-full rounded-md border border-[#3f3f46] bg-[#1c1c1f] transition-colors duration-150 hover:border-violet-500/60">
+    <div
+      className={`relative h-full w-full rounded-md bg-[#1c1c1f] transition-colors duration-150 ${
+        selected ? 'border-2 border-violet-500' : 'border border-[#3f3f46] hover:border-violet-500/60'
+      }`}
+    >
       <svg className="absolute inset-0 h-full w-full" viewBox="0 0 160 44" preserveAspectRatio="none" aria-hidden="true">
         <line x1="8" y1="22" x2="152" y2="22" stroke="#52525b" strokeWidth="2" strokeDasharray="6 5" />
         <path d="M 8 6 A 32 32 0 0 1 40 38" fill="none" stroke="#71717a" strokeWidth="2" />
@@ -199,6 +203,18 @@ const CabinetNode = ({ data }: NodeProps) => {
 const nodeTypes = { room: RoomNode, station: StationNode, cabinet: CabinetNode };
 
 const SNAP_GRID: [number, number] = [1, 1];
+
+/** Zoom range — the ReactFlow props and the focus floor share one source. */
+const MIN_ZOOM = 0.1;
+const MAX_ZOOM = 2;
+
+/** Focus pan/zoom ceiling: capped below MAX_ZOOM so a focused polygon fills
+ *  only part of the visible area (2026-12-22: 1.76× felt too tight). */
+const FOCUS_MAX_ZOOM = 1.2;
+
+/** The house SideDrawer is w-[28rem] = 448px, fixed right — focus centers the
+ *  selected node in the map area the drawer does not cover. */
+const DRAWER_INSET = 448;
 
 /** Vertical band above the floor reserved for the room label (gap + two text
  *  lines) — fitBounds includes it so the initial view never clips the label. */
@@ -280,8 +296,8 @@ interface WorkCenterMapProps {
   draftStation?: { x: number; y: number } | null;
   /** Per-station queue counts (spec 2026-12-20) — badge on each station node. */
   stationQueueCounts?: Record<number, number>;
-  /** Cabinet node click — opens the page's tools side-panel. */
-  onCabinetClick?: () => void;
+  /** Cabinet node click — opens the page's tools side-panel, cabinet focused. */
+  onCabinetClick?: (stationId: number) => void;
   onDraftCommit?: (code: string, name: string, kind: string) => void;
   onDraftDiscard?: () => void;
   onDraftValidationError?: (message: string) => void;
@@ -311,7 +327,9 @@ const WorkCenterMap: React.FC<WorkCenterMapProps> = ({
     ),
   );
   const [rfInstance, setRfInstance] = useState<ReactFlowInstance | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
   const fittedFor = useRef<number | null>(null);
+  const focusedFor = useRef<number | null>(null);
 
   useEffect(() => {
     setFlowNodes(
@@ -352,6 +370,41 @@ const WorkCenterMap: React.FC<WorkCenterMapProps> = ({
     );
   }, [rfInstance, center, stations]);
 
+  // Focus effect: a selected station/cabinet (click or deep link) pans/zooms
+  // into view, centered in the area the side drawer doesn't cover. Declared
+  // after the fit effect so focus wins when a deep link arrives with the
+  // selection already set.
+  useEffect(() => {
+    if (!rfInstance) return;
+    if (selectedStationId == null) {
+      focusedFor.current = null;
+      return;
+    }
+    if (focusedFor.current === selectedStationId) return;
+    const node = flowNodes.find((n) => n.id === `station-${selectedStationId}`);
+    // Node not rendered yet — leave the guard unset so the next flowNodes
+    // change retries.
+    if (!node) return;
+    const el = wrapRef.current;
+    const visW = Math.max(200, (el?.offsetWidth ?? 800) - DRAWER_INSET);
+    const visH = Math.max(200, el?.offsetHeight ?? 480);
+    focusedFor.current = selectedStationId;
+    rfInstance.setViewport(
+      focusViewport(
+        {
+          x: node.position.x,
+          y: node.position.y,
+          width: (node.style?.width as number | undefined) ?? node.width ?? 0,
+          height: (node.style?.height as number | undefined) ?? node.height ?? 0,
+        },
+        visW,
+        visH,
+        MIN_ZOOM,
+        FOCUS_MAX_ZOOM,
+      ),
+    );
+  }, [rfInstance, selectedStationId, flowNodes]);
+
   const handleDragStop = (_: unknown, node: Node) => {
     const data = node.data as StationNodeData;
     const x = Math.round(node.position.x);
@@ -372,7 +425,7 @@ const WorkCenterMap: React.FC<WorkCenterMapProps> = ({
       return;
     }
     if (node.type === 'cabinet') {
-      onCabinetClick?.();
+      onCabinetClick?.((node.data as StationNodeData).stationId);
       return;
     }
     if (node.type !== 'station') return;
@@ -424,6 +477,7 @@ const WorkCenterMap: React.FC<WorkCenterMapProps> = ({
 
   return (
     <div
+      ref={wrapRef}
       className="relative h-full w-full overflow-hidden rounded-lg border border-[#27272a] bg-[#18181b]"
       onClick={handleDraftActionClick}
       onBlur={handleDraftFocusOut}
@@ -443,8 +497,8 @@ const WorkCenterMap: React.FC<WorkCenterMapProps> = ({
         deleteKeyCode={null}
         snapToGrid
         snapGrid={SNAP_GRID}
-        minZoom={0.1}
-        maxZoom={2}
+        minZoom={MIN_ZOOM}
+        maxZoom={MAX_ZOOM}
       />
     </div>
   );
