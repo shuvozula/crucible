@@ -14,7 +14,6 @@ const MODULES: Array<{ id: string; label: string; icon: JSX.Element }> = [
   { id: 'inventory', label: 'Inventory', icon: <Package className="w-5 h-5" /> },
   { id: 'development', label: 'Development', icon: <Kanban className="w-5 h-5" /> },
   { id: 'production-runs', label: 'Production', icon: <SettingsIcon className="w-5 h-5" /> },
-  { id: 'work-instructions', label: 'Work Instructions', icon: <BookOpen className="w-5 h-5" /> },
   { id: 'test-data', label: 'Test Data', icon: <TestTube className="w-5 h-5" /> },
   { id: 'user-management', label: 'Users', icon: <Users className="w-5 h-5" /> },
   { id: 'settings', label: 'Settings', icon: <Cog className="w-5 h-5" /> },
@@ -106,7 +105,8 @@ const Sidebar: React.FC<SidebarProps> = ({ activeModule, onNavigate, isLanding =
               </button>
             )}
             {mod.id === 'production-runs' && (
-              // Nested children — buying the parts, running the job, and the floor it runs on.
+              // Nested children — buying the parts, running the job, the recipes
+              // it follows, and the floor it runs on.
               <>
                 <button
                   type="button"
@@ -127,6 +127,16 @@ const Sidebar: React.FC<SidebarProps> = ({ activeModule, onNavigate, isLanding =
                 >
                   <span className="w-5 h-5 shrink-0 flex items-center justify-center"><ClipboardList className="w-5 h-5" /></span>
                   <span className={`text-sm font-medium text-[#a1a1aa] whitespace-nowrap transition-all duration-300 delay-150 ${pinned ? 'opacity-100' : 'w-0 overflow-hidden opacity-0 group-hover:opacity-100 group-hover:w-auto group-hover:overflow-visible'}`}>Work Orders</span>
+                </button>
+                <button
+                  type="button"
+                  className={`relative w-[calc(100%-8px)] mx-auto flex items-center gap-3 min-h-[40px] py-1.5 pr-4 text-[#71717a] hover:bg-violet-600/10 hover:text-violet-400 cursor-pointer transition-all duration-200 rounded-lg text-left ${pinned ? 'pl-10' : 'pl-4 group-hover:pl-10'} ${
+                    activeModule === 'work-instructions' ? 'bg-violet-600/20 text-violet-400 shadow-[0_0_12px_rgba(139,92,246,0.15)]' : ''
+                  }`}
+                  onClick={() => goTo('work-instructions')}
+                >
+                  <span className="w-5 h-5 shrink-0 flex items-center justify-center"><BookOpen className="w-5 h-5" /></span>
+                  <span className={`text-sm font-medium text-[#a1a1aa] whitespace-nowrap transition-all duration-300 delay-150 ${pinned ? 'opacity-100' : 'w-0 overflow-hidden opacity-0 group-hover:opacity-100 group-hover:w-auto group-hover:overflow-visible'}`}>Work Instructions</span>
                 </button>
                 <button
                   type="button"

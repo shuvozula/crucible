@@ -201,28 +201,24 @@ mod work_instructions_api_tests {
             "at least one instruction routes across centers"
         );
 
-        // ── Station pins (m035 column + d034 pins): exact benches only ──────
+        // ── Station pins (m035 column + d034 pins): every step pins a bench ─
+        // 2026-12-22: all seed data routes through work stations, so no
+        // center-assigned step stays unpinned any more.
         let pinned: Vec<&serde_json::Value> = rows
             .iter()
             .filter(|r| r["work_station_id"].as_i64().is_some())
-            .collect();
-        assert_eq!(pinned.len(), 2, "d034 pins exactly the two 9103 child steps");
+        .collect();
+        assert_eq!(
+            pinned.len(),
+            rows.len(),
+            "d034 pins every seeded step to a bench"
+        );
         for r in &pinned {
-            assert_eq!(
-                r["work_instruction_id"].as_i64(),
-                Some(9103),
-                "the pins belong to the engine build"
-            );
             assert!(
                 r["work_station_name"].as_str().is_some(),
                 "pinned rows are enriched with the station name"
             );
         }
-        assert!(
-            rows.iter()
-                .any(|r| r["work_center_id"].as_i64().is_some() && r["work_station_id"].is_null()),
-            "center-assigned steps stay unpinned"
-        );
 
         // ── Run order, children included: (step_number, sub_number) ─────────
         let instruction_id = sample["work_instruction_id"].as_i64().expect("instruction id");

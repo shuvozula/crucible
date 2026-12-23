@@ -11,8 +11,9 @@
 //! Steps are tagged with a work center (spec
 //! `docs/specs/2026-12-20-work-instruction-step-routing-design.md`) so the
 //! demo routes across centers: 9103 Machining → Test & QA, 9105 Welding →
-//! Test & QA. 9103 also nests, exercising child steps end to end, and two of
-//! its children pin an exact bench (spec
+//! Test & QA. 9103 also nests, exercising child steps end to end, and every
+//! step pins an exact bench — all seed data routes through work stations
+//! (2026-12-22; spec
 //! `docs/specs/2026-12-20-work-instruction-station-queues-design.md`).
 //!
 //! The `active` status is gone from the app (the PG enum keeps the legacy
@@ -139,15 +140,54 @@ const STEPS: &[(i32, i32, i32, &str, &str, &str, &str, &str, i32)] = &[
     (9109, 3, 0, "WC-TEST", "Inspect fittings and welds for indications at hold pressure", "Borescope, inspection lights", "Confined space entry permit", "No indications above baseline rejection", 30),
 ];
 
-/// (instruction_id, step_number, sub_number, station_code) — exact-bench pins
-/// for steps whose center houses several machines and the job belongs to one
-/// (spec `docs/specs/2026-12-20-work-instruction-station-queues-design.md`):
-/// the dry-fit runs on the CNC mill, the torque sequence at the manual bench.
-/// Everything else stays center-assigned. The station code resolves to
+/// (instruction_id, step_number, sub_number, station_code) — every seeded step
+/// pins an exact bench (2026-12-22: all seed data routes through work
+/// stations; spec
+/// `docs/specs/2026-12-20-work-instruction-station-queues-design.md`). The
+/// bench follows the job where the station name says so (torque → Torque
+/// Station, NDT → NDT Bench, deburr → Deburr & Wash Bench); where no name
+/// fits, the step lands on the nearest bench in its center. Cabinets
+/// (WS-CAB-*) shelve tools, never steps. The station code resolves to
 /// `work_station_id` by join, never a hardcoded id.
 const STATION_PINS: &[(i32, i32, i32, &str)] = &[
-    (9103, 1, 1, "WS-MACH-01"),
-    (9103, 1, 2, "WS-MACH-03"),
+    // 9101 Vehicle Stage-Mate Procedure
+    (9101, 1, 0, "WS-ASSY-07"), // Stage Mate Table
+    (9101, 2, 0, "WS-ASSY-05"), // Hoist/Crane Bay
+    (9101, 3, 0, "WS-ASSY-04"), // Torque Station
+    // 9102 Structural Acceptance Test Run
+    (9102, 1, 0, "WS-TEST-01"), // Engine Test Stand 1
+    (9102, 2, 0, "WS-TEST-03"), // Structural Test Rig
+    (9102, 3, 0, "WS-TEST-04"), // NDT Bench — inspect & sign
+    // 9103 Turbo-pump Engine Build — the two original pins kept
+    (9103, 1, 0, "WS-MACH-01"), // CNC Mill
+    (9103, 1, 1, "WS-MACH-01"), // dry-fit, original pin
+    (9103, 1, 2, "WS-MACH-03"), // torque sequence, original pin
+    (9103, 2, 0, "WS-MACH-02"),
+    (9103, 3, 0, "WS-TEST-02"), // Engine Test Stand 2 — cold flow leak check
+    // 9104 Turbopump Manifold Reseal
+    (9104, 1, 0, "WS-MACH-03"), // vent & drain — machine-side work
+    (9104, 2, 0, "WS-MACH-04"), // seal swap — hand work at the bench
+    (9104, 3, 0, "WS-TEST-02"), // same leak-check rig as 9103 step 3
+    // 9105 Frame Weldment NDT Inspection
+    (9105, 1, 0, "WS-WELD-01"),
+    (9105, 2, 0, "WS-TEST-04"), // NDT Bench
+    (9105, 3, 0, "WS-TEST-04"), // NDT Bench — disposition findings
+    // 9106 Engine Frame Machining Batch
+    (9106, 1, 0, "WS-MACH-01"), // CNC Mill
+    (9106, 2, 0, "WS-MACH-02"),
+    (9106, 3, 0, "WS-MACH-04"), // deburr & wash
+    // 9107 First-Stage Engine Spin Test — unattached draft, pinned anyway
+    (9107, 1, 0, "WS-TEST-01"), // Engine Test Stand 1
+    (9107, 2, 0, "WS-TEST-02"), // Engine Test Stand 2
+    (9107, 3, 0, "WS-TEST-03"), // Structural Test Rig
+    // 9108 Frame Weld Repair Procedure — unattached draft
+    (9108, 1, 0, "WS-WELD-02"),
+    (9108, 2, 0, "WS-WELD-03"),
+    (9108, 3, 0, "WS-TEST-04"), // NDT Bench — repeat inspection
+    // 9109 Engine Leak Check Procedure — approved, unattached
+    (9109, 1, 0, "WS-TEST-05"),
+    (9109, 2, 0, "WS-TEST-06"),
+    (9109, 3, 0, "WS-TEST-07"),
 ];
 
 /// (instruction_id, work_order_number) — the six attached instructions each
