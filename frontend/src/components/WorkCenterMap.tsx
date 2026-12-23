@@ -3,12 +3,17 @@ import { ReactFlow, type Node, type NodeProps, type ReactFlowInstance } from '@x
 import '@xyflow/react/style.css';
 import { Cog, Laptop, Podium, Table, Trash2, Wind, Wrench } from 'lucide-react';
 import { focusViewport, normalizePolygon, translateRing, type PolygonLayout } from '../utils/workCenterLayout';
+import type { QueuedWorkOrder } from '../utils/workInstructionRouting';
 import type { WorkCenter, WorkStation } from '../types';
+import QueueBar from './QueueBar';
 
 interface RoomNodeData extends Record<string, unknown> {
   code: string;
   name: string;
   shape: PolygonLayout;
+  /** Center-level queued-WO count — the bar beside the room label. */
+  queue: number;
+  capacity?: number | null;
 }
 
 interface StationNodeData extends Record<string, unknown> {
@@ -47,7 +52,7 @@ const KIND_ICONS: Record<string, React.ElementType> = {
 };
 
 const RoomNode = ({ data }: NodeProps) => {
-  const { code, name, shape } = data as RoomNodeData;
+  const { code, name, shape, queue, capacity } = data as RoomNodeData;
   const width = shape.width || 800;
   const height = shape.height || 600;
   return (
@@ -71,7 +76,10 @@ const RoomNode = ({ data }: NodeProps) => {
             : 'pointer-events-none absolute left-3 top-2'
         }
       >
-        <span className="block text-lg font-semibold text-[#71717a]">{code}</span>
+        <span className="flex items-center justify-center gap-2">
+          <span className="text-lg font-semibold text-[#71717a]">{code}</span>
+          <QueueBar queue={queue} capacity={capacity} />
+        </span>
         <span className="block text-lg text-[#52525b]">{name}</span>
       </div>
     </div>
@@ -79,7 +87,8 @@ const RoomNode = ({ data }: NodeProps) => {
 };
 
 const StationNode = ({ data }: NodeProps) => {
-  const { code, name, kind, equipment, selected, shape, isDraft, queueCount } = data as StationNodeData;
+  const { code, name, kind, equipment, selected, shape, isDraft, queueCount } =
+    data as StationNodeData;
   const Icon = KIND_ICONS[kind] ?? Wrench;
   if (isDraft) {
     // Inline create card — the Cages "+ New Cage" pattern: uncontrolled inputs,
@@ -152,7 +161,7 @@ const StationNode = ({ data }: NodeProps) => {
           <span className="truncate text-base font-semibold text-[#fafafa]">{code}</span>
           {(queueCount ?? 0) > 0 && (
             <span
-              className="ml-auto shrink-0 rounded-full bg-[rgba(139,92,246,0.15)] px-1.5 py-0.5 text-[11px] font-semibold text-violet-300"
+              className="ml-auto shrink-0 rounded-full bg-[rgba(234,179,8,0.15)] px-1.5 py-0.5 text-[11px] font-semibold text-yellow-300"
               title={`${queueCount} work orders queued`}
             >
               {queueCount}
@@ -225,7 +234,8 @@ function buildNodes(
   stations: WorkStation[],
   selectedStationId: number | null,
   draft: { x: number; y: number } | null,
-  stationQueueCounts?: Record<number, number>,
+  stationQueues?: Record<number, QueuedWorkOrder[]>,
+  centerQueueCount?: number,
 ): Node[] {
   const shape = normalizePolygon(center.shape);
   const room: Node = {
@@ -233,7 +243,7 @@ function buildNodes(
     type: 'room',
     position: { x: 0, y: 0 },
     draggable: false,
-    data: { code: center.code, name: center.name, shape },
+    data: { code: center.code, name: center.name, shape, queue: centerQueueCount ?? 0, capacity: center.capacity },
     style: { width: shape.width || 800, height: shape.height || 600 },
   };
   const stationNodes: Node[] = stations.map((st) => {
@@ -254,7 +264,7 @@ function buildNodes(
         equipment: (st.equipment ?? []).map((eq) => ({ assetCode: eq.assetCode, name: eq.name })),
         selected: st.id === selectedStationId,
         shape: st.shape,
-        queueCount: stationQueueCounts?.[st.id] ?? 0,
+        queueCount: stationQueues?.[st.id]?.length ?? 0,
       },
       style: { width: layout.width, height: layout.height },
     };
@@ -294,8 +304,10 @@ interface WorkCenterMapProps {
   onDeselect?: () => void;
   /** Inline create card (round-3 fix): position inside the room, or null. */
   draftStation?: { x: number; y: number } | null;
-  /** Per-station queue counts (spec 2026-12-20) — badge on each station node. */
-  stationQueueCounts?: Record<number, number>;
+  /** Per-station queue buckets (spec 2026-12-20) — badge per node. */
+  stationQueues?: Record<number, QueuedWorkOrder[]>;
+  /** Center-level queued-WO count — the bar beside the room label. */
+  centerQueueCount?: number;
   /** Cabinet node click — opens the page's tools side-panel, cabinet focused. */
   onCabinetClick?: (stationId: number) => void;
   onDraftCommit?: (code: string, name: string, kind: string) => void;
@@ -311,7 +323,8 @@ const WorkCenterMap: React.FC<WorkCenterMapProps> = ({
   onStationClick,
   onDeselect,
   draftStation = null,
-  stationQueueCounts,
+  stationQueues,
+  centerQueueCount,
   onCabinetClick,
   onDraftCommit,
   onDraftDiscard,
@@ -323,7 +336,8 @@ const WorkCenterMap: React.FC<WorkCenterMapProps> = ({
       stations,
       selectedStationId,
       draftStation,
-      stationQueueCounts,
+      stationQueues,
+      centerQueueCount,
     ),
   );
   const [rfInstance, setRfInstance] = useState<ReactFlowInstance | null>(null);
@@ -338,7 +352,8 @@ const WorkCenterMap: React.FC<WorkCenterMapProps> = ({
         stations,
         selectedStationId,
         draftStation,
-        stationQueueCounts,
+        stationQueues,
+        centerQueueCount,
       ),
     );
   }, [
@@ -346,7 +361,8 @@ const WorkCenterMap: React.FC<WorkCenterMapProps> = ({
     stations,
     selectedStationId,
     draftStation,
-    stationQueueCounts,
+    stationQueues,
+    centerQueueCount,
   ]);
 
   // Fit the view once per center, including stations dragged beyond the room.

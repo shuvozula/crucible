@@ -7,6 +7,7 @@ import DataPage, { renderValue } from './DataPage';
 import { backButtonClass, backArrow } from './XBomItem';
 import WorkCenterMap, { STATION_KINDS } from '../components/WorkCenterMap';
 import LabelBubble from '../components/LabelBubble';
+import QueueBar from '../components/QueueBar';
 import SideDrawer, { PanelField } from '../components/SideDrawer';
 import {
   deliverTo,
@@ -90,19 +91,25 @@ const DetailRow: React.FC<{ label: string; children: React.ReactNode }> = ({ lab
 /** Queue bubbles share the WO-chip violet (WorkInstruction's woChip). */
 const WO_BUBBLE = { text: '#c4b5fd', bg: 'rgba(139,92,246,0.15)' };
 
-/** The queue bucket (spec 2026-12-20): a vertical, bottom-less container —
- *  WO bubbles stack top-down in route order and the open base reads as the
- *  queue still filling. Derived from routing rows, never stored. */
+/** The queue bucket (spec 2026-12-20): WO bubbles stack top-down in route
+ *  order. Derived from routing rows, never stored. Closed box since
+ *  2026-12-22 — the open bottom read as a missing boundary against the
+ *  next field's label. */
 const QueueBucket: React.FC<{ orders: QueuedWorkOrder[] }> = ({ orders }) => (
-  <div className="mt-2 space-y-1.5 rounded-t-lg border border-b-0 border-[#3f3f46] bg-[#18181b] p-2">
+  <div className="mt-2 space-y-1.5 rounded-lg border border-[#3f3f46] bg-[#18181b] p-2">
     {orders.map((o) => (
-      <div key={o.id}>
+      <button
+        key={o.id}
+        type="button"
+        onClick={() => moduleNavigator.navigateTo(`/work-orders/${o.id}`)}
+        className="block text-left"
+      >
         <LabelBubble
           label={o.work_order_number ?? `WO #${o.id}`}
           color={WO_BUBBLE}
           tip={o.instruction_title ?? undefined}
         />
-      </div>
+      </button>
     ))}
   </div>
 );
@@ -172,7 +179,10 @@ const StationDrawer: React.FC<{
         Queued work orders{queued.length > 0 ? ` · ${queued.length}` : ''}
       </p>
       {queued.length > 0 ? (
-        <QueueBucket orders={queued} />
+        // mb-4: 8px still read as touching the Equipment label (2026-12-22).
+        <div className="mb-4">
+          <QueueBucket orders={queued} />
+        </div>
       ) : (
         <p className="mb-2 text-xs text-[#71717a]">No work orders waiting at this station.</p>
       )}
@@ -318,18 +328,15 @@ const WorkCenters: React.FC = () => {
     [detail],
   );
 
-  /** Per-station queue buckets (the drawer) and counts (the map badges). */
-  const { stationQueues, stationQueueCounts } = useMemo(() => {
+  /** Per-station queue buckets — the drawer's bubbles and the map's badges. */
+  const stationQueues = useMemo(() => {
     const queues: Record<number, QueuedWorkOrder[]> = {};
-    const counts: Record<number, number> = {};
     if (detail) {
       for (const st of detail.stations) {
-        const q = workOrdersQueuedAtStation(detail.routed, detail.orders, st.id);
-        queues[st.id] = q;
-        counts[st.id] = q.length;
+        queues[st.id] = workOrdersQueuedAtStation(detail.routed, detail.orders, st.id);
       }
     }
-    return { stationQueues: queues, stationQueueCounts: counts };
+    return queues;
   }, [detail]);
 
   /** Per-center queue counts for the list's Queue column. */
@@ -387,14 +394,13 @@ const WorkCenters: React.FC = () => {
           tools: Array.isArray(toolRows) ? toolRows : [],
         });
         // A ?station= deep link selects the station — the map node highlights
-        // and its drawer opens. The param is consumed here so a later mutation
-        // refetch can't re-open a drawer the user closed.
+        // and its drawer opens. The param STAYS: it mirrors "drawer open"
+        // (stamped on selection, stripped on close), so every Back from a WO
+        // bubble reopens it — stripping it once lost the focus on the second
+        // round-trip. A mutation refetch re-picks the same id: a no-op.
         const wanted = readStationParam();
         if (wanted != null && Array.isArray(stations) && stations.some((s) => s.id === wanted)) {
           setSelectedStationId(wanted);
-          const url = new URL(window.location.href);
-          url.searchParams.delete('station');
-          window.history.replaceState(null, '', url.toString());
         }
         // A ?tool= deep link opens the cabinet panel; the id must belong to this
         // center or the panel falls back to the tool list. Unlike ?station= the
@@ -498,9 +504,20 @@ const WorkCenters: React.FC = () => {
         .map((a: any) => ({ id: a.id as number, label: `${a.assetCode} — ${a.name}` }));
     });
 
+  /** Keep the open station's id in the URL (replaceState — no history entry)
+   *  so Back from a WO bubble lands here and the ?station= pick on load
+   *  reopens the same drawer, ring and canvas focus. */
+  const stampStationParam = (id: number | null) => {
+    const url = new URL(window.location.href);
+    if (id == null) url.searchParams.delete('station');
+    else url.searchParams.set('station', String(id));
+    window.history.replaceState(null, '', url.toString());
+  };
+
   // Clicking the floor/pane resets selection (fix 2026-12-18).
   const handleDeselect = () => {
     setSelectedStationId(null);
+    stampStationParam(null);
     closeToolCabinet();
   };
 
@@ -510,6 +527,7 @@ const WorkCenters: React.FC = () => {
   const openToolCabinet = (cabinetId: number) => {
     setSelectedStationId(cabinetId);
     setCabinetOpen(true);
+    stampStationParam(null); // the param mirrors the station drawer, not this panel
   };
 
   const closeToolCabinet = () => {
@@ -795,21 +813,20 @@ const WorkCenters: React.FC = () => {
         loading={loading}
         error={error}
         emptyMessage="No work centers yet."
-        columns={['code', 'name', 'location', 'stationCount', 'queue', 'capacity', 'is_active']}
+        columns={['code', 'name', 'location', 'stationCount', 'queue', 'is_active']}
         columnLabels={{
           code: 'Code',
           name: 'Name',
           location: 'Location',
           stationCount: 'Stations',
           queue: 'Queue',
-          capacity: 'Capacity',
           is_active: 'Active',
         }}
         items={centers}
         renderCell={(col, item) => {
           if (col === 'code') return <span className="font-medium text-[#fafafa]">{item.code}</span>;
           if (col === 'stationCount') return renderValue(item.stationCount);
-          if (col === 'queue') return renderValue(queueCounts.get(item.id) ?? 0);
+          if (col === 'queue') return <QueueBar queue={queueCounts.get(item.id) ?? 0} capacity={item.capacity} />;
           if (col === 'is_active') {
             return (
               <span className={item.is_active ? 'text-emerald-400' : 'text-[#71717a]'}>
@@ -890,13 +907,15 @@ const WorkCenters: React.FC = () => {
               stations={stations}
               selectedStationId={selectedStationId}
               draftStation={draftStation}
-              stationQueueCounts={stationQueueCounts}
+              stationQueues={stationQueues}
+              centerQueueCount={centerQueue.length}
               onCabinetClick={openToolCabinet}
               onPositionChange={(id, shape) => {
                 void handlePositionChange(id, shape);
               }}
               onStationClick={(id) => {
                 setSelectedStationId(id);
+                stampStationParam(id);
                 closeToolCabinet(); // station and cabinet panels are exclusive
               }}
               onDeselect={handleDeselect}
@@ -957,7 +976,10 @@ const WorkCenters: React.FC = () => {
               onUnassign={(assignmentId) => {
                 void unassignEquipment(assignmentId);
               }}
-              onClose={() => setSelectedStationId(null)}
+              onClose={() => {
+                setSelectedStationId(null);
+                stampStationParam(null);
+              }}
               fetchEquipment={equipmentFetch}
             />
           )}
