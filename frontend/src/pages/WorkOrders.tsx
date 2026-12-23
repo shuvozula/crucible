@@ -492,7 +492,12 @@ const WorkOrders: React.FC = () => {
               </span>
             </PanelField>
             <PanelField label="Status">
-              {WORK_ORDER_LANES.find((l) => l.key === woDetailStatus)?.label ?? woDetailStatus}
+              {/* Same bubble palette as the Assets-list status column: lane
+                  label, STATUS_COLORS shade, raw key for unknown statuses. */}
+              <LabelBubble
+                label={WORK_ORDER_LANES.find((l) => l.key === woDetailStatus)?.label ?? woDetailStatus}
+                color={STATUS_COLORS[woDetailStatus]}
+              />
             </PanelField>
             {/* Rows link to the instruction page; attach still lives on the
                 edit page (spec 2026-12-19) — the drawer never mutates. */}
