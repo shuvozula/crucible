@@ -12,8 +12,8 @@ use crate::common::{test_db, TestDb};
 mod work_stations_service_tests {
     use super::*;
     use chrono::Utc;
-    use crucible_backend::models::{work_station_assets, work_stations};
-    use crucible_backend::services::{assets_service, work_centers_service, work_stations_service};
+    use crucible_backend::models::work_stations;
+    use crucible_backend::services::{work_centers_service, work_stations_service};
     use sea_orm::{ActiveValue, IntoActiveModel};
 
     /// The first seeded work center — stations hang off a center, and the seed
@@ -118,62 +118,5 @@ mod work_stations_service_tests {
             .await
             .expect("find missing");
         assert!(missing.is_none());
-    }
-
-    #[rstest]
-    #[tokio::test]
-    async fn test_assign_and_unassign_equipment(
-        #[future]
-        #[from(test_db)]
-        test_db: TestDb,
-    ) {
-        let test_db = test_db.await;
-        let db = &test_db.db;
-        let wc_id = seeded_work_center_id(db).await;
-        let asset_id = assets_service::get_all_assets(db)
-            .await
-            .expect("fetch assets")
-            .first()
-            .expect("a seeded asset")
-            .id;
-
-        let station = work_stations_service::create_work_station(db, &station_active_model(wc_id, "WS-SVC-ASSIGN-01", "Assign Station"))
-            .await
-            .expect("create work station");
-
-        // Assign
-        let now = Utc::now().naive_utc();
-        let assignment = work_stations_service::assign_asset_to_station(
-            db,
-            &work_station_assets::ActiveModel {
-                id: ActiveValue::NotSet,
-                work_station_id: ActiveValue::Set(station.id),
-                asset_id: ActiveValue::Set(asset_id),
-                pos_x: ActiveValue::Set(None),
-                pos_y: ActiveValue::Set(None),
-                created_at: ActiveValue::Set(now),
-                updated_at: ActiveValue::Set(now),
-            },
-        )
-        .await
-        .expect("assign equipment");
-        assert_eq!(assignment.asset_id, asset_id);
-
-        // The duplicate-pair lookup finds it
-        let found = work_stations_service::find_station_asset(db, station.id, asset_id)
-            .await
-            .expect("find assignment")
-            .expect("assignment found");
-        assert_eq!(found.id, assignment.id);
-
-        // Unassign
-        let deleted = work_stations_service::unassign_asset_from_station(db, assignment.id)
-            .await
-            .expect("unassign");
-        assert!(deleted);
-        let still = work_stations_service::find_station_asset(db, station.id, asset_id)
-            .await
-            .expect("find after unassign");
-        assert!(still.is_none());
     }
 }

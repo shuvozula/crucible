@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Factory, ListTree, Package, Warehouse, ClipboardList, ShoppingCart, Kanban, Settings as SettingsIcon, TestTube, Users, Ruler, Cog, Pin, PinOff, Map, BookOpen, Wrench } from 'lucide-react';
+import { Factory, ListTree, Package, Warehouse, ClipboardList, ShoppingCart, Kanban, Settings as SettingsIcon, TestTube, Users, Ruler, Cog, Pin, PinOff, Map, BookOpen, Wrench, Hammer } from 'lucide-react';
 import { moduleNavigator } from '../../services/api';
 
 export interface MESModule {
@@ -172,6 +172,16 @@ const Sidebar: React.FC<SidebarProps> = ({ activeModule, onNavigate, isLanding =
                 >
                   <span className="w-5 h-5 shrink-0 flex items-center justify-center"><Wrench className="w-5 h-5" /></span>
                   <span className={`text-sm font-medium text-[#a1a1aa] whitespace-nowrap transition-all duration-300 delay-150 ${pinned ? 'opacity-100' : 'w-0 overflow-hidden opacity-0 group-hover:opacity-100 group-hover:w-auto group-hover:overflow-visible'}`}>Tools</span>
+                </button>
+                <button
+                  type="button"
+                  className={`relative w-[calc(100%-8px)] mx-auto flex items-center gap-3 min-h-[40px] py-1.5 pr-4 text-[#71717a] hover:bg-violet-600/10 hover:text-violet-400 cursor-pointer transition-all duration-200 rounded-lg text-left ${pinned ? 'pl-10' : 'pl-4 group-hover:pl-10'} ${
+                    activeModule === 'equipment' ? 'bg-violet-600/20 text-violet-400 shadow-[0_0_12px_rgba(139,92,246,0.15)]' : ''
+                  }`}
+                  onClick={() => goTo('equipment')}
+                >
+                  <span className="w-5 h-5 shrink-0 flex items-center justify-center"><Hammer className="w-5 h-5" /></span>
+                  <span className={`text-sm font-medium text-[#a1a1aa] whitespace-nowrap transition-all duration-300 delay-150 ${pinned ? 'opacity-100' : 'w-0 overflow-hidden opacity-0 group-hover:opacity-100 group-hover:w-auto group-hover:overflow-visible'}`}>Equipment</span>
                 </button>
               </>
             )}

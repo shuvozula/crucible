@@ -41,19 +41,11 @@ pub enum Relation {
         to = "super::work_centers::Column::Id"
     )]
     WorkCenter,
-    #[sea_orm(has_many = "super::work_station_assets::Entity")]
-    StationAssets,
 }
 
 impl Related<super::work_centers::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::WorkCenter.def()
-    }
-}
-
-impl Related<super::work_station_assets::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::StationAssets.def()
     }
 }
 

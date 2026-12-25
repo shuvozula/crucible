@@ -34,13 +34,14 @@ async fn get_tools(db: web::Data<DatabaseConnection>) -> Result<HttpResponse> {
 
 /**
 Creates a tool instance. Body: `{name, description?, work_center_id?,
-work_station_id?}` — the name find-or-creates the tool-type asset, an absent
-or null location means Unassigned, a named center shelves the tool in that
-center's first cabinet unless `work_station_id` says otherwise, and the
-serial number is generated server-side (never accepted from the client).
-Validation at the trust boundary: blank name, unknown center, and a
-`work_station_id` that is missing, not a cabinet, or in another center all
-422. The same name twice is legal — two instances of one type.
+work_station_id?, inventory_lot_id?}` — the name find-or-creates the tool-type
+asset, a named center shelves the tool in that center's first cabinet unless
+`work_station_id` says otherwise, and the serial number is generated
+server-side (never accepted from the client). Validation at the trust boundary:
+blank name, unknown center, and a `work_station_id` that is missing, not a
+cabinet, or in another center all 422 — as does a tool in no center *and* in no
+cage lot, which would be a lost item. The same name twice is legal — two
+instances of one type.
 */
 async fn create_tool(
     db: web::Data<DatabaseConnection>,
@@ -125,12 +126,49 @@ async fn create_tool(
             }
         }
     }
+    let inventory_lot_id = match data.get("inventory_lot_id") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(v) => match v.as_i64() {
+            Some(n) => Some(n as i32),
+            None => {
+                return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                    "status": "error",
+                    "message": "inventory_lot_id must be an integer",
+                })));
+            }
+        },
+    };
+    if let Some(id) = inventory_lot_id {
+        match crate::services::inventory_lot_service::get_inventory_lot_by_id(&db, id).await {
+            Ok(Some(_)) => {}
+            Ok(None) => {
+                return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                    "status": "error",
+                    "message": format!("Cage lot {id} does not exist"),
+                })));
+            }
+            Err(e) => {
+                return Ok(HttpResponse::InternalServerError().json(json!({
+                    "status": "error",
+                    "message": format!("Failed to check cage lot: {e}"),
+                })));
+            }
+        }
+    }
+    // An unassigned tool in no bin is a lost item — the registry refuses one.
+    if work_center_id.is_none() && work_station_id.is_none() && inventory_lot_id.is_none() {
+        return Ok(HttpResponse::UnprocessableEntity().json(json!({
+            "status": "error",
+            "message": "Unassigned tools must be binned in an Inventory cage lot — give the tool a work center or a cage lot",
+        })));
+    }
     match crate::services::tools_service::create_tool(
         &db,
         name,
         description,
         work_center_id,
         work_station_id,
+        inventory_lot_id,
     )
     .await
     {

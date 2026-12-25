@@ -8,9 +8,7 @@ pub fn config(cfg: &mut web::ServiceConfig) {
         .route("/api/work-stations", web::post().to(create_work_station))
         .route("/api/work-stations/{id}", web::get().to(get_work_station_by_id))
         .route("/api/work-stations/{id}", web::put().to(update_work_station))
-        .route("/api/work-stations/{id}", web::delete().to(delete_work_station))
-        .route("/api/work-stations/{id}/assets", web::post().to(assign_asset))
-        .route("/api/work-station-assets/{id}", web::delete().to(unassign_asset));
+        .route("/api/work-stations/{id}", web::delete().to(delete_work_station));
 }
 
 // ── Response helpers ────────────────────────────────────────────────────────
@@ -37,41 +35,30 @@ fn opt_str(data: &serde_json::Value, field: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-/// Reads an optional integer field; `null`/absent → `None`, a JSON number →
-/// `Some`. Rejects non-numeric values readably (a 422, not a panic).
-fn opt_i32(data: &serde_json::Value, field: &str) -> Result<Option<i32>, String> {
-    match data.get(field) {
-        None | Some(serde_json::Value::Null) => Ok(None),
-        Some(v) => v
-            .as_i64()
-            .map(|n| Some(n as i32))
-            .ok_or_else(|| format!("{field} must be an integer")),
-    }
-}
-
 /// Reads an optional boolean field (`isActive` on the wire).
 fn opt_bool(data: &serde_json::Value, field: &str) -> Option<bool> {
     data.get(field).and_then(|v| v.as_bool())
 }
 
-/// Builds one station's JSON payload, nesting its assigned equipment.
+/// Builds one station's JSON payload, nesting the equipment installed at it.
+/// Equipment is a registry row now (spec 2026-12-24), so the payload is the
+/// joined `EquipmentRow` and speaks snake_case like the rest of its lineage.
 fn station_json(
     station: &crate::models::work_stations::Model,
-    assignments: &[crate::models::work_station_assets::Model],
-    asset_code: &std::collections::HashMap<i32, String>,
-    asset_name: &std::collections::HashMap<i32, String>,
+    all_equipment: &[crate::services::equipment_service::EquipmentRow],
 ) -> serde_json::Value {
-    let equipment: Vec<serde_json::Value> = assignments
+    let equipment: Vec<serde_json::Value> = all_equipment
         .iter()
-        .filter(|a| a.work_station_id == station.id)
-        .map(|a| {
+        .filter(|e| e.equipment.work_station_id == Some(station.id))
+        .map(|e| {
             json!({
-                "id": a.id,
-                "assetId": a.asset_id,
-                "assetCode": asset_code.get(&a.asset_id).cloned().unwrap_or_default(),
-                "name": asset_name.get(&a.asset_id).cloned().unwrap_or_default(),
-                "posX": a.pos_x,
-                "posY": a.pos_y,
+                "id": e.equipment.id,
+                "asset_id": e.equipment.asset_id,
+                "asset_code": e.asset_code,
+                "asset_name": e.asset_name,
+                "serial_number": e.equipment.serial_number,
+                "pos_x": e.equipment.pos_x,
+                "pos_y": e.equipment.pos_y,
             })
         })
         .collect();
@@ -87,20 +74,6 @@ fn station_json(
         "isCabinet": station.is_cabinet,
         "equipment": equipment,
     })
-}
-
-/// Fetches the asset code/name maps used to enrich station equipment.
-async fn asset_maps(db: &DatabaseConnection) -> Result<(std::collections::HashMap<i32, String>, std::collections::HashMap<i32, String>), String> {
-    let assets = crate::services::assets_service::get_all_assets(db)
-        .await
-        .map_err(|e| format!("Failed to fetch assets: {e}"))?;
-    let mut code = std::collections::HashMap::new();
-    let mut name = std::collections::HashMap::new();
-    for a in assets {
-        code.insert(a.id, a.asset_code);
-        name.insert(a.id, a.name);
-    }
-    Ok((code, name))
 }
 
 async fn get_work_stations(
@@ -120,17 +93,13 @@ async fn get_work_stations(
         Ok(s) => s,
         Err(e) => return Ok(server_error(&format!("Failed to fetch work stations: {e}"))),
     };
-    let assignments = match crate::services::work_stations_service::get_all_station_assets(&db).await {
-        Ok(a) => a,
-        Err(e) => return Ok(server_error(&format!("Failed to fetch equipment assignments: {e}"))),
-    };
-    let (asset_code, asset_name) = match asset_maps(&db).await {
-        Ok(m) => m,
-        Err(e) => return Ok(server_error(&e)),
+    let equipment = match crate::services::equipment_service::get_all_equipment(&db).await {
+        Ok(e) => e,
+        Err(e) => return Ok(server_error(&format!("Failed to fetch equipment: {e}"))),
     };
     let data: Vec<serde_json::Value> = stations
         .iter()
-        .map(|s| station_json(s, &assignments, &asset_code, &asset_name))
+        .map(|s| station_json(s, &equipment))
         .collect();
     Ok(HttpResponse::Ok().json(json!({ "status": "success", "data": data })))
 }
@@ -139,17 +108,13 @@ async fn get_work_station_by_id(db: web::Data<DatabaseConnection>, path: web::Pa
     let db = db.into_inner();
     match crate::services::work_stations_service::get_work_station_by_id(&db, *path).await {
         Ok(Some(station)) => {
-            let assignments = match crate::services::work_stations_service::get_all_station_assets(&db).await {
-                Ok(a) => a,
-                Err(e) => return Ok(server_error(&format!("Failed to fetch equipment assignments: {e}"))),
-            };
-            let (asset_code, asset_name) = match asset_maps(&db).await {
-                Ok(m) => m,
-                Err(e) => return Ok(server_error(&e)),
+            let equipment = match crate::services::equipment_service::get_all_equipment(&db).await {
+                Ok(e) => e,
+                Err(e) => return Ok(server_error(&format!("Failed to fetch equipment: {e}"))),
             };
             Ok(HttpResponse::Ok().json(json!({
                 "status": "success",
-                "data": station_json(&station, &assignments, &asset_code, &asset_name),
+                "data": station_json(&station, &equipment),
             })))
         }
         Ok(None) => Ok(not_found("Work station not found")),
@@ -341,12 +306,6 @@ async fn update_work_station(
 
 async fn delete_work_station(db: web::Data<DatabaseConnection>, path: web::Path<i32>) -> Result<HttpResponse> {
     let db = db.into_inner();
-    // Consumed equipment returns to stock before the assignment rows cascade
-    // away with the station; a failed restore aborts the delete — losing the
-    // stock is worse than keeping the station.
-    if let Err(e) = crate::services::work_stations_service::return_equipment_to_stock(&db, *path).await {
-        return Ok(server_error(&format!("Failed to return equipment to stock: {e}")));
-    }
     match crate::services::work_stations_service::delete_work_station(&db, *path).await {
         Ok(true) => Ok(HttpResponse::Ok().json(json!({ "status": "success", "message": "Work station deleted" }))),
         Ok(false) => Ok(not_found("Work station not found")),
@@ -354,126 +313,3 @@ async fn delete_work_station(db: web::Data<DatabaseConnection>, path: web::Path<
     }
 }
 
-/// Assigns equipment (an asset) to a work station. 422 on an unknown station or
-/// asset, or a duplicate (station, asset) pair — all readable, never a 500.
-async fn assign_asset(
-    db: web::Data<DatabaseConnection>,
-    path: web::Path<i32>,
-    body: web::Json<serde_json::Value>,
-) -> Result<HttpResponse> {
-    use crate::models::work_station_assets::ActiveModel;
-    use sea_orm::ActiveValue;
-
-    let db = db.into_inner();
-    let data = body.into_inner();
-    // The station is the path parameter (spec §4); the body carries only the
-    // asset and its optional offset inside the station.
-    let work_station_id = *path;
-    let asset_id = match data.get("assetId").and_then(|v| v.as_i64()) {
-        Some(id) => id as i32,
-        None => return Ok(unprocessable("assetId is required")),
-    };
-
-    match crate::services::work_stations_service::get_work_station_by_id(&db, work_station_id).await {
-        Ok(Some(_)) => {}
-        Ok(None) => return Ok(unprocessable(&format!("Work station {work_station_id} does not exist"))),
-        Err(e) => return Ok(server_error(&format!("Failed to fetch work station: {e}"))),
-    }
-    let asset = match crate::services::assets_service::get_asset_by_id(&db, asset_id).await {
-        Ok(Some(a)) => a,
-        Ok(None) => return Ok(unprocessable(&format!("Asset {asset_id} does not exist"))),
-        Err(e) => return Ok(server_error(&format!("Failed to fetch asset: {e}"))),
-    };
-    match crate::services::work_stations_service::find_station_asset(&db, work_station_id, asset_id).await {
-        Ok(Some(_)) => return Ok(unprocessable("That equipment is already assigned to this work station")),
-        Ok(None) => {}
-        Err(e) => return Ok(server_error(&format!("Failed to check assignment: {e}"))),
-    }
-    // Equipment installed at a station is consumed stock (note 2026-12-18): the
-    // aggregate inventory quantity drops by one on assign and returns on
-    // unassign, so pickers only ever offer units still on hand.
-    let stock = if asset.is_equipment {
-        match crate::services::inventory_service::find_inventory_for_asset(&db, asset_id).await {
-            Ok(Some(row)) if row.quantity >= 1 => Some(row),
-            Ok(_) => {
-                return Ok(unprocessable(&format!(
-                    "Asset {asset_id} has no inventory on hand — equipment is consumed while installed at a work station"
-                )))
-            }
-            Err(e) => return Ok(server_error(&format!("Failed to check inventory: {e}"))),
-        }
-    } else {
-        None
-    };
-
-    let (pos_x, pos_y) = match (opt_i32(&data, "posX"), opt_i32(&data, "posY")) {
-        (Ok(x), Ok(y)) => (x, y),
-        (Err(e), _) | (_, Err(e)) => return Ok(unprocessable(&e)),
-    };
-
-    let now = Utc::now().naive_utc();
-    let active_model = ActiveModel {
-        id: ActiveValue::NotSet,
-        work_station_id: ActiveValue::Set(work_station_id),
-        asset_id: ActiveValue::Set(asset_id),
-        pos_x: ActiveValue::Set(pos_x),
-        pos_y: ActiveValue::Set(pos_y),
-        created_at: ActiveValue::Set(now),
-        updated_at: ActiveValue::Set(now),
-    };
-    match crate::services::work_stations_service::assign_asset_to_station(&db, &active_model).await {
-        Ok(row) => {
-            if let Some(inv) = stock {
-                if let Err(e) = crate::services::inventory_service::update_inventory_counts(
-                    &db,
-                    inv.id,
-                    inv.quantity - 1,
-                    inv.quantity_allocated,
-                )
-                .await
-                {
-                    // The assignment row is already written — hand the stock back
-                    // so the two never disagree.
-                    let _ = crate::services::work_stations_service::unassign_asset_from_station(&db, row.id).await;
-                    return Ok(server_error(&format!("Failed to consume inventory: {e}")));
-                }
-            }
-            Ok(HttpResponse::Created().json(json!({ "status": "success", "data": row })))
-        }
-        Err(e) => Ok(server_error(&format!("Failed to assign equipment: {e}"))),
-    }
-}
-
-async fn unassign_asset(db: web::Data<DatabaseConnection>, path: web::Path<i32>) -> Result<HttpResponse> {
-    let db = db.into_inner();
-    // The asset is needed before the delete: consumed equipment returns to stock.
-    let assignment = match crate::services::work_stations_service::get_station_asset_by_id(&db, *path).await {
-        Ok(Some(row)) => row,
-        Ok(None) => return Ok(not_found("Assignment not found")),
-        Err(e) => return Ok(server_error(&format!("Failed to fetch assignment: {e}"))),
-    };
-    match crate::services::work_stations_service::unassign_asset_from_station(&db, *path).await {
-        Ok(true) => {
-            // Best effort: the assignment is gone either way — a failed restore
-            // leaves stock one short rather than failing the unassign.
-            if let Ok(Some(asset)) = crate::services::assets_service::get_asset_by_id(&db, assignment.asset_id).await {
-                if asset.is_equipment {
-                    if let Ok(Some(inv)) =
-                        crate::services::inventory_service::find_inventory_for_asset(&db, assignment.asset_id).await
-                    {
-                        let _ = crate::services::inventory_service::update_inventory_counts(
-                            &db,
-                            inv.id,
-                            inv.quantity + 1,
-                            inv.quantity_allocated,
-                        )
-                        .await;
-                    }
-                }
-            }
-            Ok(HttpResponse::Ok().json(json!({ "status": "success", "message": "Equipment unassigned" })))
-        }
-        Ok(false) => Ok(not_found("Assignment not found")),
-        Err(e) => Ok(server_error(&format!("Failed to unassign equipment: {e}"))),
-    }
-}

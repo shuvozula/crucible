@@ -6,6 +6,7 @@ import SideDrawer, { PanelField } from '../components/SideDrawer';
 import { formatAuditTimestamp } from '../utils/relativeTime';
 import { toolDestination } from '../utils/workInstructionRouting';
 import { useDialog } from '../components/dialog';
+import type { InventoryLot } from '../types';
 
 /**
  * Tools registry (Settings → Tools, spec 2026-12-20). Grouped accordion over
@@ -28,6 +29,9 @@ interface ToolRow {
   description?: string | null;
   /** The center this instance sits in; null/absent = Unassigned. */
   work_center_id?: number | null;
+  /** The cage lot an unshelved tool is binned in. Absent for a tool in a
+   *  cabinet — every seeded tool is shelved, so this never renders today. */
+  lot_number?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -65,12 +69,17 @@ const Tools: React.FC = () => {
   const { openDialog } = useDialog();
   const [tools, setTools] = useState<ToolRow[]>([]);
   const [centers, setCenters] = useState<CenterRow[]>([]);
+  /** Cage lots — a tool in no cabinet has to name the bin it stands in. */
+  const [cageLots, setCageLots] = useState<InventoryLot[]>([]);
   const [toolId, setToolId] = useState<number | null>(readToolId);
   const [expandedType, setExpandedType] = useState<number | null>(readTypeParam);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   /** Bumped after a create — the list loads once, so a new row needs a refetch. */
   const [refreshKey, setRefreshKey] = useState(0);
+  /** Client-side: the whole registry is already in memory, so no debounce and
+   *  no refetch — DataPage debounces only because it can hand the query back. */
+  const [searchQ, setSearchQ] = useState('');
 
   // Route sync — back/forward and moduleNavigator navigation (WorkOrders precedent).
   useEffect(() => {
@@ -85,13 +94,18 @@ const Tools: React.FC = () => {
 
   useEffect(() => {
     let cancelled = false;
-    // Centers back the Location select; a failed centers fetch degrades it to
-    // Unassigned-only, so the tools themselves still load.
-    Promise.all([api.tools.getAll(), api.workCenters.getAll().catch(() => [])])
-      .then(([rows, centerRows]) => {
+    // Centers back the Location select and cage lots the bin picker; a failed
+    // fetch degrades that field to empty, so the tools themselves still load.
+    Promise.all([
+      api.tools.getAll(),
+      api.workCenters.getAll().catch(() => []),
+      api.inventoryLots.getAll().catch(() => []),
+    ])
+      .then(([rows, centerRows, lotRows]) => {
         if (cancelled) return;
         setTools(Array.isArray(rows) ? (rows as ToolRow[]) : []);
         setCenters(Array.isArray(centerRows) ? (centerRows as CenterRow[]) : []);
+        setCageLots(Array.isArray(lotRows) ? (lotRows as InventoryLot[]) : []);
       })
       .catch((e) => {
         if (!cancelled) setError(e instanceof Error ? e.message : 'Failed to load tools');
@@ -104,6 +118,8 @@ const Tools: React.FC = () => {
     };
   }, [refreshKey]);
 
+  // Unfiltered on purpose: `/tools/{id}` must still open its drawer under an
+  // active search, the same way /inventory/{id} resolves against `items`.
   const tool = toolId != null ? (tools.find((t) => t.id === toolId) ?? null) : null;
   const audit = tool ? formatAuditTimestamp(tool.created_at, tool.updated_at) : null;
 
@@ -111,16 +127,26 @@ const Tools: React.FC = () => {
   // around the drawer); with no drawer open, the user's last toggle wins.
   const expandedAssetId = tool ? tool.asset_id : expandedType;
 
+  /** Rows the query matches. The type name rides on every instance, so typing a
+   *  type keeps its whole group and typing a serial narrows to that one machine.
+   *  A group whose instances all miss simply drops out of the list. */
+  const visible = useMemo(() => {
+    const q = searchQ.trim().toLowerCase();
+    return q
+      ? tools.filter((t) => `${t.asset_name} ${t.serial_number}`.toLowerCase().includes(q))
+      : tools;
+  }, [tools, searchQ]);
+
   /** One group per tool type; instances keep the endpoint's name-then-SN order. */
   const groups = useMemo(() => {
     const byType = new Map<number, { asset_id: number; asset_name: string; items: ToolRow[] }>();
-    for (const t of tools) {
+    for (const t of visible) {
       const g = byType.get(t.asset_id) ?? { asset_id: t.asset_id, asset_name: t.asset_name, items: [] };
       g.items.push(t);
       byType.set(t.asset_id, g);
     }
     return [...byType.values()].sort((a, b) => a.asset_name.localeCompare(b.asset_name));
-  }, [tools]);
+  }, [visible]);
 
   /** The instance's home: the cabinet, Unassigned, or (stale id) a bare reference. */
   const locationOf = (t: ToolRow): string => {
@@ -142,7 +168,7 @@ const Tools: React.FC = () => {
 
   // New-Tool dialog — mutable form state read on confirm (WorkCenters precedent).
   const openNewTool = () => {
-    const f = { name: '', description: '', work_center_id: '' };
+    const f = { name: '', description: '', work_center_id: '', inventory_lot_id: '' };
     openDialog({
       type: 'custom',
       title: 'New Tool',
@@ -188,6 +214,29 @@ const Tools: React.FC = () => {
               ))}
             </select>
           </div>
+          <div>
+            <label className={labelClass}>Cage lot</label>
+            <select
+              className={inputClass}
+              defaultValue=""
+              onChange={(e) => {
+                f.inventory_lot_id = e.target.value;
+              }}
+            >
+              <option value="">Not binned</option>
+              {cageLots.map((l) => (
+                <option key={l.id} value={String(l.id)}>
+                  {l.cage_code ? `${l.cage_code} · ${l.lot_number}` : l.lot_number}
+                </option>
+              ))}
+            </select>
+            {/* Location and bin are alternatives: a tool sits in one place.
+                Picking neither is a lost item, which the API refuses with a 422
+                the banner below already surfaces. */}
+            <p className="mt-1 text-xs text-[#71717a]">
+              An unassigned tool must be binned — pick a location or a cage lot.
+            </p>
+          </div>
         </div>
       ),
     })
@@ -197,6 +246,7 @@ const Tools: React.FC = () => {
             name: f.name.trim(),
             ...(f.description.trim() ? { description: f.description.trim() } : {}),
             ...(f.work_center_id ? { work_center_id: Number(f.work_center_id) } : {}),
+            ...(f.inventory_lot_id ? { inventory_lot_id: Number(f.inventory_lot_id) } : {}),
           });
           setRefreshKey((k) => k + 1);
         } catch (e) {
@@ -221,12 +271,25 @@ const Tools: React.FC = () => {
           New Tool
         </button>
       </div>
+      {/* Same box and placement DataPage renders, so the page reads like the
+          table pages it sits beside. */}
+      <div className="mb-4 max-w-sm">
+        <input
+          type="text"
+          value={searchQ}
+          onChange={(e) => setSearchQ(e.target.value)}
+          placeholder="Search by tool type or serial number…"
+          className={inputClass}
+        />
+      </div>
       {loading ? (
         <p className="py-6 text-center text-sm text-[#71717a]">Loading tools…</p>
       ) : error ? (
         <p className="rounded-md border border-dashed border-[#3f3f46] px-4 py-6 text-center text-sm text-red-400">{error}</p>
       ) : groups.length === 0 ? (
-        <p className="rounded-md border border-dashed border-[#3f3f46] px-4 py-6 text-center text-sm text-[#71717a]">No tools in the registry yet.</p>
+        <p className="rounded-md border border-dashed border-[#3f3f46] px-4 py-6 text-center text-sm text-[#71717a]">
+          {searchQ.trim() ? 'No tools match your search.' : 'No tools in the registry yet.'}
+        </p>
       ) : (
         <div className="space-y-2">
           {groups.map((g) => {
@@ -313,6 +376,12 @@ const Tools: React.FC = () => {
                 locationOf(tool)
               )}
             </PanelField>
+            {/* Unshelved means binned, not missing — say which bin (m042). */}
+            {tool.lot_number && (
+              <PanelField label="Cage lot">
+                <span className="font-mono text-[#e4e4e7]">{tool.lot_number}</span>
+              </PanelField>
+            )}
             <PanelField label="Description">{tool.description ?? '—'}</PanelField>
             <PanelField label="Registry ID">#{tool.id}</PanelField>
             {audit && <PanelField label="Audit">{audit}</PanelField>}

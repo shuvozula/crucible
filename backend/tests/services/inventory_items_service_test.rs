@@ -135,7 +135,15 @@ mod inventory_items_service_tests {
         assert_eq!(updated.expiration_date, Some(midnight("2028-06-01")));
 
         // ── list ──────────────────────────────────────────────────────────
-        let all = inventory_items_service::get_all_inventory_items(db).await.expect("Failed to list");
+        // The service joins the asset in so the API can label a row in one
+        // round trip; this test asserts on the lot rows only, so the joined
+        // half is dropped here rather than at each of the assertions below.
+        let all: Vec<_> = inventory_items_service::get_all_inventory_items(db)
+            .await
+            .expect("Failed to list")
+            .into_iter()
+            .map(|(lot, _)| lot)
+            .collect();
         assert!(all.iter().any(|r| r.id == row.id));
 
         // ── delete ────────────────────────────────────────────────────────
@@ -165,7 +173,13 @@ mod inventory_items_service_tests {
         let test_db = test_db.await;
         let db = &test_db.db;
 
-        let lots = inventory_items_service::get_all_inventory_items(db).await.expect("Failed to list seeded lots");
+        // Asset half dropped — see the comment in the CRUD test above.
+        let lots: Vec<_> = inventory_items_service::get_all_inventory_items(db)
+            .await
+            .expect("Failed to list seeded lots")
+            .into_iter()
+            .map(|(lot, _)| lot)
+            .collect();
         let seeded = assets_service::get_all_assets(db).await.expect("Failed to list seeded assets");
         let stock = crucible_backend::services::inventory_service::get_all_inventory(db)
             .await
@@ -182,14 +196,25 @@ mod inventory_items_service_tests {
             .filter(|a| a.asset_code.as_str() >= "ASSET-087" && a.asset_code.as_str() <= "ASSET-117")
             .map(|a| a.id)
             .collect();
-        let binned: Vec<_> = lots.iter().filter(|l| !equipment_ids.contains(&l.asset_id)).collect();
+        // d037's tooling types join the exclusion for the same reason: a tool is
+        // a registered instance shelved in a work-center cabinet, not
+        // bin-controlled shelf stock.
+        let tooling_ids: std::collections::HashSet<i32> = seeded
+            .iter()
+            .filter(|a| a.category.as_deref() == Some("Tooling"))
+            .map(|a| a.id)
+            .collect();
+        let binned: Vec<_> = lots
+            .iter()
+            .filter(|l| !equipment_ids.contains(&l.asset_id) && !tooling_ids.contains(&l.asset_id))
+            .collect();
 
         assert_eq!(binned.len(), 41, "35 stocked assets: 30 ×1, ASSET-019/022/024/028 ×2, ASSET-030 ×3");
 
         // Every bin-controlled lot belongs to an asset, and to one that is
-        // stocked. Equipment ledger rows are deliberately absent from `stock`
-        // with quantity > 0 — they are installed at a station (consumed, round
-        // 3) and seed_invariant_test proves that half.
+        // stocked. Equipment ledger rows are deliberately unbinned — a machine
+        // is a registered instance, not shelf stock — but their aggregate still
+        // stands at d029's qty 1, so they satisfy the loop below regardless.
         for lot in &binned {
             assert!(seeded.iter().any(|a| a.id == lot.asset_id), "lot {} names an unknown asset", lot.id);
             assert!(
@@ -231,7 +256,16 @@ mod inventory_items_service_tests {
         assert!(lots.iter().all(|l| l.manufacture_date.is_some()));
         assert!(lots.iter().all(|l| l.expiration_date.is_none()));
         assert!(lots.iter().all(|l| l.parent_work_order_id.is_none()), "d015 seeds no work orders to point at");
-        assert!(lots.iter().all(|l| l.quantity_allocated == 0), "nothing reserves stock until work orders exist");
+        // Shelf stock reserves nothing — nothing writes a work-order reservation
+        // yet. The placed registries are the exception: d029 and d037 commit each
+        // equipment/tooling unit to the station it stands at, and no row of
+        // either is binned.
+        assert!(
+            lots.iter()
+                .filter(|l| l.quantity_allocated != 0)
+                .all(|l| l.inventory_lot_id.is_none()),
+            "only an unbinned, placed instance carries a reservation"
+        );
 
         // d022 seeds the cage catalog: 4 cages + 12 bins. A bin holds several
         // part numbers — `inventory_lots` carries no `asset_id` and
@@ -239,8 +273,8 @@ mod inventory_items_service_tests {
         // code**, not by the item's own lot number.
         let cages = cage_service::get_all_cages(db).await.expect("Failed to list seeded cages");
         let cage_lots = inventory_lot_service::get_all_inventory_lots(db).await.expect("Failed to list seeded cage lots");
-        assert_eq!(cages.len(), 4, "CAGE-A1 structures, CAGE-A2 avionics, CAGE-B1 engine, CAGE-C1 compute");
-        assert_eq!(cage_lots.len(), 12, "bins, not one tray per part");
+        assert_eq!(cages.len(), 5, "CAGE-A1 structures, CAGE-A2 avionics, CAGE-B1 engine, CAGE-C1 compute, CAGE-D1 staging");
+        assert_eq!(cage_lots.len(), 13, "bins, not one tray per part");
         for cl in &cage_lots {
             assert!(cages.iter().any(|c| c.id == cl.cage_id), "cage lot {} names an unknown cage", cl.id);
         }
@@ -276,10 +310,14 @@ mod inventory_items_service_tests {
         );
 
         // The point of the 2026-12-14 reshape: bins are shared across part
-        // numbers, not one tray per part. 41 records over 12 bins, and each bin
-        // holds stock from more than one asset — a bin of M6 bolts alone would
-        // mean the reshape did not happen.
-        for cl in &cage_lots {
+        // numbers, not one tray per part. 41 records over the 12 stock bins, and
+        // each holds stock from more than one asset — a bin of M6 bolts alone
+        // would mean the reshape did not happen.
+        //
+        // LOT-EQP-01 is exempt: it bins unplaced *machines* (d041's six spares,
+        // via equipment.inventory_lot_id — m20261224_042), so no ledger row
+        // points at it and the multi-asset test cannot apply.
+        for cl in cage_lots.iter().filter(|cl| cl.lot_number != "LOT-EQP-01") {
             let in_bin: Vec<_> = lots.iter().filter(|l| l.inventory_lot_id == Some(cl.id)).collect();
             assert!(
                 in_bin.iter().map(|l| l.asset_id).collect::<std::collections::HashSet<_>>().len() > 1,

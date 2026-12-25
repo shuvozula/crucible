@@ -28,6 +28,19 @@ interface StockRow {
   updated_at: string;
 }
 
+/** Where a lot's committed unit physically stands, resolved by the backend out
+ *  of the `equipment` and `tools` registries. Null when nothing holds it —
+ *  unbinned, or binned in a cage. `kind` picks the deep-link param. */
+interface Allocation {
+  kind: 'equipment' | 'tool';
+  instance_id: number;
+  work_center_id: number;
+  /** The bay inside the center. Null only for a machine placed at a center with
+   *  no station, which the seed never does. */
+  work_station_id: number | null;
+  location: string;
+}
+
 /** One row of `GET /api/inventory-items`: a lot, pallet, reel or bin. */
 interface LotRow {
   id: number;
@@ -43,6 +56,8 @@ interface LotRow {
   parent_work_order_id: number | null;
   /** The cage lot this stock sits in, if assigned. */
   inventory_lot_id: number | null;
+  /** The machine or tool the committed unit is installed at, if any. */
+  allocated_to: Allocation | null;
 }
 
 /** Add form only — the detail view's Edit button owns updates. */
@@ -70,12 +85,14 @@ const COLUMN_LABELS: Record<string, string> = {
 };
 
 /** The Lots & Containers panel's columns. `cage_lot` is not a served field —
- *  it is resolved from the cage-lot catalog, so it needs a `renderCell` and a
- *  `sortValue`; the rest fall through to DataPage's default cell. */
-const LOT_COLUMNS = ['cage_lot', 'license_plate_number', 'serial_number', 'supplier_lot_number', 'quantity', 'quantity_allocated', 'manufacture_date', 'expiration_date', 'parent_work_order_id'];
+ *  it is resolved from the cage-lot catalog — and `allocated_to` is a served
+ *  object, so both need a `renderCell` and a `sortValue`; the rest fall through
+ *  to DataPage's default cell. */
+const LOT_COLUMNS = ['cage_lot', 'allocated_to', 'license_plate_number', 'serial_number', 'supplier_lot_number', 'quantity', 'quantity_allocated', 'manufacture_date', 'expiration_date', 'parent_work_order_id'];
 
 const LOT_COLUMN_LABELS: Record<string, string> = {
   cage_lot: 'Cage Lot',
+  allocated_to: 'Allocated To',
   license_plate_number: 'License Plate',
   serial_number: 'Serial',
   supplier_lot_number: 'Supplier Lot',
@@ -85,6 +102,28 @@ const LOT_COLUMN_LABELS: Record<string, string> = {
   expiration_date: 'Expires',
   parent_work_order_id: 'Work Order',
 };
+
+/** Where the link lands. A tool's `?tool=` opens its cabinet panel, which works
+ *  out its own bay; a machine's chip only lights inside the drawer the station
+ *  opens, so equipment names the station as well. */
+const allocationHref = (a: Allocation): string =>
+  a.kind === 'tool'
+    ? `/work-centers/${a.work_center_id}?tool=${a.instance_id}`
+    : `/work-centers/${a.work_center_id}?station=${a.work_station_id}&equipment=${a.instance_id}`;
+
+/** The lot's committed unit as a link into the work-center map. Returns a node,
+ *  so it must not pass through `renderValue`, which stringifies its arg. */
+const allocationLink = (a: Allocation | null): React.ReactNode =>
+  a == null ? <span className="text-[#52525b]">—</span> : (
+    <button
+      type="button"
+      onClick={() => moduleNavigator.navigateTo(allocationHref(a))}
+      className="text-left text-violet-400 hover:text-violet-300 transition-colors duration-150"
+      title={`Open ${a.location} in the work-center map`}
+    >
+      {a.location}
+    </button>
+  );
 
 /** `/inventory/{id}` — App switches on the first path segment only, so this page
  *  owns the sub-path, exactly as Assets owns `/asset/{id}`. */
@@ -577,6 +616,7 @@ const InventoryDetail: React.FC<{
    *  to DataPage's default cell, so the plain strings and counts need no entry. */
   const renderLotCell = (col: string, l: LotRow): React.ReactNode => {
     if (col === 'cage_lot') return renderValue(cageLotLabel(l.inventory_lot_id));
+    if (col === 'allocated_to') return allocationLink(l.allocated_to);
     if (col === 'manufacture_date') return renderValue(dayOnly(l.manufacture_date));
     if (col === 'expiration_date') return renderValue(dayOnly(l.expiration_date));
     if (col === 'parent_work_order_id') return renderValue(l.parent_work_order_id);
@@ -724,7 +764,13 @@ const InventoryDetail: React.FC<{
             columnLabels={LOT_COLUMN_LABELS}
             items={lots}
             renderCell={renderLotCell}
-            sortValue={(l: LotRow, col: string) => (col === 'cage_lot' ? cageLotLabel(l.inventory_lot_id) : undefined)}
+            // Both of these are resolved objects, not served scalars, so the raw
+            // field is no basis for order — sort on the text the cell shows.
+            sortValue={(l: LotRow, col: string) => {
+              if (col === 'cage_lot') return cageLotLabel(l.inventory_lot_id);
+              if (col === 'allocated_to') return l.allocated_to?.location ?? null;
+              return undefined;
+            }}
             // A row whose lot is assigned deep-links to its spot on the cage
             // floor plan; an unassigned row has no location to show. Mutations
             // stay behind Edit.
@@ -1024,6 +1070,7 @@ const LotItem: React.FC<{
             </button>
           </DetailRow>
           <DetailRow label="Cage Lot">{renderValue(cageLotLabel(lot.inventory_lot_id))}</DetailRow>
+          <DetailRow label="Allocated To">{allocationLink(lot.allocated_to)}</DetailRow>
           <DetailRow label="License Plate">{renderValue(lot.license_plate_number)}</DetailRow>
           <DetailRow label="Serial Number">{renderValue(lot.serial_number)}</DetailRow>
           <DetailRow label="Supplier Lot">{renderValue(lot.supplier_lot_number)}</DetailRow>

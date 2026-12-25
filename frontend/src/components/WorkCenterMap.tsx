@@ -21,7 +21,9 @@ interface StationNodeData extends Record<string, unknown> {
   code: string;
   name: string;
   kind: string;
-  equipment: { assetCode: string; name: string }[];
+  /** Chip text is the machine *type* name only — the drawer carries the serial.
+   *  `highlighted` = the `?equipment=` deep-link pick (spec 2026-12-24). */
+  equipment: { id: number; name: string; highlighted: boolean }[];
   selected: boolean;
   /** Raw absolute ring `[[x,y],…]` — drag translates it, render normalizes it. */
   shape: number[][];
@@ -173,10 +175,15 @@ const StationNode = ({ data }: NodeProps) => {
           <div className="mt-1 flex min-h-0 flex-wrap gap-1 overflow-hidden">
             {equipment.map((eq) => (
               <span
-                key={`${eq.assetCode}-${eq.name}`}
-                className="max-w-full truncate rounded border border-[#3f3f46] bg-[#18181b] px-1.5 py-0.5 text-[15px] text-[#a1a1aa]"
+                key={eq.id}
+                title={eq.highlighted ? 'The machine this page opened' : undefined}
+                className={`max-w-full truncate rounded border px-1.5 py-0.5 text-[15px] ${
+                  eq.highlighted
+                    ? 'border-violet-500 bg-violet-500/20 text-[#fafafa] ring-1 ring-violet-500/50'
+                    : 'border-[#3f3f46] bg-[#18181b] text-[#a1a1aa]'
+                }`}
               >
-                {eq.assetCode} · {eq.name}
+                {eq.name}
               </span>
             ))}
           </div>
@@ -233,6 +240,8 @@ function buildNodes(
   center: WorkCenter,
   stations: WorkStation[],
   selectedStationId: number | null,
+  /** The `?equipment=` deep-link pick — highlights one machine's chip. */
+  selectedEquipmentId: number | null,
   draft: { x: number; y: number } | null,
   stationQueues?: Record<number, QueuedWorkOrder[]>,
   centerQueueCount?: number,
@@ -261,7 +270,15 @@ function buildNodes(
         code: st.code,
         name: st.name,
         kind: st.kind,
-        equipment: (st.equipment ?? []).map((eq) => ({ assetCode: eq.assetCode, name: eq.name })),
+        // Node data stays camelCase; only the source shape moved (spec 2026-12-24).
+        // `id` rides along so two instances of one machine type at the same
+        // station keep distinct React keys — and so the `?equipment=` deep link
+        // can light up the one machine it named.
+        equipment: (st.equipment ?? []).map((eq) => ({
+          id: eq.id,
+          name: eq.asset_name,
+          highlighted: eq.id === selectedEquipmentId,
+        })),
         selected: st.id === selectedStationId,
         shape: st.shape,
         queueCount: stationQueues?.[st.id]?.length ?? 0,
@@ -297,6 +314,9 @@ interface WorkCenterMapProps {
   center: WorkCenter;
   stations: WorkStation[];
   selectedStationId?: number | null;
+  /** The `?equipment=` deep-link pick (spec 2026-12-24): lights up that one
+   *  machine's chip inside its station box. */
+  selectedEquipmentId?: number | null;
   /** Drag ended — the station's whole ring translated to its new position. */
   onPositionChange?: (stationId: number, shape: number[][]) => void;
   onStationClick?: (stationId: number) => void;
@@ -319,6 +339,7 @@ const WorkCenterMap: React.FC<WorkCenterMapProps> = ({
   center,
   stations,
   selectedStationId = null,
+  selectedEquipmentId = null,
   onPositionChange,
   onStationClick,
   onDeselect,
@@ -335,6 +356,7 @@ const WorkCenterMap: React.FC<WorkCenterMapProps> = ({
       center,
       stations,
       selectedStationId,
+      selectedEquipmentId,
       draftStation,
       stationQueues,
       centerQueueCount,
@@ -351,6 +373,7 @@ const WorkCenterMap: React.FC<WorkCenterMapProps> = ({
         center,
         stations,
         selectedStationId,
+        selectedEquipmentId,
         draftStation,
         stationQueues,
         centerQueueCount,
@@ -360,6 +383,7 @@ const WorkCenterMap: React.FC<WorkCenterMapProps> = ({
     center,
     stations,
     selectedStationId,
+    selectedEquipmentId,
     draftStation,
     stationQueues,
     centerQueueCount,

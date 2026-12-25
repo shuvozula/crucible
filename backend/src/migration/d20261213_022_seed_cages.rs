@@ -2,7 +2,7 @@
 /// folded into the full-rocket dataset effort so the cage-lot numbers stay
 /// coherent with the planted ledger.
 ///
-/// Four cages + twelve bins — **bins, not per-part trays**. A cage lot is a
+/// Five cages + thirteen bins — **bins, not per-part trays**. A cage lot is a
 /// physical container with no `asset_id` of its own (`inventory_lots` carries
 /// only `cage_id` + `lot_number`), and `m20261214_024` dropped the unique index
 /// on `inventory_items.inventory_lot_id`, so any number of lot records — for
@@ -30,21 +30,24 @@ use crate::migration::exec_raw_sql;
 #[derive(DeriveMigrationName)]
 pub struct Migration;
 
-/// `(code, name)` — four cages, grouped so everything in a cage belongs
+/// `(code, name)` — five cages, grouped so everything in a cage belongs
 /// together: A1 takes all structural stock (fasteners, sheet, bar), A2 the
 /// ESD-controlled electronics, B1 the in-house engine's hardware plus the
-/// big-ticket buys, C1 the compute and panel gear.
+/// big-ticket buys, C1 the compute and panel gear, D1 the machines that are not
+/// standing at a station.
 const CAGES: &[(&str, &str)] = &[
     ("CAGE-A1", "Structures — fasteners, sheet & bar stock"),
     ("CAGE-A2", "Avionics & electro-mechanical — ESD-controlled"),
     ("CAGE-B1", "Engine hardware & heavy structures"),
     ("CAGE-C1", "Compute, networking & panel control"),
+    ("CAGE-D1", "Equipment staging — unplaced machines & tools"),
 ];
 
-/// `(cage code, bin number)` — the twelve bins. Each holds several part numbers;
-/// the trailing comment lists the assets that land in it, which is exactly what
-/// `d20261214_025`'s `BIN_MAP` mirrors (35 assets across 12 bins). Grouped by
-/// cage: A1 ×4, A2 ×3, B1 ×3, C1 ×2.
+/// `(cage code, bin number)` — the thirteen bins. Each holds several part
+/// numbers; the trailing comment lists the assets that land in it, which is
+/// exactly what `d20261214_025`'s `BIN_MAP` mirrors (35 assets across the 12
+/// stock bins — LOT-EQP-01 is not in that map, it holds machines, not ledger
+/// rows). Grouped by cage: A1 ×4, A2 ×3, B1 ×3, C1 ×2, D1 ×1.
 const CAGE_LOTS: &[(&str, &str)] = &[
     // ── CAGE-A1 — structures: fasteners, sheet & bar stock ──
     ("CAGE-A1", "LOT-FAST-01"),  // 022 Hex Bolt M6 · 023 Counterscrew M4 · 024 Stage Separation Nut · 026 Fairing Hinge Pin
@@ -65,6 +68,12 @@ const CAGE_LOTS: &[(&str, &str)] = &[
     // ── CAGE-C1 — compute, networking & panel control ──
     ("CAGE-C1", "LOT-IT-01"),    // 045 Rack Server 2U · 039 24-Port Network Switch
     ("CAGE-C1", "LOT-PANEL-01"), // 040 Industrial Floor PC (HMI) · 041 Industrial PLC · 043 E-Stop Button Module
+
+    // ── CAGE-D1 — staging: what is not standing at a station ──
+    // Equipment/tool *instances*, binned by `equipment.inventory_lot_id` /
+    // `tools.inventory_lot_id` (m20261224_042). No `inventory_items` row points
+    // here: d041's six unplaced spares do.
+    ("CAGE-D1", "LOT-EQP-01"),   // d041's unplaced spares — 087 · 088 · 089 · 094 · 100 · 116
 ];
 
 fn cage_values() -> String {

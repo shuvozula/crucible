@@ -21,5 +21,5 @@ pub mod inventory_items;
 pub mod cages;
 pub mod inventory_lots;
 pub mod work_stations;
-pub mod work_station_assets;
 pub mod tools;
+pub mod equipment;

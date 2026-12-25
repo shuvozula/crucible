@@ -120,8 +120,12 @@ async fn get_inventory_lot_items(db: web::Data<DatabaseConnection>, path: web::P
     }
     match crate::services::inventory_items_service::find_inventory_items_for_lot(&db, *path).await {
         Ok(rows) => {
-            let map = crate::api::inventory_items::asset_map(&db).await;
-            let data: Vec<Value> = rows.iter().map(|r| crate::api::inventory_items::to_json(r, &map)).collect();
+            let asset_ids: Vec<i32> = rows.iter().map(|(r, _)| r.asset_id).collect();
+            let alloc = crate::api::inventory_items::allocation_map(&db, &asset_ids).await;
+            let data: Vec<Value> = rows
+                .iter()
+                .map(|(r, a)| crate::api::inventory_items::to_json(r, a.as_ref(), &alloc))
+                .collect();
             Ok(HttpResponse::Ok().json(json!({ "status": "success", "data": data })))
         }
         Err(e) => Ok(server_error(&format!("Failed to fetch items for cage lot: {e}"))),

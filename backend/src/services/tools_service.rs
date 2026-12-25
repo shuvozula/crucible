@@ -1,6 +1,7 @@
 use crate::models::assets::{
     ActiveModel as AssetActiveModel, Column as AssetColumn, Entity as Asset,
 };
+use crate::models::inventory_lots::Entity as InventoryLot;
 use crate::models::tools::{ActiveModel, Column, Entity as Tool, Model as ToolModel};
 use crate::models::unit_of_measures::{Column as UomColumn, Entity as Uom};
 use crate::models::work_stations::{Column as StationColumn, Entity as Station};
@@ -14,6 +15,10 @@ pub struct ToolRow {
     #[serde(flatten)]
     pub tool: ToolModel,
     pub asset_name: String,
+    /// The bin an unshelved tool is stored in, resolved from
+    /// `tools.inventory_lot_id`. `None` for a tool in a cabinet and for one that
+    /// was never binned — every seeded tool is shelved, so this is always None.
+    pub lot_number: Option<String>,
 }
 
 /**
@@ -35,15 +40,17 @@ there is no per-id getter — the registry is small and fetched whole.
 pub async fn get_all_tools(db: &DatabaseConnection) -> Result<Vec<ToolRow>, DbErr> {
     let rows = Tool::find()
         .find_also_related(Asset)
+        .find_also_related(InventoryLot)
         .order_by(AssetColumn::Name, Order::Asc)
         .order_by(Column::SerialNumber, Order::Asc)
         .all(db)
         .await?;
     Ok(rows
         .into_iter()
-        .map(|(tool, asset)| ToolRow {
+        .map(|(tool, asset, lot)| ToolRow {
             tool,
             asset_name: asset.map(|a| a.name).unwrap_or_default(),
+            lot_number: lot.map(|l| l.lot_number),
         })
         .collect())
 }
@@ -61,6 +68,7 @@ from the DB — the work-orders create precedent.
 * `work_center_id` - Placement center; None = Unassigned
 * `work_station_id` - Cabinet it is shelved in; None falls back to the
   center's first cabinet
+* `inventory_lot_id` - Cage lot it is binned in when no center was named
 
 # Errors
 * Returns DbErr if the database query fails
@@ -71,6 +79,7 @@ pub async fn create_tool(
     description: Option<String>,
     work_center_id: Option<i32>,
     work_station_id: Option<i32>,
+    inventory_lot_id: Option<i32>,
 ) -> Result<ToolRow, DbErr> {
     let asset_id = find_or_create_tooling_asset(db, name).await?;
     // Shelving defaults to the center's first cabinet: an unshelved tool shows
@@ -84,13 +93,21 @@ pub async fn create_tool(
         description: Set(description),
         work_center_id: Set(work_center_id),
         work_station_id: Set(work_station_id),
+        inventory_lot_id: Set(inventory_lot_id),
         ..Default::default()
     }
     .insert(db)
     .await?;
+    // Resolved, not hardcoded: the page appends this row to its list, and an
+    // unassigned tool's bin has to show there without a second fetch.
+    let lot_number = match inventory_lot_id {
+        Some(id) => crate::services::inventory_lot_service::get_inventory_lot_by_id(db, id).await?.map(|l| l.lot_number),
+        None => None,
+    };
     Ok(ToolRow {
         tool,
         asset_name: name.to_string(),
+        lot_number,
     })
 }
 

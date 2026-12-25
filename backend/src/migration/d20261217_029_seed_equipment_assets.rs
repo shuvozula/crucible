@@ -99,7 +99,9 @@ impl MigrationTrait for Migration {
         )
         .await?;
 
-        // ── 2. One inventory aggregate row per asset (qty 1, allocated 0) ──
+        // ── 2. One inventory aggregate row per asset (qty 1, allocated 1) ──
+        // d041 installs one machine per asset at a work-center station, so the
+        // unit is committed to that station rather than free to promise.
         let codes = EQUIPMENT_ASSETS
             .iter()
             .map(|(code, ..)| format!("'{code}'"))
@@ -110,8 +112,8 @@ impl MigrationTrait for Migration {
             manager,
             &format!(
                 r#"
-                INSERT INTO inventory (asset_id, quantity, updated_at)
-                SELECT a.id, 1, NOW()
+                INSERT INTO inventory (asset_id, quantity, quantity_allocated, updated_at)
+                SELECT a.id, 1, 1, NOW()
                 FROM assets a
                 WHERE a.asset_code IN ({codes})
                 ON CONFLICT (asset_id) DO NOTHING;
@@ -154,7 +156,7 @@ impl MigrationTrait for Migration {
                     supplier_lot_number, manufacture_date, created_at, updated_at
                 )
                 SELECT
-                    a.id, 1, 0, v.serial, v.sup_lot,
+                    a.id, 1, 1, v.serial, v.sup_lot,
                     NOW() - (v.days * INTERVAL '1 day'), NOW(), NOW()
                 FROM (VALUES
                     {ledger_rows}

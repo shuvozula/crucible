@@ -31,6 +31,7 @@ mod services {
 mod api {
     mod assets_api_test;
     mod cages_api_test;
+    mod equipment_api_test;
     mod inventory_api_test;
     mod inventory_items_api_test;
     mod inventory_lots_api_test;

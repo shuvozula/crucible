@@ -109,6 +109,15 @@ mod tools_api_tests {
             .expect("centers load");
         let id_by_code: std::collections::HashMap<&str, i32> =
             centers.iter().map(|c| (c.code.as_str(), c.id)).collect();
+        // A tool in no center must be binned, so every unassigned create case
+        // below needs a real cage lot to name.
+        let staging_lot = crucible_backend::services::inventory_lot_service::get_all_inventory_lots(db)
+            .await
+            .expect("cage lots load")
+            .into_iter()
+            .find(|l| l.lot_number == "LOT-EQP-01")
+            .expect("d022 seeds the equipment staging bin")
+            .id;
 
         let resp =
             test::call_service(&app, test::TestRequest::get().uri("/api/tools").to_request()).await;
@@ -162,6 +171,7 @@ mod tools_api_tests {
                 .set_json(&serde_json::json!({
                     "name": "Api-test torque wrench",
                     "description": "created by the api test",
+                    "inventory_lot_id": staging_lot,
                 }))
                 .to_request(),
         )
@@ -184,6 +194,10 @@ mod tools_api_tests {
             body["data"]["work_center_id"].is_null(),
             "an absent location is Unassigned"
         );
+        assert_eq!(
+            body["data"]["lot_number"], "LOT-EQP-01",
+            "an unassigned tool reports the bin it stands in"
+        );
         let first_sn = body["data"]["serial_number"].as_str().expect("sn").to_string();
 
         // ── POST the same name again: a second instance, not a duplicate ────
@@ -191,7 +205,7 @@ mod tools_api_tests {
             &app,
             test::TestRequest::post()
                 .uri("/tools")
-                .set_json(&serde_json::json!({ "name": "Api-test torque wrench" }))
+                .set_json(&serde_json::json!({ "name": "Api-test torque wrench", "inventory_lot_id": staging_lot }))
                 .to_request(),
         )
         .await;
@@ -210,6 +224,27 @@ mod tools_api_tests {
         )
         .await;
         assert_eq!(resp.status(), 422, "blank name must be rejected");
+
+        // ── A tool in no center *and* no bin is a lost item: 422 ────────────
+        let resp = test::call_service(
+            &app,
+            test::TestRequest::post()
+                .uri("/api/tools")
+                .set_json(&serde_json::json!({ "name": "Api-test lost tool" }))
+                .to_request(),
+        )
+        .await;
+        assert_eq!(resp.status(), 422, "an unassigned tool must name a cage lot");
+
+        let resp = test::call_service(
+            &app,
+            test::TestRequest::post()
+                .uri("/api/tools")
+                .set_json(&serde_json::json!({ "name": "Api-test phantom bin", "inventory_lot_id": 999999 }))
+                .to_request(),
+        )
+        .await;
+        assert_eq!(resp.status(), 422, "an unknown cage lot must be rejected");
 
         let resp = test::call_service(
             &app,

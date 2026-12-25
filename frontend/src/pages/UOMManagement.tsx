@@ -17,6 +17,8 @@ const UOMManagement: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  /** Client-side filter — the endpoint takes no query and the table is ~15 rows. */
+  const [searchQ, setSearchQ] = useState('');
   const [form, setForm] = useState<UomFormFields>({
     code: '',
     name: '',
@@ -100,6 +102,12 @@ const UOMManagement: React.FC = () => {
   const columns: string[] = items.length > 0
     ? ['code', 'name', 'description']
     : [];
+
+  const q = searchQ.trim().toLowerCase();
+  /** `/api/unit-of-measures` takes no query parameter, so the rows filter here. */
+  const visibleItems = q
+    ? items.filter((i) => ['code', 'name', 'description'].some((k) => String(i[k] ?? '').toLowerCase().includes(q)))
+    : items;
 
   const inputClass = "w-full px-3 py-2 bg-[#27272a] border border-[#3f3f46] rounded-md text-[#fafafa] text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent placeholder:text-[#71717a]";
   const labelClass = "block text-sm font-medium text-[#a1a1aa] mb-1";
@@ -206,9 +214,11 @@ const UOMManagement: React.FC = () => {
       onAddClick={() => setShowForm(true)}
       loading={loading}
       error={error}
-      emptyMessage="No units of measure found."
+      emptyMessage={q ? 'No units of measure match your search.' : 'No units of measure found.'}
+      searchPlaceholder="Search by code, name or description…"
+      onSearch={setSearchQ}
       columns={columns}
-      items={items}
+      items={visibleItems}
       onRowAction={(item) => {
         const id = (item as any).id as number | undefined;
         const name = String((item as any).name ?? '');

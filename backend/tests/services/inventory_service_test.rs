@@ -194,11 +194,20 @@ mod inventory_service_tests {
         // The other nine make assets are built to order, not stocked.
         assert_eq!(qty_of("ASSET-048"), 0);
 
-        // Nothing reserves stock until a Work Order exists, so the seed must not
-        // invent a commitment that no order is behind.
+        // Shelf stock reserves nothing until a Work Order exists, so the seed must
+        // not invent a commitment no order is behind. The placed registries are
+        // the exception: d029 §2 and d037 Pass 3 commit each machine/tool unit to
+        // the work-center station it stands at, which is a real commitment.
+        let placed_ids: std::collections::HashSet<i32> = seeded
+            .iter()
+            .filter(|a| a.is_equipment || a.category.as_deref() == Some("Tooling"))
+            .map(|a| a.id)
+            .collect();
         assert!(
-            rows.iter().all(|r| r.quantity_allocated == 0),
-            "a seeded reservation would be a fake one"
+            rows.iter()
+                .filter(|r| !placed_ids.contains(&r.asset_id))
+                .all(|r| r.quantity_allocated == 0),
+            "a seeded reservation on shelf stock would be a fake one"
         );
     }
 }

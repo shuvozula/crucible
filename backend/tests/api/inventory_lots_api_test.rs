@@ -207,7 +207,13 @@ mod inventory_lots_api_tests {
         // d025 maps each stocked asset to one bin, and a bin holds several
         // part numbers — so resolve a seeded bin through the ledger rather than
         // hardcoding a lot number the seed may rename again.
-        let seeded_items = inventory_items_service::get_all_inventory_items(db).await.expect("Failed to list seeded lot records");
+        // Asset half of the joined row dropped — this test only reads the ledger.
+        let seeded_items: Vec<_> = inventory_items_service::get_all_inventory_items(db)
+            .await
+            .expect("Failed to list seeded lot records")
+            .into_iter()
+            .map(|(lot, _)| lot)
+            .collect();
         let bin_id = seeded_items[0].inventory_lot_id.expect("d025 places every seeded lot record in a cage lot");
         let expected = seeded_items.iter().filter(|l| l.inventory_lot_id == Some(bin_id)).count();
         assert!(expected > 1, "the seed shares this bin between several part numbers");

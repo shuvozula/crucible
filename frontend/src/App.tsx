@@ -18,6 +18,7 @@ import UserManagement from './pages/UserManagement';
 import AssetGenealogy from './pages/AssetGenealogy';
 import Settings from './pages/Settings';
 import Tools from './pages/Tools';
+import Equipment from './pages/Equipment';
 import { moduleNavigator } from './services/api';
 
 const MODULES: Array<{ id: string; label: string; icon: string }> = [
@@ -74,6 +75,7 @@ const App: React.FC = () => {
       case 'user-management': return <UserManagement />;
       case 'settings': return <Settings />;
       case 'tools': return <Tools />;
+      case 'equipment': return <Equipment />;
       default: return <Home />;
     }
   };

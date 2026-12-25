@@ -4,7 +4,8 @@
 //! test reads the seeded shop floor and asserts the invariants the spec requires:
 //! 5 centers with non-empty floor shapes; >=5 stations each, every station's
 //! shape inside its center's floor; each equipment asset has
-//! an inventory row whose ledger quantity sums to 1, unreserved and unbinned;
+//! an inventory row whose ledger quantity sums to 1, committed to the station it
+//! stands at and unbinned;
 //! serials set, unique and `EQP-<digits>-S1`-shaped. Routes are out of scope —
 //! they come with Work-Orders (decision 2026-12-18).
 
@@ -15,7 +16,7 @@ use crate::common::{test_db, TestDb};
 mod seed_invariant_tests {
     use super::*;
     use crucible_backend::models::{inventory, inventory_items};
-    use crucible_backend::services::{assets_service, work_centers_service, work_stations_service};
+    use crucible_backend::services::{assets_service, equipment_service, work_centers_service, work_stations_service};
     use sea_orm::*;
     use std::collections::{HashMap, HashSet};
 
@@ -213,12 +214,13 @@ mod seed_invariant_tests {
             }
         }
         for id in &equipment_ids {
-            // d030 consumes the aggregate for installed equipment (note
-            // 2026-12-18): every seeded unit sits at a station, so stock is 0.
+            // d029 seeds each equipment asset at qty 1, and the registry never
+            // touches inventory — standing a machine at a station is not a stock
+            // movement, so the aggregate is whatever d029 left.
             assert_eq!(
                 inv_qty.get(id).copied(),
-                Some(0),
-                "equipment asset {id} is installed at a seeded station — consumed stock is 0"
+                Some(1),
+                "equipment asset {id} keeps d029's qty-1 aggregate"
             );
             assert_eq!(
                 ledger_sum.get(id).copied(),
@@ -227,11 +229,74 @@ mod seed_invariant_tests {
             );
         }
 
-        // §5.4: nothing reserves equipment, and equipment is installed at a
-        // station rather than binned (decision 10 — the cage-lot link lives on
-        // the ledger row, not on the `inventory` aggregate).
+        // ── equipment registry (spec 2026-12-24) ─────────────────────────────
+        // d041 plants 43 placed instances — twelve machine types carry a second
+        // one — plus six unplaced spares for the WorkCenters picker to offer.
+        // One asset maps to many rows, exactly as `tools` does.
+        let equipment = equipment_service::get_all_equipment(db)
+            .await
+            .expect("fetch equipment");
+        assert_eq!(equipment.len(), 49, "43 placed instances + 6 unplaced spares");
+        let placed: Vec<_> = equipment
+            .iter()
+            .filter(|e| e.equipment.work_station_id.is_some())
+            .collect();
+        assert_eq!(placed.len(), 43, "every placed instance names a station");
+        for e in &placed {
+            let station = stations
+                .iter()
+                .find(|s| Some(s.id) == e.equipment.work_station_id)
+                .expect("a placed instance names an unknown station");
+            assert_eq!(
+                Some(station.work_center_id),
+                e.equipment.work_center_id,
+                "instance {} records a center its station is not in",
+                e.equipment.serial_number
+            );
+        }
+        let spares: Vec<_> = equipment
+            .iter()
+            .filter(|e| e.equipment.work_station_id.is_none())
+            .collect();
+        assert_eq!(spares.len(), 6, "the unplaced spares d041 adds");
+        for e in &spares {
+            assert_eq!(
+                e.equipment.work_center_id,
+                None,
+                "spare {} must not record a center it is not at",
+                e.equipment.serial_number
+            );
+            // Unplaced means *binned*, not missing: d041 parks every spare in
+            // CAGE-D1 / LOT-EQP-01 (m20261224_042). An unplaced instance with no
+            // cage lot has no location at all.
+            assert_eq!(
+                e.lot_number.as_deref(),
+                Some("LOT-EQP-01"),
+                "spare {} is unplaced but not binned",
+                e.equipment.serial_number
+            );
+        }
+
+        // The case the registry exists for: one machine type standing in two
+        // different work centers, so both shops that run the operation own one.
+        let mut centers_by_asset: HashMap<i32, HashSet<i32>> = HashMap::new();
+        for e in &placed {
+            if let Some(c) = e.equipment.work_center_id {
+                centers_by_asset.entry(e.equipment.asset_id).or_default().insert(c);
+            }
+        }
+        assert!(
+            centers_by_asset.values().filter(|c| c.len() > 1).count() >= 6,
+            "at least six machine types should stand in two different work centers"
+        );
+
+        // §5.4: d041 stands one machine per asset at a work-center station, so
+        // the unit is committed there — allocated 1 on the aggregate and on the
+        // ledger row alike — and equipment is installed rather than binned
+        // (decision 10: the cage-lot link lives on the ledger row, not on the
+        // `inventory` aggregate).
         for row in inv_rows.iter().filter(|r| equipment_ids.contains(&r.asset_id)) {
-            assert_eq!(row.quantity_allocated, 0, "equipment asset {} carries a reservation", row.asset_id);
+            assert_eq!(row.quantity_allocated, 1, "equipment asset {} is not committed to its station", row.asset_id);
         }
         let equipment_items: Vec<_> = item_rows
             .iter()
@@ -239,7 +304,7 @@ mod seed_invariant_tests {
             .collect();
         assert_eq!(equipment_items.len(), 31, "one ledger row per equipment asset");
         for row in &equipment_items {
-            assert_eq!(row.quantity_allocated, 0, "equipment ledger row {} carries a reservation", row.id);
+            assert_eq!(row.quantity_allocated, 1, "equipment ledger row {} is not committed to its station", row.id);
             assert!(row.inventory_lot_id.is_none(), "equipment asset {} must not be binned (decision 10)", row.asset_id);
         }
 
@@ -255,6 +320,24 @@ mod seed_invariant_tests {
                 matches!(digits, Some(d) if !d.is_empty() && d.chars().all(|c| c.is_ascii_digit())),
                 "{s} is not the EQP-<digits>-S1 shape"
             );
+        }
+
+        // d037's tooling rows are the tools twin of everything above: one ledger
+        // row per tooling asset, committed to the cabinet it stands in, unbinned.
+        let tooling_ids: HashSet<i32> = assets
+            .iter()
+            .filter(|a| a.category.as_deref() == Some("Tooling"))
+            .map(|a| a.id)
+            .collect();
+        assert_eq!(tooling_ids.len(), 46, "d037 mints one asset per tool phrase");
+        let tooling_items: Vec<_> = item_rows
+            .iter()
+            .filter(|r| tooling_ids.contains(&r.asset_id))
+            .collect();
+        assert_eq!(tooling_items.len(), 46, "one ledger row per tooling asset");
+        for row in &tooling_items {
+            assert_eq!(row.quantity_allocated, 1, "tooling ledger row {} is not committed to its station", row.id);
+            assert!(row.inventory_lot_id.is_none(), "tooling asset {} must not be binned", row.asset_id);
         }
     }
 }

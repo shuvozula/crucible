@@ -1,18 +1,19 @@
-//! Seeds the 5 work centers, 32 work stations and 31 equipment assignments (spec §5.2).
+//! Seeds the 5 work centers and 32 work stations (spec §5.2).
 //!
 //! Centers are inserted `WHERE NOT EXISTS` by code (the table has no unique
-//! constraint); stations `ON CONFLICT (code) DO NOTHING` (code is UNIQUE from m028);
-//! assignments via a `(station code, asset code)` VALUES-join `ON CONFLICT DO NOTHING`
-//! (UNIQUE pair). Station footprints are seeded as polygon shapes on aligned
-//! grids (round-3 fix 2026-12-18: ≥40px wall margins, clear of the polygon
-//! notches; round-4.5: `work_stations.shape` geometry — WC-WELD rows tightened
-//! to reopen a 160×100 free-spot lane), and the seeded assignments consume the
-//! equipment's aggregate inventory quantity (note 2026-12-18: installed
-//! equipment is off the shelf).
+//! constraint); stations `ON CONFLICT (code) DO NOTHING` (code is UNIQUE from m028).
+//! Station footprints are seeded as polygon shapes on aligned grids (round-3 fix
+//! 2026-12-18: ≥40px wall margins, clear of the polygon notches; round-4.5:
+//! `work_stations.shape` geometry — WC-WELD rows tightened to reopen a 160×100
+//! free-spot lane).
+//!
+//! The equipment instances that sit at these stations — and the inventory
+//! decrement they consume — are d20261224_041's, which resolves stations by the
+//! codes planted here.
 //!
 //! Note: §5.2's Equipment column shows "—" for WS-COMP-05 and WS-ASSY-07, but §5.1
 //! assigns ASSET-102 → WS-COMP-05 and ASSET-107 → WS-ASSY-07 (and §8/§5.4 require 31
-//! assignments). §5.1's Station column is treated as authoritative here — 31 rows.
+//! assignments). §5.1's Station column is treated as authoritative there — 31 rows.
 //!
 //! House discipline: const arrays + `exec_raw_sql`, resolve by code, idempotent,
 //! `down()` enumerates exactly what was inserted.
@@ -114,41 +115,6 @@ const STATIONS: &[(&str, &str, &str, &str, i32, i32, i32, i32)] = &[
     ("WC-TEST", "WS-TEST-07", "Environmental Soak Bay", "machine", 420, 460, 200, 120),
 ];
 
-/// (station_code, asset_code) — the 31 assignments (§5.1 Station column, authoritative).
-const ASSIGNMENTS: &[(&str, &str)] = &[
-    ("WS-MACH-01", "ASSET-087"),
-    ("WS-MACH-02", "ASSET-088"),
-    ("WS-MACH-03", "ASSET-089"),
-    ("WS-MACH-04", "ASSET-092"),
-    ("WS-MACH-04", "ASSET-093"),
-    ("WS-MACH-05", "ASSET-090"),
-    ("WS-MACH-05", "ASSET-091"),
-    ("WS-WELD-01", "ASSET-094"),
-    ("WS-WELD-01", "ASSET-097"),
-    ("WS-WELD-02", "ASSET-095"),
-    ("WS-WELD-02", "ASSET-096"),
-    ("WS-WELD-04", "ASSET-099"),
-    ("WS-WELD-05", "ASSET-098"),
-    ("WS-COMP-01", "ASSET-104"),
-    ("WS-COMP-03", "ASSET-101"),
-    ("WS-COMP-04", "ASSET-100"),
-    ("WS-COMP-05", "ASSET-102"),
-    ("WS-COMP-06", "ASSET-103"),
-    ("WS-ASSY-01", "ASSET-108"),
-    ("WS-ASSY-02", "ASSET-110"),
-    ("WS-ASSY-03", "ASSET-111"),
-    ("WS-ASSY-04", "ASSET-106"),
-    ("WS-ASSY-05", "ASSET-105"),
-    ("WS-ASSY-06", "ASSET-109"),
-    ("WS-ASSY-07", "ASSET-107"),
-    ("WS-TEST-01", "ASSET-115"),
-    ("WS-TEST-01", "ASSET-112"),
-    ("WS-TEST-04", "ASSET-113"),
-    ("WS-TEST-05", "ASSET-114"),
-    ("WS-TEST-06", "ASSET-117"),
-    ("WS-TEST-07", "ASSET-116"),
-];
-
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
     async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
@@ -212,45 +178,8 @@ impl MigrationTrait for Migration {
         )
         .await?;
 
-        // ── 3. Equipment assignments (station code × asset code) ───────────
-        let assign_rows = ASSIGNMENTS
-            .iter()
-            .map(|(station, asset)| format!("('{}', '{}')", station, asset))
-            .collect::<Vec<_>>()
-            .join(",\n                   ");
-
-        exec_raw_sql(
-            manager,
-            &format!(
-                r#"
-                INSERT INTO work_station_assets (work_station_id, asset_id, created_at, updated_at)
-                SELECT ws.id, a.id, NOW(), NOW()
-                FROM (VALUES
-                    {assign_rows}
-                ) AS v(station_code, asset_code)
-                JOIN work_stations ws ON ws.code = v.station_code
-                JOIN assets a ON a.asset_code = v.asset_code
-                ON CONFLICT DO NOTHING;
-                "#,
-            ),
-        )
-        .await?;
-
-        // ── 4. Consumed stock: equipment installed at a seeded station is off
-        // the shelf (note 2026-12-18) — the aggregate inventory quantity drops
-        // by one per assignment. The ledger keeps its serial row: the unit
-        // exists, it is just installed.
-        exec_raw_sql(
-            manager,
-            r#"
-            UPDATE inventory i
-            SET quantity = GREATEST(i.quantity - 1, 0)
-            FROM work_station_assets wsa
-            JOIN assets a ON a.id = wsa.asset_id
-            WHERE i.asset_id = a.id AND a.is_equipment = TRUE;
-            "#,
-        )
-        .await?;
+        // Equipment instances and the consumed-stock decrement that follows them
+        // live in d041 — this migration plants only centers and stations.
 
         Ok(())
     }
@@ -266,34 +195,13 @@ impl MigrationTrait for Migration {
             .map(|(code, ..)| format!("'{code}'"))
             .collect::<Vec<_>>()
             .join(", ");
-        let asset_codes = ASSIGNMENTS
-            .iter()
-            .map(|(_, asset)| format!("'{asset}'"))
-            .collect::<Vec<_>>()
-            .join(", ");
-
-        // Hand consumed stock back before the assignments go (mirror of up §4).
-        exec_raw_sql(
-            manager,
-            r#"
-            UPDATE inventory i
-            SET quantity = i.quantity + 1
-            FROM work_station_assets wsa
-            JOIN assets a ON a.id = wsa.asset_id
-            WHERE i.asset_id = a.id AND a.is_equipment = TRUE;
-            "#,
-        )
-        .await?;
-
-        // Assignments → stations → centers. (Stations/centers cascade too, but we
-        // enumerate explicitly so down() mirrors exactly what up() inserted.)
+        // Stations → centers. (Centers cascade too, but we enumerate explicitly so
+        // down() mirrors exactly what up() inserted.) Equipment instances and the
+        // stock they consumed are d041's to undo, and d041 runs after this one.
         exec_raw_sql(
             manager,
             &format!(
                 r#"
-                DELETE FROM work_station_assets WHERE asset_id IN (
-                    SELECT id FROM assets WHERE asset_code IN ({asset_codes})
-                );
                 DELETE FROM work_stations WHERE code IN ({station_codes});
                 DELETE FROM work_centers WHERE code IN ({center_codes});
                 "#,
