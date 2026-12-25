@@ -2,7 +2,7 @@
 // API Service — fetches from backend, navigates between modules
 // ============================================
 
-import type { WorkCenter, WorkStation } from '../types';
+import type { Equipment, WorkCenter, WorkStation } from '../types';
 
 async function jsonResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -224,16 +224,30 @@ export const api = {
       }).then(r => jsonResponse<any>(r)),
     remove: (id: number) =>
       fetch(`/api/work-stations/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
-    /** posX/posY (or null) offset the equipment inside the station; absent = auto-grid. */
-    assignAsset: (workStationId: number, data: { assetId: number; posX?: number | null; posY?: number | null }) =>
-      fetch(`/api/work-stations/${workStationId}/assets`, {
+  },
+  /** Physical machine instances, spec 2026-12-24. Wire casing is snake_case. */
+  equipment: {
+    getAll: () => fetch('/api/equipment').then(r => jsonResponse<Equipment[]>(r)),
+    getById: (id: number) => fetch(`/api/equipment/${id}`).then(r => jsonResponse<Equipment>(r)),
+    /** Body: `{asset_id}` (required) plus `description`, `work_center_id`,
+     *  `work_station_id`, `pos_x`, `pos_y`. `serial_number` is generated
+     *  server-side, so a client-supplied one is ignored. */
+    create: (data: Record<string, unknown>) =>
+      fetch('/api/equipment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       }).then(r => jsonResponse<any>(r)),
-    /** `id` is the WorkStationAsset row id from the station's equipment list. */
-    unassignAsset: (workStationAssetId: number) =>
-      fetch(`/api/work-station-assets/${workStationAssetId}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
+    /** Merge: an absent key keeps the stored value. `work_station_id: null`
+     *  clears the placement. Neither direction touches inventory. */
+    update: (id: number, data: Record<string, unknown>) =>
+      fetch(`/api/equipment/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
+    delete: (id: number) =>
+      fetch(`/api/equipment/${id}`, { method: 'DELETE' }).then(r => jsonResponse<any>(r)),
   },
   manufacturingOrders: { getAll: () => fetch('/api/manufacturing-orders').then(r => jsonResponse<any[]>(r)) },
   unitOfMeasures: {

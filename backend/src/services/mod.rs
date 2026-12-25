@@ -24,3 +24,4 @@ pub mod inventory_lot_service;
 pub mod work_stations_service;
 pub mod work_instructions_service;
 pub mod tools_service;
+pub mod equipment_service;

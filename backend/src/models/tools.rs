@@ -26,6 +26,9 @@ pub struct Model {
     /// Tools page focuses. NULL = unshelved; a center's first cabinet also lists
     /// those, so deleting a cabinet can never hide a tool.
     pub work_station_id: Option<i32>,
+    /// The cage lot this tool is binned in — set when it is **not** shelved in a
+    /// cabinet, so "unshelved" never reads as "missing" (m20261224_042).
+    pub inventory_lot_id: Option<i32>,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
 }
@@ -38,11 +41,47 @@ pub enum Relation {
         to = "super::assets::Column::Id"
     )]
     Asset,
+    #[sea_orm(
+        belongs_to = "super::inventory_lots::Entity",
+        from = "Column::InventoryLotId",
+        to = "super::inventory_lots::Column::Id"
+    )]
+    InventoryLot,
+    #[sea_orm(
+        belongs_to = "super::work_centers::Entity",
+        from = "Column::WorkCenterId",
+        to = "super::work_centers::Column::Id"
+    )]
+    WorkCenter,
+    #[sea_orm(
+        belongs_to = "super::work_stations::Entity",
+        from = "Column::WorkStationId",
+        to = "super::work_stations::Column::Id"
+    )]
+    WorkStation,
 }
 
 impl Related<super::assets::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Asset.def()
+    }
+}
+
+impl Related<super::inventory_lots::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::InventoryLot.def()
+    }
+}
+
+impl Related<super::work_centers::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::WorkCenter.def()
+    }
+}
+
+impl Related<super::work_stations::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::WorkStation.def()
     }
 }
 

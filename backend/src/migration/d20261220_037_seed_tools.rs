@@ -258,17 +258,42 @@ impl MigrationTrait for Migration {
         )
         .await?;
 
-        // Pass 3: one qty-0 inventory aggregate per Tooling asset — installed
-        // at a center like d029's equipment, the physical unit lives in tools.
-        // Keeps the "every asset has exactly one stock row" seed invariant.
+        // Pass 3: one inventory aggregate per Tooling asset, committed rather
+        // than free — every instance of it is shelved in a cabinet (pass 2/2b/2c),
+        // so on-hand 1 reads as allocated 1 and available 0. Keeps the
+        // "every asset has exactly one stock row" seed invariant.
         exec_raw_sql(
             manager,
             r#"
-            INSERT INTO inventory (asset_id, quantity, updated_at)
-            SELECT a.id, 0, NOW()
+            INSERT INTO inventory (asset_id, quantity, quantity_allocated, updated_at)
+            SELECT a.id, 1, 1, NOW()
             FROM assets a
             WHERE a.category = 'Tooling'
               AND NOT EXISTS (SELECT 1 FROM inventory i WHERE i.asset_id = a.id);
+            "#,
+        )
+        .await?;
+
+        // Pass 4: one ledger row per Tooling asset, shaped exactly like d029 §3's
+        // equipment row — a serial, no supplier lot (a tool is shop equipment, not
+        // received raw material) and no cage lot (it stands in a work-center
+        // cabinet, not a cage bin). The serial keys off the asset id, since a
+        // Tooling asset may be a reused non-`TOOL-` row.
+        exec_raw_sql(
+            manager,
+            r#"
+            INSERT INTO inventory_items (
+                asset_id, quantity, quantity_allocated, serial_number,
+                manufacture_date, created_at, updated_at
+            )
+            SELECT
+                a.id, 1, 1, 'TOL-' || lpad(a.id::text, 4, '0') || '-S1',
+                NOW() - INTERVAL '45 days', NOW(), NOW()
+            FROM assets a
+            WHERE a.category = 'Tooling'
+              AND NOT EXISTS (
+                  SELECT 1 FROM inventory_items ii WHERE ii.asset_id = a.id
+              );
             "#,
         )
         .await?;

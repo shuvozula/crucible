@@ -12,13 +12,11 @@ use rstest::*;
 mod work_stations_api_tests {
     use super::*;
     use actix_web::{test, web, App};
-    use crucible_backend::models::work_station_assets;
-    use crucible_backend::services::{assets_service, inventory_service, work_centers_service};
+    use crucible_backend::services::{assets_service, equipment_service, inventory_service, work_centers_service};
     use sea_orm::*;
 
-    /// Every method resolves; duplicate codes, blank fields, unknown ids and
-    /// bad equipment payloads answer readably (422/404) instead of a 500
-    /// carrying a driver error string.
+    /// Every method resolves; duplicate codes, blank fields and unknown ids
+    /// answer readably (422/404) instead of a 500 carrying a driver error string.
     #[rstest]
     #[tokio::test]
     async fn test_work_station_routes_resolve_and_validate(
@@ -29,19 +27,12 @@ mod work_stations_api_tests {
         let test_db = test_db.await;
         let db = &test_db.db;
 
-        // Stations hang off a work center and equipment points at an asset;
-        // the seed plants five centers and 31 equipment assets, so both exist.
+        // Stations hang off a work center; the seed plants five of them.
         let center_id = work_centers_service::get_all_work_centers(db)
             .await
             .expect("fetch work centers")
             .first()
             .expect("a seeded work center")
-            .id;
-        let asset_id = assets_service::get_all_assets(db)
-            .await
-            .expect("fetch assets")
-            .first()
-            .expect("a seeded asset")
             .id;
 
         let app = test::init_service(
@@ -109,6 +100,17 @@ mod work_stations_api_tests {
         // exactly what POST returned.
         assert_eq!(station["shape"], serde_json::json!(shape), "shape must round-trip through PostGIS");
         assert!(station["equipment"].is_array(), "every station carries its equipment list");
+        // That array is sourced from the equipment registry (spec 2026-12-24),
+        // not the retired `work_station_assets` table, so entries carry the
+        // joined machine type's code and name in snake_case.
+        let seeded_station = body["data"]
+            .as_array()
+            .expect("array")
+            .iter()
+            .find(|r| r["equipment"].as_array().map_or(false, |e| !e.is_empty()))
+            .expect("the seed installs equipment at some station");
+        assert!(!seeded_station["equipment"][0]["asset_code"].as_str().unwrap_or_default().is_empty());
+        assert!(!seeded_station["equipment"][0]["asset_name"].as_str().unwrap_or_default().is_empty());
 
         // The `?work_center_id=` filter narrows to one center; a non-integer
         // is a readable 422.
@@ -138,53 +140,6 @@ mod work_stations_api_tests {
         let req = test::TestRequest::get().uri("/api/work-stations/999999").to_request();
         let resp = test::call_service(&app, req).await;
         assert_eq!(resp.status(), 404, "an unknown station id must be a 404");
-
-        // ── Equipment assignment round-trip ────────────────────────────────
-        // POST /api/work-stations/{id}/assets -> 201; the station's equipment
-        // list gains the asset with its row id (needed to unassign); duplicates
-        // and unknown ids answer readably.
-        let assign = |station: i64, body: serde_json::Value| {
-            let req = test::TestRequest::post()
-                .uri(&format!("/api/work-stations/{station}/assets"))
-                .set_json(body)
-                .to_request();
-            test::call_service(&app, req)
-        };
-        let resp = assign(id, serde_json::json!({ "assetId": asset_id, "posX": 10, "posY": 20 })).await;
-        assert_eq!(resp.status(), 201, "POST /api/work-stations/{{id}}/assets must be reachable");
-        let body: serde_json::Value = test::read_body_json(resp).await;
-        let assignment_id = body["data"]["id"].as_i64().expect("POST should return the assignment");
-
-        let resp = assign(id, serde_json::json!({ "assetId": asset_id })).await;
-        assert_eq!(resp.status(), 422, "a duplicate (station, asset) pair must be a 422");
-        let body: serde_json::Value = test::read_body_json(resp).await;
-        assert!(body["message"].as_str().unwrap_or_default().contains("already assigned"));
-
-        let resp = assign(999999, serde_json::json!({ "assetId": asset_id })).await;
-        assert_eq!(resp.status(), 422, "an unknown station must be a 422");
-        let resp = assign(id, serde_json::json!({ "assetId": 999999 })).await;
-        assert_eq!(resp.status(), 422, "an unknown asset must be a 422");
-        let resp = assign(id, serde_json::json!({ "posX": 10 })).await;
-        assert_eq!(resp.status(), 422, "a missing assetId must be a 422");
-
-        // The GET wire shape nests the equipment entry with code/name.
-        let req = test::TestRequest::get().uri(&format!("/api/work-stations/{id}")).to_request();
-        let resp = test::call_service(&app, req).await;
-        let body: serde_json::Value = test::read_body_json(resp).await;
-        let equipment = body["data"]["equipment"].as_array().expect("equipment array");
-        assert_eq!(equipment.len(), 1);
-        assert_eq!(equipment[0]["id"], assignment_id);
-        assert_eq!(equipment[0]["assetId"], asset_id);
-        assert!(!equipment[0]["assetCode"].as_str().unwrap_or_default().is_empty());
-
-        // ── Unassign -> 200, then 404 ─────────────────────────────────────
-        let req = test::TestRequest::delete().uri(&format!("/api/work-station-assets/{assignment_id}")).to_request();
-        let resp = test::call_service(&app, req).await;
-        assert_eq!(resp.status(), 200, "DELETE /api/work-station-assets/{{id}} must be reachable");
-
-        let req = test::TestRequest::delete().uri(&format!("/api/work-station-assets/{assignment_id}")).to_request();
-        let resp = test::call_service(&app, req).await;
-        assert_eq!(resp.status(), 404, "unassigning twice must be a 404");
 
         // ── PUT -> 200, merge semantics ───────────────────────────────────
         let req = test::TestRequest::put()
@@ -239,12 +194,13 @@ mod work_stations_api_tests {
         assert_eq!(resp.status(), 404, "DELETE on an unknown station must be a 404");
     }
 
-    /// Consumed stock (note 2026-12-18): assigning equipment drops the aggregate
-    /// inventory quantity by one; a consumed unit cannot be assigned again until
-    /// it is unassigned; unassigning hands it back.
+    /// Deleting a station unplaces its equipment rather than deleting the
+    /// machines: `equipment.work_station_id` is ON DELETE SET NULL, so the row
+    /// survives as unplaced. No stock moves at any point — standing a machine at
+    /// a station was never a stock movement.
     #[rstest]
     #[tokio::test]
-    async fn test_assign_consumes_inventory(
+    async fn test_delete_station_unplaces_its_equipment(
         #[future]
         #[from(test_db)]
         test_db: TestDb,
@@ -252,148 +208,30 @@ mod work_stations_api_tests {
         let test_db = test_db.await;
         let db = &test_db.db;
 
-        // The seed installs every equipment unit — free one through the route
-        // first, which is also what hands the stock back.
-        let asset = assets_service::get_all_assets(db)
+        let installed = equipment_service::get_all_equipment(db)
             .await
-            .expect("fetch assets")
+            .expect("fetch equipment")
             .into_iter()
-            .find(|a| a.is_equipment)
-            .expect("a seeded equipment asset");
-        let installed = work_station_assets::Entity::find()
-            .filter(work_station_assets::Column::AssetId.eq(asset.id))
-            .one(db)
+            .find(|e| e.equipment.work_station_id.is_some())
+            .expect("the seed installs equipment at some station");
+        let equipment_id = installed.equipment.id;
+        let asset = assets_service::get_asset_by_id(db, installed.equipment.asset_id)
             .await
-            .expect("query assignment")
-            .expect("the seed installs every equipment unit");
+            .expect("fetch asset")
+            .expect("the instance names an asset");
+        let stock_before = inventory_service::find_inventory_for_asset(db, asset.id)
+            .await
+            .expect("fetch inventory")
+            .expect("stock row")
+            .quantity;
 
         let app = test::init_service(
             App::new()
                 .app_data(web::Data::new(db.clone()))
+                .configure(crucible_backend::api::equipment::config)
                 .configure(crucible_backend::api::work_stations::config),
         )
         .await;
-        let req = test::TestRequest::delete()
-            .uri(&format!("/api/work-station-assets/{}", installed.id))
-            .to_request();
-        let resp = test::call_service(&app, req).await;
-        assert_eq!(resp.status(), 200, "freeing the seeded unit must work");
-        let stock = inventory_service::find_inventory_for_asset(db, asset.id)
-            .await
-            .expect("fetch inventory")
-            .expect("equipment has a stock row");
-        assert_eq!(stock.quantity, 1, "unassigning hands the unit back to stock");
-
-        // Each station auto-places its first free spot; putting them in
-        // different centers guarantees room without coupling to the floors.
-        let center_ids: Vec<i32> = work_centers_service::get_all_work_centers(db)
-            .await
-            .expect("fetch work centers")
-            .iter()
-            .map(|c| c.id)
-            .collect();
-        assert!(center_ids.len() >= 2, "the seed plants at least two centers");
-        let create_station = |center: i32, code: &str| {
-            let req = test::TestRequest::post()
-                .uri("/api/work-stations")
-                .set_json(serde_json::json!({
-                    "workCenterId": center, "code": code, "name": format!("{code} consume test"),
-                    "kind": "bench",
-                }))
-                .to_request();
-            test::call_service(&app, req)
-        };
-        let resp = create_station(center_ids[0], "WS-CONSUME-01").await;
-        assert_eq!(resp.status(), 201);
-        let body: serde_json::Value = test::read_body_json(resp).await;
-        let s1 = body["data"]["id"].as_i64().expect("station 1");
-        let resp = create_station(center_ids[1], "WS-CONSUME-02").await;
-        assert_eq!(resp.status(), 201);
-        let body: serde_json::Value = test::read_body_json(resp).await;
-        let s2 = body["data"]["id"].as_i64().expect("station 2");
-
-        let assign = |station: i64| {
-            let req = test::TestRequest::post()
-                .uri(&format!("/api/work-stations/{station}/assets"))
-                .set_json(serde_json::json!({ "assetId": asset.id }))
-                .to_request();
-            test::call_service(&app, req)
-        };
-
-        // On-hand unit assigns; the stock is consumed to 0.
-        let resp = assign(s1).await;
-        assert_eq!(resp.status(), 201, "equipment on hand assigns");
-        let body: serde_json::Value = test::read_body_json(resp).await;
-        let assignment_id = body["data"]["id"].as_i64().expect("assignment id");
-        let stock = inventory_service::find_inventory_for_asset(db, asset.id)
-            .await
-            .expect("fetch inventory")
-            .expect("stock row");
-        assert_eq!(stock.quantity, 0, "assigning consumes the unit from stock");
-
-        // The consumed unit cannot be taken by another station.
-        let resp = assign(s2).await;
-        assert_eq!(resp.status(), 422, "consumed equipment must not be assignable");
-        let body: serde_json::Value = test::read_body_json(resp).await;
-        assert!(body["message"].as_str().unwrap_or_default().contains("no inventory on hand"));
-
-        // Unassigning hands it back.
-        let req = test::TestRequest::delete()
-            .uri(&format!("/api/work-station-assets/{assignment_id}"))
-            .to_request();
-        let resp = test::call_service(&app, req).await;
-        assert_eq!(resp.status(), 200);
-        let stock = inventory_service::find_inventory_for_asset(db, asset.id)
-            .await
-            .expect("fetch inventory")
-            .expect("stock row");
-        assert_eq!(stock.quantity, 1, "unassigning restores the unit to stock");
-    }
-
-    /// Deleting a station hands its consumed equipment back to stock — the
-    /// assignment rows cascade away with the station, so the restore must run
-    /// first (bug fix 2026-12-18: deletes stranded the consumed units).
-    #[rstest]
-    #[tokio::test]
-    async fn test_delete_station_returns_equipment_to_stock(
-        #[future]
-        #[from(test_db)]
-        test_db: TestDb,
-    ) {
-        let test_db = test_db.await;
-        let db = &test_db.db;
-
-        // The seed installs every equipment unit; free one through the route
-        // to get a unit on hand (same setup as the consume test above).
-        let asset = assets_service::get_all_assets(db)
-            .await
-            .expect("fetch assets")
-            .into_iter()
-            .find(|a| a.is_equipment)
-            .expect("a seeded equipment asset");
-        let installed = work_station_assets::Entity::find()
-            .filter(work_station_assets::Column::AssetId.eq(asset.id))
-            .one(db)
-            .await
-            .expect("query assignment")
-            .expect("the seed installs every equipment unit");
-
-        let app = test::init_service(
-            App::new()
-                .app_data(web::Data::new(db.clone()))
-                .configure(crucible_backend::api::work_stations::config),
-        )
-        .await;
-        let req = test::TestRequest::delete()
-            .uri(&format!("/api/work-station-assets/{}", installed.id))
-            .to_request();
-        let resp = test::call_service(&app, req).await;
-        assert_eq!(resp.status(), 200, "freeing the seeded unit must work");
-        let stock = inventory_service::find_inventory_for_asset(db, asset.id)
-            .await
-            .expect("fetch inventory")
-            .expect("stock row");
-        assert_eq!(stock.quantity, 1, "the unit is on hand before assignment");
 
         let center_id = work_centers_service::get_all_work_centers(db)
             .await
@@ -405,7 +243,7 @@ mod work_stations_api_tests {
             .uri("/api/work-stations")
             .set_json(serde_json::json!({
                 "workCenterId": center_id, "code": "WS-DELETE-01",
-                "name": "Delete returns stock", "kind": "bench",
+                "name": "Delete unplaces equipment", "kind": "bench",
             }))
             .to_request();
         let resp = test::call_service(&app, req).await;
@@ -413,29 +251,32 @@ mod work_stations_api_tests {
         let body: serde_json::Value = test::read_body_json(resp).await;
         let station_id = body["data"]["id"].as_i64().expect("station id");
 
-        let req = test::TestRequest::post()
-            .uri(&format!("/api/work-stations/{station_id}/assets"))
-            .set_json(serde_json::json!({ "assetId": asset.id }))
+        // Move the seeded machine onto the new station.
+        let req = test::TestRequest::put()
+            .uri(&format!("/api/equipment/{equipment_id}"))
+            .set_json(serde_json::json!({ "work_station_id": station_id }))
             .to_request();
         let resp = test::call_service(&app, req).await;
-        assert_eq!(resp.status(), 201, "equipment on hand assigns");
-        let stock = inventory_service::find_inventory_for_asset(db, asset.id)
-            .await
-            .expect("fetch inventory")
-            .expect("stock row");
-        assert_eq!(stock.quantity, 0, "assigning consumes the unit from stock");
+        assert_eq!(resp.status(), 200, "a placed instance can move to another station");
 
-        // Deleting the station hands the consumed unit back — not strands it.
+        // Deleting the station unplaces it; the machine itself survives.
         let req = test::TestRequest::delete()
             .uri(&format!("/api/work-stations/{station_id}"))
             .to_request();
         let resp = test::call_service(&app, req).await;
         assert_eq!(resp.status(), 200, "DELETE /api/work-stations/{{id}} must be reachable");
-        let stock = inventory_service::find_inventory_for_asset(db, asset.id)
+        let after = equipment_service::get_equipment_by_id(db, equipment_id)
+            .await
+            .expect("fetch equipment")
+            .expect("the machine outlives the station");
+        assert!(after.equipment.work_station_id.is_none(), "the station link is cleared, not stranded");
+
+        let stock_after = inventory_service::find_inventory_for_asset(db, asset.id)
             .await
             .expect("fetch inventory")
-            .expect("stock row");
-        assert_eq!(stock.quantity, 1, "deleting the station returns consumed equipment to stock");
+            .expect("stock row")
+            .quantity;
+        assert_eq!(stock_after, stock_before, "placing and unplacing a machine moves no stock");
 
         let req = test::TestRequest::get().uri(&format!("/api/work-stations/{station_id}")).to_request();
         let resp = test::call_service(&app, req).await;

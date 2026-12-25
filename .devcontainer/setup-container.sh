@@ -17,13 +17,15 @@ rustup component add rust-src rustfmt clippy rust-analyzer llvm-tools-preview
 # Install cargo-llvm-cov for test coverage
 cargo install cargo-llvm-cov
 
-# Configure global Cargo aliases for coverage
+# Configure global Cargo aliases for coverage. The regex is deliberately
+# unquoted: cargo splits an alias on whitespace without stripping quotes, so
+# '(tests/|migration/)' reaches llvm-cov literally and matches no file.
 mkdir -p "$CARGO_HOME"
 cat << 'EOF' > "$CARGO_HOME/config.toml"
 [alias]
-cov = "llvm-cov --ignore-filename-regex '(tests/|migration/)'"
-cov-html = "llvm-cov --ignore-filename-regex '(tests/|migration/)' --html"
-cov-lcov = "llvm-cov --ignore-filename-regex '(tests/|migration/)' --lcov --output-path lcov.info"
+cov = "llvm-cov --ignore-filename-regex (tests/|migration/)"
+cov-html = "llvm-cov --ignore-filename-regex (tests/|migration/) --html"
+cov-lcov = "llvm-cov --ignore-filename-regex (tests/|migration/) --lcov --output-path lcov.info"
 EOF
 
 # Ensure CARGO_HOME, RUSTUP_HOME, and PATH persist in interactive shells

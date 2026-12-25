@@ -18,7 +18,9 @@ export interface Asset {
   vendorName?: string;
   versionId?: number;
   /** Shop-equipment tag (fix 2026-12-18): equipment is a flag on a lifecycle
-   *  category, not a category of its own. Read-only — the seed decides it. */
+   *  category, not a category of its own. Writable through POST/PUT since
+   *  spec 2026-12-24, so a machine type outside the seeded ones can be
+   *  registered and then given instances on the Equipment page. */
   isEquipment?: boolean;
 }
 
@@ -220,18 +222,33 @@ export interface WorkStation {
    *  station pickers exclude them, the map and wall-spot logic keep them. */
   isCabinet?: boolean;
   isActive: boolean;
-  equipment?: WorkStationAsset[];
+  equipment?: Equipment[];
 }
 
-/** One equipment assignment. `id` is the `work_station_assets` row id — the
- *  handle `DELETE /api/work-station-assets/{id}` removes. */
-export interface WorkStationAsset {
+/** One physical machine *instance* (spec 2026-12-24). `asset_id` names the
+ *  machine *type*, so one asset may have as many instances as the shop owns —
+ *  and the same type can stand in two different work centers. `work_station_id`
+ *  is null until placed; placing records where the machine is and moves no stock. */
+export interface Equipment {
   id: number;
-  assetId: number;
-  assetCode: string;
-  name: string;
+  asset_id: number;
+  asset_code: string;
+  asset_name: string;
+  /** Server-generated from a sequence; never accepted from the client. */
+  serial_number: string;
+  description?: string | null;
+  work_center_id?: number | null;
+  work_station_id?: number | null;
   /** Offset within the station; null = auto-grid by the frontend. */
-  posX?: number | null;
-  posY?: number | null;
+  pos_x?: number | null;
+  pos_y?: number | null;
+  /** The cage lot this machine is binned in while **not** placed at a station —
+   *  unplaced must never read as missing. Null for a placed machine (it stands
+   *  at a station, not in a cage) and for one that was never binned. */
+  inventory_lot_id?: number | null;
+  /** `lot_number` resolved from `inventory_lot_id` — what the drawer prints. */
+  lot_number?: string | null;
+  created_at?: string;
+  updated_at?: string;
 }
 

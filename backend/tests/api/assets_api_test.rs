@@ -641,4 +641,51 @@ mod assets_api_tests {
             );
         }
     }
+
+    /// Decision 6 (spec 2026-12-24): `POST /api/assets` reads `is_equipment`
+    /// from the body, so a machine type outside the 31 seeded ones can be
+    /// registered and then given instances on the Equipment page. The column
+    /// used to be hard-coded `ActiveValue::NotSet`, which stored `false`
+    /// whatever the body asked for.
+    #[rstest]
+    #[tokio::test]
+    async fn test_create_asset_accepts_is_equipment(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        let app = actix_web::test::init_service(
+            actix_web::App::new()
+                .app_data(actix_web::web::Data::new(db.clone()))
+                .configure(crucible_backend::api::assets::config),
+        )
+        .await;
+
+        let req = actix_web::test::TestRequest::post()
+            .uri("/api/assets")
+            .set_json(serde_json::json!({
+                "asset_code": "EQ-TAG-001",
+                "name": "Registered Machine Type",
+                "unitOfMeasureId": 1,
+                "isEquipment": true,
+            }))
+            .to_request();
+        let resp = actix_web::test::call_service(&app, req).await;
+        assert_eq!(resp.status(), actix_web::http::StatusCode::CREATED);
+        // The create response is the raw model — snake_case, unlike every GET.
+        let body: serde_json::Value = actix_web::test::read_body_json(resp).await;
+        assert_eq!(body["data"]["is_equipment"], serde_json::json!(true));
+
+        let id = body["data"]["id"].as_i64().expect("created asset id") as i32;
+        let asset = assets_service::get_asset_by_id(db, id)
+            .await
+            .expect("fetch created asset")
+            .expect("created asset row");
+        assert!(asset.is_equipment, "the tag must survive the round trip");
+
+        let _ = assets_service::delete_asset(db, id).await;
+    }
 }

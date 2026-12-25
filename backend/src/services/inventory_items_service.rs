@@ -1,17 +1,24 @@
+use crate::models::assets::{Entity as Asset, Model as AssetModel};
 use crate::models::inventory_items::{ActiveModel, Column, Entity as InventoryItem, Model as InventoryItemModel};
 use sea_orm::*;
 
-/// Retrieves every lot record, ordered by the asset it belongs to.
-pub async fn get_all_inventory_items(db: &DatabaseConnection) -> Result<Vec<InventoryItemModel>, DbErr> {
+/// A lot record with the asset it belongs to joined in by the database, so the
+/// API never has to fold the whole `assets` table into a map to label a page of
+/// rows. `Option`: a lot whose asset row is gone still renders, unnamed.
+pub type ItemWithAsset = (InventoryItemModel, Option<AssetModel>);
+
+/// Retrieves every lot record with its asset joined in, ordered by the asset.
+pub async fn get_all_inventory_items(db: &DatabaseConnection) -> Result<Vec<ItemWithAsset>, DbErr> {
     InventoryItem::find()
+        .find_also_related(Asset)
         .order_by(Column::AssetId, Order::Asc)
         .all(db)
         .await
 }
 
-/// Retrieves a lot record by ID from the database.
-pub async fn get_inventory_item_by_id(db: &DatabaseConnection, id: i32) -> Result<Option<InventoryItemModel>, DbErr> {
-    InventoryItem::find_by_id(id).one(db).await
+/// Retrieves a lot record by ID from the database, with its asset joined in.
+pub async fn get_inventory_item_by_id(db: &DatabaseConnection, id: i32) -> Result<Option<ItemWithAsset>, DbErr> {
+    InventoryItem::find_by_id(id).find_also_related(Asset).one(db).await
 }
 
 /// Every lot record for one asset — the physical stock behind its aggregate row.
@@ -25,9 +32,10 @@ pub async fn find_inventory_items_for_asset(db: &DatabaseConnection, asset_id: i
 
 /// Every lot record sitting in one cage lot — many may share one now that
 /// `m20261214_024` dropped the single-assignment index. Backs
-/// `GET /api/inventory-lots/{id}/items`.
-pub async fn find_inventory_items_for_lot(db: &DatabaseConnection, lot_id: i32) -> Result<Vec<InventoryItemModel>, DbErr> {
+/// `GET /api/inventory-lots/{id}/items`, with each record's asset joined in.
+pub async fn find_inventory_items_for_lot(db: &DatabaseConnection, lot_id: i32) -> Result<Vec<ItemWithAsset>, DbErr> {
     InventoryItem::find()
+        .find_also_related(Asset)
         .filter(Column::InventoryLotId.eq(lot_id))
         .order_by(Column::Id, Order::Asc)
         .all(db)

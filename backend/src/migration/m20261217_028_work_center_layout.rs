@@ -6,8 +6,8 @@
 //! stations got the same treatment in round 4.5: `work_stations.shape` replaces
 //! `pos_x/pos_y/width/height` so a station can be any polygon, U-shaped bays
 //! included). Also an `is_equipment` tag column to `assets` (equipment is a tag
-//! on lifecycle categories, not a category of its own — fix 2026-12-18), and two
-//! tables: `work_stations`, `work_station_assets`.
+//! on lifecycle categories, not a category of its own — fix 2026-12-18), and one
+//! table: `work_stations`.
 //! Routes are out of scope — they come with Work-Orders (decision 2026-12-18).
 //! All columns are nullable/defaulted so nothing breaks. No new PG ENUM types —
 //! `kind` is a plain VARCHAR (project memory `pg-enum-type-cast-fix`). Registered
@@ -55,17 +55,6 @@ impl MigrationTrait for Migration {
 
             CREATE INDEX IF NOT EXISTS work_stations_shape_geom_idx
               ON work_stations USING GiST (shape);
-
-            CREATE TABLE IF NOT EXISTS work_station_assets (
-              id SERIAL PRIMARY KEY,
-              work_station_id INTEGER NOT NULL REFERENCES work_stations(id) ON DELETE CASCADE,
-              asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
-              pos_x INTEGER,
-              pos_y INTEGER,
-              created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-              updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
-              UNIQUE (work_station_id, asset_id)
-            );
             "#,
         )
         .await?;
@@ -73,12 +62,11 @@ impl MigrationTrait for Migration {
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        // Drop in FK-dependency order: station assets → stations, then the
-        // shape and is_equipment columns.
+        // Drop in FK-dependency order: stations, then the shape and is_equipment
+        // columns.
         exec_raw_sql(
             manager,
             r#"
-            DROP TABLE IF EXISTS work_station_assets;
             DROP TABLE IF EXISTS work_stations;
             DROP INDEX IF EXISTS work_centers_shape_geom_idx;
             -- The postgis extension stays installed: dropping it in down() is

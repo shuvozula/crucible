@@ -1,10 +1,15 @@
 use actix_web::{web, HttpResponse, Result};
 use chrono::{NaiveDate, NaiveDateTime, Utc};
-use sea_orm::DatabaseConnection;
+use sea_orm::{ColumnTrait, EntityTrait, Order, QueryFilter, QueryOrder, DatabaseConnection};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
 use crate::models::inventory_items::Model as InventoryItemModel;
+use crate::models::assets::Model as AssetModel;
+use crate::models::equipment::{Column as EquipmentColumn, Entity as Equipment};
+use crate::models::tools::{Column as ToolColumn, Entity as Tool};
+use crate::models::work_centers::{Entity as WorkCenter, Model as WorkCenterModel};
+use crate::models::work_stations::{Entity as WorkStation, Model as WorkStationModel};
 
 pub fn config(cfg: &mut web::ServiceConfig) {
     cfg.route("/api/inventory-items", web::get().to(get_inventory_items))
@@ -31,22 +36,124 @@ fn server_error(message: &str) -> HttpResponse {
     HttpResponse::InternalServerError().json(json!({ "status": "error", "message": message }))
 }
 
-/// asset id -> (code, name). An assets failure degrades to unnamed rows rather
-/// than failing the whole list — the same shape as `bom_map` in `api/assets.rs`.
+/// asset id -> where the lot's committed unit physically stands, resolved by the
+/// database out of the `equipment` and `tools` registries that own placement.
+/// Derived on every read: a stored copy would drift the moment an instance is
+/// placed or moved. Only an instance with a work center counts — one shelved in
+/// a cage bin is stored, not allocated. A failed fetch degrades to no allocation
+/// rather than failing the list, same as `asset_map`.
+///
+/// `asset_ids` is exactly the set the caller is about to serve and goes into both
+/// registries as an `IN`, so the scan tracks the page instead of the shop floor.
 /// `pub(crate)`: `api/inventory_lots.rs` reuses it for the items-by-lot route.
-pub(crate) async fn asset_map(db: &DatabaseConnection) -> HashMap<i32, (String, String)> {
-    crate::services::assets_service::get_all_assets(db)
+pub(crate) async fn allocation_map(
+    db: &DatabaseConnection,
+    asset_ids: &[i32],
+) -> HashMap<i32, Value> {
+    let mut out: HashMap<i32, Value> = HashMap::new();
+    if asset_ids.is_empty() {
+        return out;
+    }
+
+    // Equipment first, each query ordered by id, so first-seen also means the
+    // lowest instance id: one lot record is one unit, and it names one home.
+    for (row, center, station) in placed_equipment(db, asset_ids).await {
+        if let Some(center) = center {
+            out.entry(row.asset_id)
+                .or_insert_with(|| placement("equipment", row.id, &center, station.as_ref()));
+        }
+    }
+
+    for (row, center, station) in placed_tools(db, asset_ids).await {
+        if let Some(center) = center {
+            out.entry(row.asset_id)
+                .or_insert_with(|| placement("tool", row.id, &center, station.as_ref()));
+        }
+    }
+
+    out
+}
+
+/// Instances of the given assets that stand at a work center, with the center
+/// and station joined in — one round trip per registry, `IN`-bounded to the
+/// assets being served, and `is_not_null` keeps the join free of NULL centers.
+async fn placed_equipment(
+    db: &DatabaseConnection,
+    asset_ids: &[i32],
+) -> Vec<(
+    crate::models::equipment::Model,
+    Option<WorkCenterModel>,
+    Option<WorkStationModel>,
+)> {
+    Equipment::find()
+        .find_also_related(WorkCenter)
+        .find_also_related(WorkStation)
+        .filter(EquipmentColumn::AssetId.is_in(asset_ids.to_vec()))
+        .filter(EquipmentColumn::WorkCenterId.is_not_null())
+        .order_by(EquipmentColumn::Id, Order::Asc)
+        .all(db)
         .await
-        .map(|assets| assets.into_iter().map(|a| (a.id, (a.asset_code, a.name))).collect())
         .unwrap_or_default()
 }
 
+/// The tools twin of [`placed_equipment`].
+async fn placed_tools(
+    db: &DatabaseConnection,
+    asset_ids: &[i32],
+) -> Vec<(
+    crate::models::tools::Model,
+    Option<WorkCenterModel>,
+    Option<WorkStationModel>,
+)> {
+    Tool::find()
+        .find_also_related(WorkCenter)
+        .find_also_related(WorkStation)
+        .filter(ToolColumn::AssetId.is_in(asset_ids.to_vec()))
+        .filter(ToolColumn::WorkCenterId.is_not_null())
+        .order_by(ToolColumn::Id, Order::Asc)
+        .all(db)
+        .await
+        .unwrap_or_default()
+}
+
+/// The `allocated_to` payload: what holds the unit, and the `CENTER · STATION`
+/// label the UI links to. A station's code is preferred over its name when both
+/// are set, matching how the floor map labels a bay. `work_station_id` rides
+/// along so the link can open that station's drawer, not just the center.
+fn placement(
+    kind: &'static str,
+    instance_id: i32,
+    center: &WorkCenterModel,
+    station: Option<&WorkStationModel>,
+) -> Value {
+    let bay = station.map(|s| if s.code.is_empty() { s.name.as_str() } else { s.code.as_str() });
+    json!({
+        "kind": kind,
+        "instance_id": instance_id,
+        "work_center_id": center.id,
+        "work_station_id": station.map(|s| s.id),
+        "location": format!(
+            "{}{}",
+            center.code,
+            bay.map(|b| format!(" · {b}")).unwrap_or_default(),
+        ),
+    })
+}
+
 /// One lot record on the wire. `quantity_available` is derived, never stored —
-/// it is the figure a Work Order will check before promising stock.
+/// it is the figure a Work Order will check before promising stock. `asset` is
+/// the row the service joined in; null renders the record unnamed rather than
+/// failing the list.
 /// `pub(crate)`: `api/inventory_lots.rs` reuses it so the items-by-lot rows are
 /// identical in shape to this list.
-pub(crate) fn to_json(r: &InventoryItemModel, asset_map: &HashMap<i32, (String, String)>) -> Value {
-    let (asset_code, asset_name) = asset_map.get(&r.asset_id).cloned().unwrap_or_default();
+pub(crate) fn to_json(
+    r: &InventoryItemModel,
+    asset: Option<&AssetModel>,
+    allocation_map: &HashMap<i32, Value>,
+) -> Value {
+    let (asset_code, asset_name) = asset
+        .map(|a| (a.asset_code.clone(), a.name.clone()))
+        .unwrap_or_default();
     json!({
         "id": r.id,
         "asset_id": r.asset_id,
@@ -62,6 +169,8 @@ pub(crate) fn to_json(r: &InventoryItemModel, asset_map: &HashMap<i32, (String, 
         "expiration_date": r.expiration_date,
         "parent_work_order_id": r.parent_work_order_id,
         "inventory_lot_id": r.inventory_lot_id,
+        // Null when nothing holds this unit — unbinned, or binned in a cage.
+        "allocated_to": allocation_map.get(&r.asset_id).cloned().unwrap_or(Value::Null),
         "created_at": r.created_at,
         "updated_at": r.updated_at,
     })
@@ -189,8 +298,9 @@ async fn validate_lot_assignment(db: &DatabaseConnection, lot_id: Option<i32>) -
 async fn get_inventory_items(db: web::Data<DatabaseConnection>) -> Result<HttpResponse> {
     match crate::services::inventory_items_service::get_all_inventory_items(&db).await {
         Ok(rows) => {
-            let map = asset_map(&db).await;
-            let data: Vec<Value> = rows.iter().map(|r| to_json(r, &map)).collect();
+            let asset_ids: Vec<i32> = rows.iter().map(|(r, _)| r.asset_id).collect();
+            let alloc = allocation_map(&db, &asset_ids).await;
+            let data: Vec<Value> = rows.iter().map(|(r, a)| to_json(r, a.as_ref(), &alloc)).collect();
             Ok(HttpResponse::Ok().json(json!({ "status": "success", "data": data })))
         }
         Err(e) => Ok(server_error(&format!("Failed to fetch lot records: {e}"))),
@@ -199,9 +309,10 @@ async fn get_inventory_items(db: web::Data<DatabaseConnection>) -> Result<HttpRe
 
 async fn get_inventory_item_by_id(db: web::Data<DatabaseConnection>, path: web::Path<i32>) -> Result<HttpResponse> {
     match crate::services::inventory_items_service::get_inventory_item_by_id(&db, *path).await {
-        Ok(Some(row)) => {
-            let map = asset_map(&db).await;
-            Ok(HttpResponse::Ok().json(json!({ "status": "success", "data": to_json(&row, &map) })))
+        Ok(Some((row, asset))) => {
+            let ids = [row.asset_id];
+            let alloc = allocation_map(&db, &ids).await;
+            Ok(HttpResponse::Ok().json(json!({ "status": "success", "data": to_json(&row, asset.as_ref(), &alloc) })))
         }
         Ok(None) => Ok(not_found("Lot record not found")),
         Err(e) => Ok(server_error(&format!("Failed to fetch lot record: {e}"))),
@@ -287,6 +398,9 @@ async fn update_inventory_item(db: web::Data<DatabaseConnection>, path: web::Pat
 
     // Converted from the stored row, so `id` and `asset_id` arrive already set
     // and every column not named below keeps its value.
+    // A PUT writes this row's own columns; the asset the service joined in is
+    // read-only context, so it is dropped here rather than threaded through.
+    let (existing, _asset) = existing;
     let mut active: crate::models::inventory_items::ActiveModel = existing.into();
     active.quantity = ActiveValue::Set(input.quantity);
     active.quantity_allocated = ActiveValue::Set(input.quantity_allocated);

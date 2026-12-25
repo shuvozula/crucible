@@ -1,7 +1,3 @@
-use crate::models::work_station_assets::{
-    ActiveModel as StationAssetActiveModel, Column as StationAssetColumn, Entity as WorkStationAsset,
-    Model as WorkStationAssetModel,
-};
 use crate::models::work_stations::{ActiveModel, Column, Entity as WorkStation, Model as WorkStationModel};
 use sea_orm::*;
 use sea_orm::FromQueryResult;
@@ -148,8 +144,9 @@ pub async fn update_work_station(db: &DatabaseConnection, data: &ActiveModel) ->
 }
 
 /**
-Deletes a work station from the database. Its equipment assignments cascade
-(`fk_work_station_assets_work_station_id`).
+Deletes a work station from the database. Its equipment is unplaced, not
+deleted (`equipment.work_station_id` is ON DELETE SET NULL) — the caller
+restores the consumed stock first; see `api/work_stations.rs`.
 */
 pub async fn delete_work_station(db: &DatabaseConnection, id: i32) -> Result<bool, DbErr> {
     let result = WorkStation::delete_by_id(id).exec(db).await?;
@@ -441,82 +438,3 @@ pub async fn set_work_station_shape(
     Ok(())
 }
 
-// ── Equipment assignment (work_station_assets) ──────────────────────────────
-
-/**
-Retrieves every equipment assignment, ordered by id.
-*/
-pub async fn get_all_station_assets(db: &DatabaseConnection) -> Result<Vec<WorkStationAssetModel>, DbErr> {
-    WorkStationAsset::find()
-        .order_by(StationAssetColumn::Id, Order::Asc)
-        .all(db)
-        .await
-}
-
-/**
-Finds the assignment of `asset_id` to `work_station_id`, if one exists.
-
-Backs the 422 that stops the same equipment sitting at one station twice
-(UNIQUE (work_station_id, asset_id) from m028).
-*/
-pub async fn find_station_asset(
-    db: &DatabaseConnection,
-    work_station_id: i32,
-    asset_id: i32,
-) -> Result<Option<WorkStationAssetModel>, DbErr> {
-    WorkStationAsset::find()
-        .filter(StationAssetColumn::WorkStationId.eq(work_station_id))
-        .filter(StationAssetColumn::AssetId.eq(asset_id))
-        .one(db)
-        .await
-}
-
-/**
-Assigns equipment (an asset) to a work station.
-*/
-pub async fn assign_asset_to_station(
-    db: &DatabaseConnection,
-    data: &StationAssetActiveModel,
-) -> Result<WorkStationAssetModel, DbErr> {
-    data.clone().insert(db).await
-}
-
-/**
-Removes one equipment assignment (unassign).
-*/
-pub async fn unassign_asset_from_station(db: &DatabaseConnection, id: i32) -> Result<bool, DbErr> {
-    let result = WorkStationAsset::delete_by_id(id).exec(db).await?;
-    Ok(result.rows_affected > 0)
-}
-
-/**
-Fetches one assignment row by id.
-
-The unassign route needs the asset before the delete so consumed equipment can
-be handed back to inventory.
-*/
-pub async fn get_station_asset_by_id(
-    db: &DatabaseConnection,
-    id: i32,
-) -> Result<Option<WorkStationAssetModel>, DbErr> {
-    WorkStationAsset::find_by_id(id).one(db).await
-}
-
-/**
-Hands one unit of stock back for every equipment asset installed at a station —
-the set-based mirror of d030 `down()`'s restore. The delete handler must call
-this BEFORE deleting the station: the assignment rows cascade away with it, and
-after the cascade the consumed units are stranded.
-*/
-pub async fn return_equipment_to_stock(db: &DatabaseConnection, station_id: i32) -> Result<(), DbErr> {
-    db.execute_unprepared(&format!(
-        r#"UPDATE inventory i
-           SET quantity = i.quantity + 1
-           FROM work_station_assets wsa
-           JOIN assets a ON a.id = wsa.asset_id
-           WHERE a.is_equipment = TRUE AND i.asset_id = a.id
-             AND wsa.work_station_id = {station_id}"#
-    ))
-    .await?;
-    Ok(())
-}

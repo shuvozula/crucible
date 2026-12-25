@@ -39,6 +39,10 @@ interface WizardForm {
   vendorId: number | null;
   productUrl: string;
   unitCost: string;
+  /** Shop-equipment tag (decision 6, spec 2026-12-24): registering a machine
+   *  type outside the 31 seeded ones so it can be given instances on the
+   *  Equipment page. */
+  isEquipment: boolean;
 }
 
 const INITIAL_FORM: WizardForm = {
@@ -55,6 +59,7 @@ const INITIAL_FORM: WizardForm = {
   vendorId: null,
   productUrl: '',
   unitCost: '',
+  isEquipment: false,
 };
 
 /** Max CAD drawing size (binary). The backend allows ~14 MiB of JSON body,
@@ -375,6 +380,10 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
         payload.productUrl = form.productUrl.trim();
       }
 
+      // Set after the Make/Buy split so both flows send it; the backend reads
+      // either casing (spec 2026-12-24, decision 6).
+      payload.isEquipment = form.isEquipment;
+
       const created: any = await api.assets.create(payload);
       const newAssetId = created?.id as number | undefined;
 
@@ -558,6 +567,15 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
             className={inputClass}
           />
         </div>
+        <label className="flex items-center gap-2 text-sm text-[#a1a1aa]">
+          <input
+            type="checkbox"
+            checked={form.isEquipment}
+            onChange={(e) => set('isEquipment', e.target.checked)}
+            className="h-4 w-4 accent-violet-500"
+          />
+          Shop equipment (installable machine type)
+        </label>
         <div>
           <label className={labelClass}>Weight</label>
           <input
@@ -923,6 +941,15 @@ const AddAssetWizard: React.FC<AddAssetWizardProps> = ({ onBack }) => {
             className={inputClass}
           />
         </div>
+        <label className="flex items-center gap-2 text-sm text-[#a1a1aa]">
+          <input
+            type="checkbox"
+            checked={form.isEquipment}
+            onChange={(e) => set('isEquipment', e.target.checked)}
+            className="h-4 w-4 accent-violet-500"
+          />
+          Shop equipment (installable machine type)
+        </label>
         <div>
           <label className={labelClass}>Unit Cost (USD) *</label>
           <input

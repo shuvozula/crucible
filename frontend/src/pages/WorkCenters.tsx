@@ -9,6 +9,7 @@ import WorkCenterMap, { STATION_KINDS } from '../components/WorkCenterMap';
 import LabelBubble from '../components/LabelBubble';
 import QueueBar from '../components/QueueBar';
 import SideDrawer, { PanelField } from '../components/SideDrawer';
+import { EQUIPMENT_TAG } from '../constants/categoryMap';
 import {
   deliverTo,
   stepLabel,
@@ -42,6 +43,15 @@ const readStationParam = (): number | null => {
  *  (spec 2026-12-20): opens this center's cabinet panel with that tool. */
 const readToolParam = (): number | null => {
   const raw = new URLSearchParams(window.location.search).get('tool');
+  if (raw == null) return null;
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
+
+/** `?equipment={id}` — the deep link an Equipment instance's Location value
+ *  carries (spec 2026-12-24): lights up that machine inside its station box. */
+const readEquipmentParam = (): number | null => {
+  const raw = new URLSearchParams(window.location.search).get('equipment');
   if (raw == null) return null;
   const id = Number(raw);
   return Number.isInteger(id) && id > 0 ? id : null;
@@ -189,27 +199,36 @@ const StationDrawer: React.FC<{
 
       <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#71717a]">Equipment</p>
       {station.equipment && station.equipment.length > 0 ? (
-        <ul className="mb-2 space-y-1">
+        <div className="mb-2 space-y-1.5 rounded-lg border border-[#3f3f46] bg-[#18181b] p-2">
+          {/* Hand-rolled pill rather than <LabelBubble>: the house bubble takes
+              no children, and the unassign X has to sit inside it. Shape, colour
+              pair and the deliberate lack of a hover cue all match the WO bubbles. */}
           {station.equipment.map((eq) => (
-            <li
+            <div
               key={eq.id}
-              className="flex items-center gap-2 rounded border border-[#3f3f46] bg-[#18181b] px-2 py-1 text-xs"
+              className="flex w-fit max-w-full items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-semibold"
+              style={{ color: EQUIPMENT_TAG.text, backgroundColor: EQUIPMENT_TAG.bg }}
+              title={`${eq.serial_number} · ${eq.asset_code} — ${eq.asset_name}`}
             >
-              <span className="min-w-0 flex-1 truncate text-[#e4e4e7]" title={`${eq.assetCode} — ${eq.name}`}>
-                {eq.assetCode} — {eq.name}
-              </span>
+              <button
+                type="button"
+                onClick={() => moduleNavigator.navigateTo(`/equipment/${eq.id}`)}
+                className="min-w-0 truncate"
+              >
+                {eq.asset_name}
+              </button>
               <button
                 type="button"
                 onClick={() => onUnassign(eq.id)}
-                className="shrink-0 text-red-400 hover:text-red-500"
-                title="Unassign"
-                aria-label={`Unassign ${eq.assetCode}`}
+                className="shrink-0 hover:text-red-400"
+                title={`Unassign ${eq.serial_number}`}
+                aria-label={`Unassign ${eq.serial_number}`}
               >
                 <X className="h-3 w-3" />
               </button>
-            </li>
+            </div>
           ))}
-        </ul>
+        </div>
       ) : (
         <p className="mb-2 text-xs text-[#71717a]">No equipment assigned.</p>
       )}
@@ -313,6 +332,9 @@ const WorkCenters: React.FC = () => {
   /** Tooling cabinet (spec 2026-12-20): panel open + the ?tool= deep-link pick. */
   const [cabinetOpen, setCabinetOpen] = useState(false);
   const [selectedToolId, setSelectedToolId] = useState<number | null>(null);
+  /** The `?equipment=` deep-link pick (spec 2026-12-24) — one machine lit up
+   *  inside its station box, so the Location link lands somewhere you can see. */
+  const [selectedEquipmentId, setSelectedEquipmentId] = useState<number | null>(null);
 
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -367,6 +389,7 @@ const WorkCenters: React.FC = () => {
     setDraftStation(null);
     setCabinetOpen(false);
     setSelectedToolId(null);
+    setSelectedEquipmentId(null);
   }, [workCenterId]);
 
   useEffect(() => {
@@ -402,6 +425,11 @@ const WorkCenters: React.FC = () => {
         if (wanted != null && Array.isArray(stations) && stations.some((s) => s.id === wanted)) {
           setSelectedStationId(wanted);
         }
+        // An Equipment instance's Location link carries both params: the station
+        // opens its drawer and the machine's chip lights up inside it. Whether
+        // the pair agrees is decided at render, not here.
+        const wantedEquipment = readEquipmentParam();
+        if (wantedEquipment != null) setSelectedEquipmentId(wantedEquipment);
         // A ?tool= deep link opens the cabinet panel; the id must belong to this
         // center or the panel falls back to the tool list. Unlike ?station= the
         // param persists until the panel closes, so a mutation refetch keeps the
@@ -467,6 +495,14 @@ const WorkCenters: React.FC = () => {
   const stations = detail?.stations ?? [];
   // Cabinets belong to the tools cabinet panel — never open the station drawer.
   const selectedStation = stations.find((s) => s.id === selectedStationId && !s.isCabinet) ?? null;
+  // The machine pick only means anything inside the station you have open. Gating
+  // it here retires the highlight on drawer close and on clicking another station
+  // alike, with no cleanup call sites to keep in sync — and a mismatched
+  // ?station=/=?equipment= pair lights nothing rather than the wrong box.
+  const highlightedEquipmentId =
+    selectedStation?.equipment?.some((e) => e.id === selectedEquipmentId)
+      ? selectedEquipmentId
+      : null;
   /** The tools stored in this center's cabinet, and the ?tool= deep-link pick. */
   const cabinetTools = useMemo(
     () => (detail ? detail.tools.filter((t) => t.work_center_id === detail.center.id) : []),
@@ -489,20 +525,30 @@ const WorkCenters: React.FC = () => {
   // Shelf-scoped, so switching closets can't leave the previous one's card up.
   const selectedTool = shelvedTools.find((t) => t.id === selectedToolId) ?? null;
 
-  // Only equipment with stock on hand is offered: installed units are consumed
-  // from inventory (note 2026-12-18), so the aggregate quantity is the filter.
+  // Spec 2026-12-24: the picker offers *unplaced* instances of the equipment
+  // registry. An installed machine is not available to move — un-place it first —
+  // and neither picking nor un-picking touches inventory.
   const equipmentFetch = (q: string) =>
-    Promise.all([api.assets.getAll(q), api.inventory.getAll()]).then(([rows, stock]) => {
-      const onHand = new Map<number, number>();
-      for (const r of (Array.isArray(stock) ? stock : []) as any[]) {
-        onHand.set(r.asset_id as number, (r.quantity as number) ?? 0);
-      }
-      return (Array.isArray(rows) ? rows : [])
-        // Equipment is a tag now, not a category (fix 2026-12-18).
-        .filter((a: any) => a.isEquipment === true && (onHand.get(a.id as number) ?? 0) > 0)
-        .slice(0, 20)
-        .map((a: any) => ({ id: a.id as number, label: `${a.assetCode} — ${a.name}` }));
-    });
+    api.equipment
+      .getAll()
+      .then((rows) => {
+        const needle = q.trim().toLowerCase();
+        return (Array.isArray(rows) ? rows : [])
+          .filter((e) => e.work_station_id == null)
+          .filter(
+            (e) =>
+              needle === '' ||
+              e.serial_number.toLowerCase().includes(needle) ||
+              e.asset_name.toLowerCase().includes(needle) ||
+              e.asset_code.toLowerCase().includes(needle),
+          )
+          .slice(0, 20)
+          .map((e) => ({
+            id: e.id,
+            label: `${e.asset_code} — ${e.asset_name}`,
+            sublabel: e.serial_number,
+          }));
+      });
 
   /** Keep the open station's id in the URL (replaceState — no history entry)
    *  so Back from a WO bubble lands here and the ?station= pick on load
@@ -518,6 +564,11 @@ const WorkCenters: React.FC = () => {
   const handleDeselect = () => {
     setSelectedStationId(null);
     stampStationParam(null);
+    // Drop the machine pick too, param and all, or the next refetch relights it.
+    setSelectedEquipmentId(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('equipment');
+    window.history.replaceState(null, '', url.toString());
     closeToolCabinet();
   };
 
@@ -768,9 +819,9 @@ const WorkCenters: React.FC = () => {
     try {
       await showConfirm({
         title: `Delete ${st.code}?`,
-        message: `"${st.name}" and its equipment assignments will be removed.`,
+        message: `"${st.name}" will be removed, and the machines standing at it unplaced.`,
         infoMessage: st.equipment?.length
-          ? `This station currently holds ${st.equipment.length} equipment assignment(s).`
+          ? `This station currently holds ${st.equipment.length} machine(s). They stay in the registry, unplaced.`
           : undefined,
         confirmLabel: 'Delete',
         confirmVariant: 'red',
@@ -788,18 +839,26 @@ const WorkCenters: React.FC = () => {
     }
   };
 
-  const assignEquipment = async (stationId: number, assetId: number) => {
+  // Spec 2026-12-24 moved placement off `work_station_assets` onto the equipment
+  // registry: assigning is a PUT that sets the station, unassigning clears it.
+  // Both columns go together so the row never records a station in a center it
+  // is not in. Any number of instances of one machine type may be assigned here —
+  // the registry has no per-asset cap.
+  const assignEquipment = async (stationId: number, equipmentId: number) => {
     try {
-      await api.workStations.assignAsset(stationId, { assetId });
+      await api.equipment.update(equipmentId, {
+        work_center_id: workCenterId,
+        work_station_id: stationId,
+      });
       setRefreshKey((k) => k + 1);
     } catch (e) {
       setDetailError(msg(e));
     }
   };
 
-  const unassignEquipment = async (assignmentId: number) => {
+  const unassignEquipment = async (equipmentId: number) => {
     try {
-      await api.workStations.unassignAsset(assignmentId);
+      await api.equipment.update(equipmentId, { work_station_id: null });
       setRefreshKey((k) => k + 1);
     } catch (e) {
       setDetailError(msg(e));
@@ -906,6 +965,7 @@ const WorkCenters: React.FC = () => {
               center={center}
               stations={stations}
               selectedStationId={selectedStationId}
+              selectedEquipmentId={highlightedEquipmentId}
               draftStation={draftStation}
               stationQueues={stationQueues}
               centerQueueCount={centerQueue.length}
