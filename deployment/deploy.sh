@@ -119,10 +119,10 @@ kubectl wait --for=condition=complete job/crucible-db-migration --timeout=300s |
 echo ""
 echo "=== Deployment Summary ==="
 echo "Backend service: crucible-backend-svc (port 8080)"
-echo "Frontend service: crucible-frontend-svc (port 3000)"
+echo "Frontend service: crucible-frontend-svc (port 80)"
 echo "Ingress configured for crucible.local"
 
 echo ""
 echo "To test locally:"
 echo "- Port forward backend: kubectl port-forward svc/crucible-backend-svc 8080:8080"
-echo "- Port forward frontend: kubectl port-forward svc/crucible-frontend-svc 3000:3000"
+echo "- Port forward frontend: kubectl port-forward svc/crucible-frontend-svc 3000:80"
