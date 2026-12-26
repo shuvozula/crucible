@@ -412,7 +412,7 @@ export const moduleStats = async (): Promise<Record<string, number>> => {
   return counts;
 };
 
-// Build stat cards: top 4 by count (if any have data), else fallback order
+// Build stat cards: the first four modules, with their actual counts (0 if none)
 export function buildStatCards(counts: Record<string, number>): Array<{
   key: string;
   value: string;
@@ -420,12 +420,6 @@ export function buildStatCards(counts: Record<string, number>): Array<{
   navigateId: string;
   count: number;
 }> {
-  const withCounts = STAT_MODULES
-    .filter(m => counts[m.id] > 0)
-    .sort((a, b) => counts[b.id] - counts[a.id])
-    .slice(0, 4);
-
-  // Always show the top 4 default stat cards, with actual counts (0 if none)
   return STAT_MODULES.slice(0, 4).map(m => ({
     key: m.id,
     value: (counts[m.id] ?? 0).toString(),

@@ -57,7 +57,7 @@ const XBomCreateForm: React.FC<{ onBack: () => void; onCreated: (id: number | nu
   const [formErrors, setFormErrors] = useState<string | null>(null);
   // Asset this BOM will be linked to (set by the Add Asset wizard hand-off,
   // and by the Edit-Asset BOM panel's "create new BOM" detour).
-  const linkedAssetId = React.useMemo(readAssetFilter, []);
+  const linkedAssetId = React.useMemo(() => readAssetFilter(), []);
 
   useEffect(() => {
     api.xboms.getStatuses().then(setStatuses).catch(() => {

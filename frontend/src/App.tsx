@@ -21,19 +21,6 @@ import Tools from './pages/Tools';
 import Equipment from './pages/Equipment';
 import { moduleNavigator } from './services/api';
 
-const MODULES: Array<{ id: string; label: string; icon: string }> = [
-  { id: 'asset', label: 'Assets', icon: '🏭' },
-  { id: 'bom', label: 'BOM Management', icon: '📋' },
-  { id: 'unit-of-measures', label: 'Units of Measure', icon: '📏' },
-  { id: 'non-conformances', label: 'Non Conformances', icon: '⚠️' },
-  { id: 'work-orders', label: 'Work Orders', icon: '📝' },
-  { id: 'purchase-orders', label: 'Purchase Orders', icon: '🛒' },
-  { id: 'production-runs', label: 'Production Runs', icon: '⚙️' },
-  { id: 'test-data', label: 'Test Data', icon: '🧪' },
-  { id: 'work-instructions', label: 'Work Instructions', icon: '📖' },
-  { id: 'user-management', label: 'User Management', icon: '👥' },
-];
-
 const App: React.FC = () => {
   const [activePage, setActivePage] = useState<string>(moduleNavigator.getCurrentModule());
 

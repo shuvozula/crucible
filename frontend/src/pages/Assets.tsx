@@ -514,7 +514,6 @@ const AssetDetailView: React.FC<{
   const [showCadViewer, setShowCadViewer] = useState(false);
   const ptKey = asset.procurementType ?? '';
   const isBuy = ptKey.toLowerCase() === 'buy';
-  const isMake = ptKey.toLowerCase() === 'make';
   const categoryLabel = ASSET_CATEGORIES.find(c => c.key === asset.category)?.label ?? (asset.category || '—');
   const statusLabel = ASSET_STATUSES.find(s => s.key === asset.statusKey)?.label ?? (asset.statusKey || '—');
   const ptLabel = PROCUREMENT_TYPES.find(pt => pt.key === ptKey.toLowerCase())?.label ?? (ptKey || '—');
@@ -614,7 +613,7 @@ interface AssetFormProps {
  * the edit form in place. Creating assets goes through AddAssetWizard.
  */
 const AssetForm: React.FC<AssetFormProps> = ({ asset, onBack, onUpdated }) => {
-  const [categories, setCategories] = useState<Array<{ key: string; label: string }>>(ASSET_CATEGORIES);
+  const [categories] = useState<Array<{ key: string; label: string }>>(ASSET_CATEGORIES);
   const [statuses, setStatuses] = useState<Array<{ key: string; label: string }>>([]);
   const [uoms, setUoms] = useState<Array<{ id: number; code: string; name: string }>>([]);
   const [procurementTypes, setProcurementTypes] = useState<Array<{ key: string; label: string }>>(PROCUREMENT_TYPES);
