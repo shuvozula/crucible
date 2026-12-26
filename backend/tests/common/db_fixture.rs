@@ -38,6 +38,9 @@ pub async fn test_db() -> TestDb {
         ))
         .with_env_var("POSTGRES_USER", "postgres")
         .with_env_var("POSTGRES_PASSWORD", "postgres")
+        // testcontainers' default 60s startup budget flakes when ~18 parallel
+        // tests cold-boot PostGIS at once; 180s keeps contention from failing start().
+        .with_startup_timeout(std::time::Duration::from_secs(180))
         .start()
         .await
         .expect("Failed to start PostGIS container");
