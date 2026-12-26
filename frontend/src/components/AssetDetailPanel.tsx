@@ -4,7 +4,6 @@ import LabelBubble from './LabelBubble';
 import LowerBoundArrow from './LowerBoundArrow';
 import { api, moduleNavigator } from '../services/api';
 import {
-  ASSET_CATEGORIES,
   ASSET_STATUSES,
   PROCUREMENT_COLORS,
   PROCUREMENT_TYPES,

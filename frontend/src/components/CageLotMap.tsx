@@ -279,7 +279,7 @@ function buildNodes(
     ...(showPlaceholders
       ? placed.cages
           .filter(({ cage }) => cage.id !== DRAFT_CAGE_ID)
-          .map(({ cage, width }): Node => {
+          .map(({ cage }): Node => {
             const cageLots = placed.lots.filter((lp) => lp.lot.cage_id === cage.id);
             const y = cageLots.length
               ? Math.max(...cageLots.map((lp) => lp.y + lp.height)) + LOT_GAP
