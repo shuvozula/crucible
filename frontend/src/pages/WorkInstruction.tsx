@@ -2,15 +2,13 @@ import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { api, moduleNavigator } from '../services/api';
 import DataPage from './DataPage';
 import LabelBubble from '../components/LabelBubble';
-import { useDialog } from '../components/dialog';
 import { backButtonClass, backArrow } from './XBomItem';
 import { WI_STATUS_COLORS } from './WorkOrderForm';
+import WorkInstructionForm from './WorkInstructionForm';
 import {
-  deliverTo,
   groupStepsByCenter,
   nestChildSteps,
   resolveStepTools,
-  stepLabel,
   type RoutingStep,
   type StepNode,
 } from '../utils/workInstructionRouting';
@@ -66,6 +64,13 @@ const readInstructionId = (): number | null => {
   return Number.isInteger(id) && id > 0 ? id : null;
 };
 
+/** `/work-instructions/new` opens the authoring form (page-side dispatch,
+ *  `/boms/new` precedent — App switches on the first path segment only). */
+const readIsNewForm = (): boolean => {
+  const seg = window.location.pathname.split('?')[0].split('/').filter(Boolean);
+  return seg[0] === 'work-instructions' && seg[1] === 'new';
+};
+
 /** `?step={id}` — the selected step. Selection writes it (replaced, not pushed)
  *  so Back from a work-center/station link restores the step's focus; a stale
  *  id is ignored by the load effect, which falls back to the first step. */
@@ -76,9 +81,6 @@ const readStepParam = (): number | null => {
   return Number.isInteger(id) && id > 0 ? id : null;
 };
 
-const inputClass =
-  'w-full px-3 py-2 bg-[#27272a] border border-[#3f3f46] rounded-md text-[#fafafa] text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent placeholder:text-[#71717a]';
-const labelClass = 'block text-sm font-medium text-[#a1a1aa] mb-1';
 const fieldLabelClass = 'text-xs uppercase tracking-wide text-[#71717a]';
 const linkClass = 'text-violet-400 transition-colors duration-150 hover:text-violet-300';
 const emptyNoteClass =
@@ -88,7 +90,7 @@ const toolBubbleClass =
   'rounded-full border border-[#3f3f46] bg-[#27272a] px-2.5 py-1 text-xs transition-colors duration-150';
 
 const WorkInstruction: React.FC = () => {
-  const { openDialog } = useDialog();
+  const [isForm, setIsForm] = useState(readIsNewForm);
   const [instructionId, setInstructionId] = useState<number | null>(readInstructionId);
   const [catalog, setCatalog] = useState<InstructionRow[]>([]);
   const [wos, setWos] = useState<WoRow[]>([]);
@@ -102,12 +104,14 @@ const WorkInstruction: React.FC = () => {
   const [selectedStepId, setSelectedStepId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
   const [showCadViewer, setShowCadViewer] = useState(false);
 
   // Route sync — back/forward and moduleNavigator navigation (WorkOrders precedent).
   useEffect(() => {
-    const sync = () => setInstructionId(readInstructionId());
+    const sync = () => {
+      setIsForm(readIsNewForm());
+      setInstructionId(readInstructionId());
+    };
     window.addEventListener('popstate', sync);
     const unsubscribe = moduleNavigator.subscribe(sync);
     return () => {
@@ -117,6 +121,7 @@ const WorkInstruction: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    if (isForm) return;
     let cancelled = false;
     const load = async () => {
       setLoading(true);
@@ -196,14 +201,32 @@ const WorkInstruction: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [instructionId]);
+  }, [instructionId, isForm]);
 
   // Grouping keeps every row, so the load's first-step preselect still resolves.
-  const groups = useMemo(() => groupStepsByCenter(nestChildSteps(steps)), [steps]);
+  const tree = useMemo(() => nestChildSteps(steps), [steps]);
+  const groups = useMemo(() => groupStepsByCenter(tree), [tree]);
+  /** id → depth-aware label for the detail pane (the selected row is flat). */
+  const labelsById = useMemo(() => {
+    const m = new Map<number, string>();
+    const walk = (nodes: StepNode[]): void => {
+      for (const n of nodes) {
+        m.set(n.id, n.label);
+        walk(n.children);
+      }
+    };
+    walk(tree);
+    return m;
+  }, [tree]);
+
+  // `/work-instructions/new` — the authoring form owns this render entirely.
+  if (isForm) return <WorkInstructionForm />;
+
   // The routing rows arrive enriched, so the detail pane names center and
   // station without a second fetch.
   const selectedStep = steps.find((s) => s.id === selectedStepId) ?? null;
-  const delivery = selectedStep ? deliverTo(steps, selectedStep.id) : null;
+  /** The selected step's tool bubbles — resolved once for the condition and the map. */
+  const stepToolBubbles = selectedStep ? resolveStepTools(selectedStep.tool_ids, tools) : [];
 
   // Selection is URL-owned (?step=) and replaced, not pushed: clicking through
   // steps must not spam Back, and the entry survives navigating away and back.
@@ -229,7 +252,7 @@ const WorkInstruction: React.FC = () => {
         >
           <div className="flex items-center gap-2">
             <span className="flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#27272a] px-1 text-xs text-[#a1a1aa]">
-              {stepLabel(node)}
+              {node.label}
             </span>
             <span className="text-sm text-[#fafafa]">{node.description}</span>
           </div>
@@ -260,85 +283,13 @@ const WorkInstruction: React.FC = () => {
     </button>
   );
 
-  // ---- New-instruction dialog (the catalog's New button) ----
-  const openNewDialog = () => {
-    const f = { title: '', version: '1.0', description: '', assetId: '' };
-    setFeedback(null);
-    openDialog({
-      type: 'custom',
-      title: 'New Work Instruction',
-      message: null,
-      icon: 'none',
-      confirmLabel: 'Create',
-      children: (
-        <div className="space-y-3">
-          <div>
-            <label className={labelClass}>Title</label>
-            <input
-              className={inputClass}
-              defaultValue={f.title}
-              onChange={(e) => { f.title = e.target.value; }}
-              placeholder="e.g. Torque the engine-mount fasteners"
-            />
-          </div>
-          <div>
-            <label className={labelClass}>Version</label>
-            <input
-              className={inputClass}
-              defaultValue={f.version}
-              onChange={(e) => { f.version = e.target.value; }}
-            />
-          </div>
-          <div>
-            <label className={labelClass}>Description</label>
-            <input
-              className={inputClass}
-              defaultValue={f.description}
-              onChange={(e) => { f.description = e.target.value; }}
-            />
-          </div>
-          <div>
-            <label className={labelClass}>Asset ID</label>
-            <input
-              type="number"
-              className={inputClass}
-              defaultValue={f.assetId}
-              onChange={(e) => { f.assetId = e.target.value; }}
-              placeholder="Optional — links the instruction to an asset"
-            />
-          </div>
-        </div>
-      ),
-    })
-      .then(async () => {
-        if (!f.title.trim()) {
-          setFeedback('A work instruction needs a title.');
-          return;
-        }
-        try {
-          await api.workInstructions.create({
-            title: f.title.trim(),
-            version: f.version.trim() || undefined,
-            description: f.description.trim() || undefined,
-            asset_id: f.assetId.trim() ? Number(f.assetId) : undefined,
-          });
-          setCatalog(await api.workInstructions.getAll());
-        } catch (e) {
-          setFeedback(e instanceof Error ? e.message : 'Failed to create the work instruction.');
-        }
-      })
-      .catch(() => {
-        /* cancelled */
-      });
-  };
-
   // ---- Catalog (bare /work-instructions): the house DataPage table ----
   if (instructionId === null) {
     return (
       <DataPage
         title="Work Instructions"
         addButtonLabel="New"
-        onAddClick={openNewDialog}
+        onAddClick={() => moduleNavigator.navigateTo('/work-instructions/new')}
         onRowClick={(item) => moduleNavigator.navigateTo(`/work-instructions/${item.id}`)}
         loading={loading}
         error={error}
@@ -360,7 +311,6 @@ const WorkInstruction: React.FC = () => {
           return undefined;
         }}
         sortValue={(item, col) => (col === 'work_order' ? item.work_order_id ?? -1 : undefined)}
-        feedbackMessage={feedback}
       />
     );
   }
@@ -473,7 +423,7 @@ const WorkInstruction: React.FC = () => {
                 {selectedStep ? (
                   <div className="mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
                     <div>
-                      <div className={fieldLabelClass}>Step {stepLabel(selectedStep)}</div>
+                      <div className={fieldLabelClass}>Step {labelsById.get(selectedStep.id)}</div>
                       <p className="mt-1 text-sm text-[#fafafa]">{selectedStep.description}</p>
                     </div>
                     <div>
@@ -522,11 +472,11 @@ const WorkInstruction: React.FC = () => {
                           : '—'}
                       </p>
                     </div>
-                    {resolveStepTools(selectedStep.required_tools, selectedStep.work_center_id, tools).length > 0 && (
+                    {stepToolBubbles.length > 0 && (
                       <div>
                         <div className={fieldLabelClass}>Required tools</div>
                         <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          {resolveStepTools(selectedStep.required_tools, selectedStep.work_center_id, tools).map((b) => (
+                          {stepToolBubbles.map((b) => (
                             <button
                               key={b.id}
                               type="button"
@@ -552,26 +502,11 @@ const WorkInstruction: React.FC = () => {
                         <p className="mt-1 text-sm text-[#a1a1aa]">{selectedStep.quality_checkpoints}</p>
                       </div>
                     )}
-                    {/* Derived handoff: the next top-level step in another center. */}
-                    {delivery && (
+                    {/* Authored handoff (spec 2026-12-26): stored per step, free text. */}
+                    {selectedStep.deliver_to_location && (
                       <div>
                         <div className={fieldLabelClass}>Deliver to</div>
-                        <p className="mt-1 text-sm text-[#a1a1aa]">
-                          {delivery.work_center_id != null ? (
-                            <button
-                              type="button"
-                              title="Open this work center"
-                              onClick={() => moduleNavigator.navigateTo(`/work-centers/${delivery.work_center_id}`)}
-                              className={linkClass}
-                            >
-                              {delivery.work_center_name ?? `Work Center #${delivery.work_center_id}`}
-                            </button>
-                          ) : (
-                            delivery.work_center_name ?? 'Unassigned'
-                          )}
-                          {' — step '}
-                          {stepLabel(delivery)}
-                        </p>
+                        <p className="mt-1 text-sm text-[#a1a1aa]">{selectedStep.deliver_to_location}</p>
                       </div>
                     )}
 

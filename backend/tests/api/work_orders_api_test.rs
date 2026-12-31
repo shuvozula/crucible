@@ -224,7 +224,7 @@ mod work_orders_api_tests {
         // WOs, so the catalog has no unattached draft to borrow).
         let req = test::TestRequest::post()
             .uri("/api/work-instructions")
-            .set_json(serde_json::json!({ "title": "Gate-test instruction" }))
+            .set_json(serde_json::json!({ "title": "Gate-test instruction", "asset_id": asset.id }))
             .to_request();
         let resp = test::call_service(&app, req).await;
         assert_eq!(resp.status(), 201, "POST /api/work-instructions must be reachable");

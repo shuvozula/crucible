@@ -135,9 +135,17 @@ export const api = {
       const qs = q.toString();
       return fetch(`/api/work-instruction-steps${qs ? `?${qs}` : ''}`).then(r => jsonResponse<any[]>(r));
     },
+    /** Author one step (spec 2026-12-26). POST parents before children, mapping
+     *  each child's `parent_step_id` from the parent's returned id. */
+    create: (instructionId: number, data: Record<string, unknown>) =>
+      fetch(`/api/work-instructions/${instructionId}/steps`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }).then(r => jsonResponse<any>(r)),
   },
   /** The tools registry (Settings → Tools) — the instruction detail pane's
-   *  tool bubbles resolve each step-listed name against these rows. */
+   *  tool bubbles resolve each step's `tool_ids` against these rows. */
   tools: {
     getAll: () => fetch('/api/tools').then(r => jsonResponse<any[]>(r)),
     /** Body: {name, description?, work_center_id?} — absent/null location = Unassigned. */

@@ -23,3 +23,4 @@ pub mod inventory_lots;
 pub mod work_stations;
 pub mod tools;
 pub mod equipment;
+pub mod step_tools;

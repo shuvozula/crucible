@@ -25,11 +25,23 @@ pub struct Model {
     /// 0 for the step itself, 1+ for its children. Children share the parent's
     /// `step_number` — a text sort key would order "10" before "2".
     pub sub_number: i32,
+    /// Authored handoff target — free text (bin, bench, center or "Complete");
+    /// required by the step-create API (m20261226_043).
+    pub deliver_to_location: Option<String>,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {}
+pub enum Relation {
+    #[sea_orm(has_many = "super::step_tools::Entity")]
+    StepTools,
+}
+
+impl Related<super::step_tools::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::StepTools.def()
+    }
+}
 
 impl ActiveModelBehavior for ActiveModel {}

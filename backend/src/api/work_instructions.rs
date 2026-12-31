@@ -18,6 +18,8 @@ pub fn config(cfg: &mut web::ServiceConfig) {
         .route("/api/work-orders/{id}/instructions/{instruction_id}", web::delete().to(detach_instruction))
         .route("/work-instructions/{id}/steps", web::get().to(get_work_instruction_steps))
         .route("/api/work-instructions/{id}/steps", web::get().to(get_work_instruction_steps))
+        .route("/work-instructions/{id}/steps", web::post().to(create_work_instruction_step))
+        .route("/api/work-instructions/{id}/steps", web::post().to(create_work_instruction_step))
         .route("/work-instruction-steps", web::get().to(get_routing_steps))
         .route("/api/work-instruction-steps", web::get().to(get_routing_steps));
 }
@@ -64,11 +66,12 @@ async fn get_work_instructions(
 /**
 Creates a standalone catalog work instruction.
 
-`title` is required (readable 422 when missing or blank); `version`
-defaults to `"1.0"`; `description`, `content` and `asset_id` are optional —
-an unknown asset is a readable 422, never a driver-string 500 from the FK.
-Status is forced to `draft` regardless of the body (catalog entries enter
-the approval pipeline) and `work_order_id` stays null until a work order
+`title` and `asset_id` are required (readable 422 when missing or blank) —
+an instruction is based off an asset (spec 2026-12-26); an unknown asset is
+also a readable 422, never a driver-string 500 from the FK. `version`
+defaults to `"1.0"`; `description` and `content` are optional. Status is
+forced to `draft` regardless of the body (catalog entries enter the
+approval pipeline) and `work_order_id` stays null until a work order
 attaches the instruction.
 */
 async fn create_work_instruction(
@@ -106,7 +109,12 @@ async fn create_work_instruction(
                 }
             }
         }
-        None => None,
+        None => {
+            return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                "status": "error",
+                "message": "asset_id is required — an instruction is based off an asset",
+            })))
+        }
     };
 
     let version = wi_data
@@ -421,6 +429,275 @@ async fn get_routing_steps(
         Err(e) => Ok(HttpResponse::InternalServerError().json(json!({
             "status": "error",
             "message": format!("Failed to load routing steps: {e}"),
+        }))),
+    }
+}
+
+/**
+Creates one step on an instruction — the authoring form's write path (spec
+`docs/specs/2026-12-26-work-instruction-authoring-design.md`). Body:
+`description`, `work_center_id` and `deliver_to_location` required; optional
+`work_station_id` (a non-cabinet bench in that center), `estimated_time`
+(minutes), `tool_ids` (registry instances), `safety_precautions`,
+`quality_checkpoints` and `parent_step_id` (a step of the same instruction —
+steps nest at most three levels: Step → sub-step → sub-sub-step). An unknown
+instruction is a 404; bad references are readable 422s.
+*/
+async fn create_work_instruction_step(
+    db: web::Data<DatabaseConnection>,
+    path: web::Path<i32>,
+    body: web::Json<serde_json::Value>,
+) -> Result<HttpResponse> {
+    let instruction_id = path.into_inner();
+    let data = body.into_inner();
+
+    match crate::services::work_instructions_service::get_work_instruction_by_id(&db, instruction_id).await {
+        Ok(Some(_)) => {}
+        Ok(None) => {
+            return Ok(HttpResponse::NotFound().json(json!({
+                "status": "error",
+                "message": format!("work instruction {instruction_id} not found"),
+            })))
+        }
+        Err(e) => {
+            return Ok(HttpResponse::InternalServerError().json(json!({
+                "status": "error",
+                "message": format!("Failed to load work instruction: {e}"),
+            })))
+        }
+    }
+
+    let description = match data.get("description").and_then(|v| v.as_str()) {
+        Some(s) if !s.trim().is_empty() => s.trim().to_string(),
+        _ => {
+            return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                "status": "error",
+                "message": "description is required",
+            })))
+        }
+    };
+    let deliver_to_location = match data.get("deliver_to_location").and_then(|v| v.as_str()) {
+        Some(s) if !s.trim().is_empty() => s.trim().to_string(),
+        _ => {
+            return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                "status": "error",
+                "message": "deliver_to_location is required",
+            })))
+        }
+    };
+
+    let work_center_id = match data.get("work_center_id").and_then(|v| v.as_i64()) {
+        Some(id) => id as i32,
+        None => {
+            return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                "status": "error",
+                "message": "work_center_id is required",
+            })))
+        }
+    };
+    match crate::services::work_centers_service::get_work_center_by_id(&db, work_center_id).await {
+        Ok(Some(_)) => {}
+        Ok(None) => {
+            return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                "status": "error",
+                "message": format!("work center {work_center_id} not found"),
+            })))
+        }
+        Err(e) => {
+            return Ok(HttpResponse::InternalServerError().json(json!({
+                "status": "error",
+                "message": format!("Failed to load work center: {e}"),
+            })))
+        }
+    }
+
+    let work_station_id = match data.get("work_station_id") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(v) => match v.as_i64() {
+            Some(id) => {
+                let id = id as i32;
+                match crate::services::work_stations_service::get_work_station_by_id(&db, id).await {
+                    Ok(Some(st)) => {
+                        if st.is_cabinet {
+                            return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                                "status": "error",
+                                "message": format!("work station {id} is a cabinet — steps pin to benches"),
+                            })));
+                        }
+                        if st.work_center_id != work_center_id {
+                            return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                                "status": "error",
+                                "message": format!("work station {id} is not in work center {work_center_id}"),
+                            })));
+                        }
+                        Some(id)
+                    }
+                    Ok(None) => {
+                        return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                            "status": "error",
+                            "message": format!("work station {id} not found"),
+                        })))
+                    }
+                    Err(e) => {
+                        return Ok(HttpResponse::InternalServerError().json(json!({
+                            "status": "error",
+                            "message": format!("Failed to load work station: {e}"),
+                        })))
+                    }
+                }
+            }
+            None => {
+                return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                    "status": "error",
+                    "message": "work_station_id must be an integer",
+                })))
+            }
+        }
+    };
+
+    let safety_precautions = data.get("safety_precautions").and_then(|v| v.as_str()).map(str::to_string);
+    let quality_checkpoints = data.get("quality_checkpoints").and_then(|v| v.as_str()).map(str::to_string);
+    let estimated_time = match data.get("estimated_time") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(v) => match v.as_f64() {
+            Some(t) => Some(t),
+            None => {
+                return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                    "status": "error",
+                    "message": "estimated_time must be a number",
+                })))
+            }
+        }
+    };
+
+    let mut tool_ids: Vec<i32> = Vec::new();
+    match data.get("tool_ids") {
+        None | Some(serde_json::Value::Null) => {}
+        Some(serde_json::Value::Array(items)) => {
+            for item in items {
+                match item.as_i64() {
+                    Some(id) => {
+                        let id = id as i32;
+                        if !tool_ids.contains(&id) {
+                            tool_ids.push(id);
+                        }
+                    }
+                    None => {
+                        return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                            "status": "error",
+                            "message": "tool_ids must be an array of integers",
+                        })))
+                    }
+                }
+            }
+        }
+        Some(_) => {
+            return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                "status": "error",
+                "message": "tool_ids must be an array of integers",
+            })))
+        }
+    }
+    if !tool_ids.is_empty() {
+        let known: std::collections::HashSet<i32> = match crate::services::tools_service::get_all_tools(&db).await {
+            Ok(tools) => tools.into_iter().map(|row| row.tool.id).collect(),
+            Err(e) => {
+                return Ok(HttpResponse::InternalServerError().json(json!({
+                    "status": "error",
+                    "message": format!("Failed to load tools: {e}"),
+                })))
+            }
+        };
+        let missing: Vec<String> = tool_ids
+            .iter()
+            .filter(|id| !known.contains(id))
+            .map(|id| id.to_string())
+            .collect();
+        if !missing.is_empty() {
+            return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                "status": "error",
+                "message": format!("unknown tool ids: {}", missing.join(", ")),
+            })));
+        }
+    }
+
+    let parent_step_id = match data.get("parent_step_id") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(v) => match v.as_i64() {
+            Some(id) => {
+                let id = id as i32;
+                let siblings = match crate::services::work_instructions_service::get_work_instruction_steps(&db, instruction_id).await {
+                    Ok(s) => s,
+                    Err(e) => {
+                        return Ok(HttpResponse::InternalServerError().json(json!({
+                            "status": "error",
+                            "message": format!("Failed to load instruction steps: {e}"),
+                        })))
+                    }
+                };
+                if !siblings.iter().any(|s| s.id == id) {
+                    return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                        "status": "error",
+                        "message": format!("parent step {id} not found on work instruction {instruction_id}"),
+                    })));
+                }
+                // Depth of a step = its position in the parent chain; the
+                // bounded walk keeps a corrupt cycle from spinning. The new
+                // child would sit one deeper, and steps nest at most three
+                // levels (spec decision, 2026-12-26).
+                let depth = |step_id: i32| {
+                    let mut d = 1;
+                    let mut cur = step_id;
+                    while d < 16 {
+                        match siblings.iter().find(|s| s.id == cur).and_then(|s| s.parent_step_id) {
+                            Some(p) => {
+                                d += 1;
+                                cur = p;
+                            }
+                            None => break,
+                        }
+                    }
+                    d
+                };
+                if depth(id) >= 3 {
+                    return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                        "status": "error",
+                        "message": format!("step {id} is already three levels deep — steps nest at most Step → sub-step → sub-sub-step"),
+                    })));
+                }
+                Some(id)
+            }
+            None => {
+                return Ok(HttpResponse::UnprocessableEntity().json(json!({
+                    "status": "error",
+                    "message": "parent_step_id must be an integer",
+                })))
+            }
+        }
+    };
+
+    match crate::services::work_instructions_service::create_step(
+        &db,
+        instruction_id,
+        parent_step_id,
+        &description,
+        work_center_id,
+        work_station_id,
+        estimated_time,
+        safety_precautions.as_deref(),
+        quality_checkpoints.as_deref(),
+        &deliver_to_location,
+        &tool_ids,
+    )
+    .await
+    {
+        Ok(step) => Ok(HttpResponse::Created().json(json!({
+            "status": "success",
+            "data": step,
+        }))),
+        Err(e) => Ok(HttpResponse::InternalServerError().json(json!({
+            "status": "error",
+            "message": format!("Failed to create step: {e}"),
         }))),
     }
 }

@@ -26,7 +26,22 @@ pub struct Model {
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {}
+pub enum Relation {
+    /// The catalog instruction a work order attached (FK in DDL since m033 —
+    /// the model just never declared it; tech-debt pay-down, spec 2026-12-26).
+    #[sea_orm(
+        belongs_to = "super::work_orders::Entity",
+        from = "Column::WorkOrderId",
+        to = "super::work_orders::Column::Id"
+    )]
+    WorkOrder,
+}
+
+impl Related<super::work_orders::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::WorkOrder.def()
+    }
+}
 
 impl ActiveModelBehavior for ActiveModel {}
 

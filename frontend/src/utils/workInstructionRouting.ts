@@ -30,10 +30,16 @@ export interface RoutingStep {
   work_station_id?: number | null;
   work_station_code?: string | null;
   work_station_name?: string | null;
+  /** Authored handoff text (spec 2026-12-26) — every new step stores one. */
+  deliver_to_location?: string | null;
+  /** Registry tool ids this step requires (the step_tools join). */
+  tool_ids?: number[];
 }
 
-/** A top-level step with its children attached. */
+/** A step with its children attached; `label` is the depth-aware run number
+ *  (`1` → `1.1` → `1.1.1`) stamped by `nestChildSteps`. */
 export interface StepNode extends RoutingStep {
+  label: string;
   children: StepNode[];
 }
 
@@ -46,7 +52,9 @@ export interface CenterGroup {
 
 export const UNASSIGNED_CENTER = 'Unassigned';
 
-/** `1` for a parent step, `1.1` for its first child. */
+/** Two-tier label for a flat row: `1` for a parent step, `1.1` for its first
+ *  child. Nested views use `StepNode.label` — this collides at three tiers
+ *  (the WorkCenters routed panel lists flat rows, so it keeps this). */
 export function stepLabel(step: { step_number: number; sub_number: number }): string {
   return step.sub_number > 0 ? `${step.step_number}.${step.sub_number}` : `${step.step_number}`;
 }
@@ -59,7 +67,7 @@ export function stepLabel(step: { step_number: number; sub_number: number }): st
  */
 export function nestChildSteps(steps: RoutingStep[]): StepNode[] {
   const nodes = new Map<number, StepNode>();
-  for (const s of steps) nodes.set(s.id, { ...s, children: [] });
+  for (const s of steps) nodes.set(s.id, { ...s, label: stepLabel(s), children: [] });
 
   const roots: StepNode[] = [];
   for (const s of steps) {
@@ -68,6 +76,16 @@ export function nestChildSteps(steps: RoutingStep[]): StepNode[] {
     if (parent && parent !== node) parent.children.push(node);
     else roots.push(node);
   }
+
+  // Re-number from the tree path so a child listed before its parent still
+  // gets `parent.label.child.sub_number` (1.1, 1.1.1 …).
+  function renumber(node: StepNode): void {
+    for (const child of node.children) {
+      child.label = `${node.label}.${child.sub_number}`;
+      renumber(child);
+    }
+  }
+  for (const root of roots) renumber(root);
   return roots;
 }
 
@@ -93,32 +111,6 @@ export function groupStepsByCenter(nodes: StepNode[]): CenterGroup[] {
 
   const routed = groups.filter((g) => g.centerId !== null);
   return [...routed, ...groups.filter((g) => g.centerId === null)];
-}
-
-/**
- * The step this one hands off to: the next **top-level** step in a different
- * work center. Derived from order and tags, never stored, so reordering a step
- * can't leave a stale pointer.
- *
- * `null` when the step is unrouted, the next step shares its center, or no
- * step follows in another center.
- */
-export function deliverTo(steps: RoutingStep[], fromStepId: number): RoutingStep | null {
-  const index = steps.findIndex((s) => s.id === fromStepId);
-  if (index < 0) return null;
-  const from = steps[index]!;
-  if (from.work_center_id == null) return null;
-
-  return (
-    steps
-      .slice(index + 1)
-      .find(
-        (s) =>
-          s.parent_step_id == null &&
-          s.work_center_id != null &&
-          s.work_center_id !== from.work_center_id,
-      ) ?? null
-  );
 }
 
 /**
@@ -225,25 +217,18 @@ export interface ToolBubble {
 }
 
 /**
- * Resolves a step's required-tool phrases against the registry: a phrase
- * becomes a bubble only when an instance's tool type (asset) name matches it
- * exactly AND the instance sits in the step's work center. No match → **no
- * entry** — a tool absent from the step's center must be assigned explicitly,
- * never defaulted (spec 2026-12-20 round 3c). An unrouted step has no center,
- * so it resolves to nothing.
+ * Resolves a step's `tool_ids` (the step_tools join, spec 2026-12-26) against
+ * the registry: an id becomes a bubble only when it names a real instance.
+ * Unknown ids are skipped, never defaulted.
  */
 export function resolveStepTools(
-  requiredTools: string | null | undefined,
-  centerId: number | null | undefined,
+  toolIds: number[] | null | undefined,
   tools: { id: number; asset_name: string; work_center_id?: number | null }[],
 ): ToolBubble[] {
-  if (centerId == null || !requiredTools) return [];
+  if (!toolIds || toolIds.length === 0) return [];
   const bubbles: ToolBubble[] = [];
-  const seen = new Set<string>();
-  for (const phrase of requiredTools.split(',').map((p) => p.trim()).filter(Boolean)) {
-    if (seen.has(phrase)) continue;
-    seen.add(phrase);
-    const hit = tools.find((t) => t.asset_name === phrase && t.work_center_id === centerId);
+  for (const id of toolIds) {
+    const hit = tools.find((t) => t.id === id);
     if (hit) bubbles.push({ id: hit.id, name: hit.asset_name, destination: toolDestination(hit) });
   }
   return bubbles;
