@@ -11,7 +11,6 @@ import QueueBar from '../components/QueueBar';
 import SideDrawer, { PanelField } from '../components/SideDrawer';
 import { EQUIPMENT_TAG } from '../constants/categoryMap';
 import {
-  deliverTo,
   stepLabel,
   workOrdersQueuedAtCenter,
   workOrdersQueuedAtStation,
@@ -338,11 +337,9 @@ const WorkCenters: React.FC = () => {
 
   const [refreshKey, setRefreshKey] = useState(0);
 
-  /** Routed-work rows for the detail panel, each with its derived handoff. */
-  const routedRows = useMemo(
-    () => (detail?.routed ?? []).map((step) => ({ step, handoff: deliverTo(detail.routed, step.id) })),
-    [detail],
-  );
+  /** Routed-work rows for the detail panel — the handoff is authored per step
+   *  now (`deliver_to_location`, spec 2026-12-26), not derived. */
+  const routedRows = useMemo(() => detail?.routed ?? [], [detail]);
 
   /** The center's queue bucket — WOs whose route steps land in this center. */
   const centerQueue = useMemo(
@@ -1002,7 +999,7 @@ const WorkCenters: React.FC = () => {
             <div className="mt-3 rounded-lg border border-[#3f3f46] bg-[#1c1c1f] p-4">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-[#71717a]">Routed work</h3>
               <ul className="mt-2 space-y-1.5">
-                {routedRows.map(({ step, handoff }) => (
+                {routedRows.map((step) => (
                   <li key={step.id} className="flex flex-wrap items-baseline gap-x-2 text-sm">
                     <span className="font-mono text-xs text-[#a1a1aa]">{stepLabel(step)}</span>
                     <span className="text-[#fafafa]">
@@ -1011,10 +1008,8 @@ const WorkCenters: React.FC = () => {
                     {step.work_order_number && (
                       <span className="text-xs text-[#71717a]">{step.work_order_number}</span>
                     )}
-                    {handoff && (
-                      <span className="text-xs text-[#71717a]">
-                        → {handoff.work_center_name} (step {stepLabel(handoff)})
-                      </span>
+                    {step.deliver_to_location && (
+                      <span className="text-xs text-[#71717a]">→ {step.deliver_to_location}</span>
                     )}
                   </li>
                 ))}

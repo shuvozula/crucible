@@ -15,7 +15,7 @@ use rstest::*;
 mod work_instructions_api_tests {
     use super::*;
     use actix_web::{test, web, App};
-    use crucible_backend::services::assets_service;
+    use crucible_backend::services::{assets_service, tools_service, work_centers_service};
     use std::collections::{HashMap, HashSet};
 
     #[rstest]
@@ -28,7 +28,7 @@ mod work_instructions_api_tests {
         let test_db = test_db.await;
         let db = &test_db.db;
 
-        // The optional asset link points at a real asset; the seed plants them.
+        // The asset link is compulsory (spec 2026-12-26); the seed plants assets.
         let asset = assets_service::get_all_assets(db)
             .await
             .expect("fetch assets")
@@ -57,6 +57,7 @@ mod work_instructions_api_tests {
             serde_json::json!({
                 "title": "  Torque the clamp bolts  ",
                 "status": "approved",
+                "asset_id": asset.id,
             }),
         )
         .await;
@@ -103,6 +104,7 @@ mod work_instructions_api_tests {
         let bad: Vec<(serde_json::Value, &str)> = vec![
             (serde_json::json!({}), "missing title"),
             (serde_json::json!({ "title": "   " }), "blank title"),
+            (serde_json::json!({ "title": "x" }), "missing asset"),
             (
                 serde_json::json!({ "title": "x", "asset_id": 2147000000 }),
                 "unknown asset",
@@ -282,5 +284,202 @@ mod work_instructions_api_tests {
             body["message"].as_str().unwrap_or_default().len() > 10,
             "the bad filter must carry a readable message"
         );
+    }
+
+    /// Step authoring (spec 2026-12-26): POST /work-instructions/{id}/steps —
+    /// both prefixes, the auto-numbering and nesting contract, the three-level
+    /// depth cap, and the readable 422/404s. One fat test: every assertion
+    /// needs the same migrated DB, and each one pays a full container boot.
+    #[rstest]
+    #[tokio::test]
+    async fn test_work_instruction_step_authoring(
+        #[future]
+        #[from(test_db)]
+        test_db: TestDb,
+    ) {
+        let test_db = test_db.await;
+        let db = &test_db.db;
+
+        let app = test::init_service(
+            App::new()
+                .app_data(web::Data::new(db.clone()))
+                .configure(crucible_backend::api::work_instructions::config),
+        )
+        .await;
+
+        let asset = assets_service::get_all_assets(db)
+            .await
+            .expect("fetch assets")
+            .into_iter()
+            .next()
+            .expect("a seeded asset");
+        let center = work_centers_service::get_all_work_centers(db)
+            .await
+            .expect("fetch centers")
+            .into_iter()
+            .next()
+            .expect("a seeded center");
+        let tool_id = tools_service::get_all_tools(db)
+            .await
+            .expect("fetch tools")
+            .into_iter()
+            .next()
+            .expect("a seeded tool")
+            .tool
+            .id;
+
+        let post_step = |instruction_id: i64, uri: &str, body: serde_json::Value| {
+            let req = test::TestRequest::post()
+                .uri(&format!("/api/work-instructions/{instruction_id}{uri}"))
+                .set_json(body)
+                .to_request();
+            test::call_service(&app, req)
+        };
+
+        // A fresh instruction to author onto (the asset link is compulsory).
+        let req = test::TestRequest::post()
+            .uri("/api/work-instructions")
+            .set_json(serde_json::json!({ "title": "Authoring target", "asset_id": asset.id }))
+            .to_request();
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), 201);
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        let wi_id = body["data"]["id"].as_i64().expect("instruction id");
+
+        // ── First step: 201, auto-numbered 1/0, authored fields round-trip ──
+        let first = serde_json::json!({
+            "description": "Deburr the weld seam",
+            "work_center_id": center.id,
+            "deliver_to_location": "QC bench",
+            "estimated_time": 12.5,
+            "tool_ids": [tool_id],
+        });
+        let resp = post_step(wi_id, "/steps", first.clone()).await;
+        assert_eq!(resp.status(), 201, "POST .../steps must be reachable");
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        let step1_id = body["data"]["id"].as_i64().expect("step id");
+        assert_eq!(body["data"]["step_number"].as_i64(), Some(1));
+        assert_eq!(body["data"]["sub_number"].as_i64(), Some(0));
+        assert_eq!(body["data"]["deliver_to_location"].as_str(), Some("QC bench"));
+
+        // The bare prefix serves the same route; numbers auto-increment.
+        let req = test::TestRequest::post()
+            .uri(&format!("/work-instructions/{wi_id}/steps"))
+            .set_json(first)
+            .to_request();
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), 201, "the bare prefix must serve POST too");
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        assert!(body["data"]["id"].as_i64().is_some(), "the second step gets an id");
+        assert_eq!(body["data"]["step_number"].as_i64(), Some(2));
+
+        // ── Nesting: a child shares its parent's step number ────────────────
+        let resp = post_step(wi_id, "/steps", serde_json::json!({
+            "description": "Gauge the deburr",
+            "work_center_id": center.id,
+            "deliver_to_location": "Final assembly",
+            "parent_step_id": step1_id,
+        })).await;
+        assert_eq!(resp.status(), 201);
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        let child_id = body["data"]["id"].as_i64().expect("child step id");
+        assert_eq!(body["data"]["step_number"].as_i64(), Some(1), "a child shares its parent's step number");
+        assert_eq!(body["data"]["sub_number"].as_i64(), Some(1));
+
+        let resp = post_step(wi_id, "/steps", serde_json::json!({
+            "description": "Log the gauge reading",
+            "work_center_id": center.id,
+            "deliver_to_location": "Complete",
+            "parent_step_id": child_id,
+        })).await;
+        assert_eq!(resp.status(), 201, "three levels are allowed");
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        let grandchild_id = body["data"]["id"].as_i64().expect("grandchild step id");
+        assert_eq!(body["data"]["step_number"].as_i64(), Some(1));
+        assert_eq!(body["data"]["sub_number"].as_i64(), Some(1));
+
+        // ── The depth cap: a fourth level is a readable 422 ─────────────────
+        let resp = post_step(wi_id, "/steps", serde_json::json!({
+            "description": "One level too many",
+            "work_center_id": center.id,
+            "deliver_to_location": "Complete",
+            "parent_step_id": grandchild_id,
+        })).await;
+        assert_eq!(resp.status(), 422, "steps nest at most three levels");
+
+        // ── A step from another instruction is not a valid parent ───────────
+        let resp = test::call_service(&app, test::TestRequest::get().uri("/api/work-instruction-steps").to_request()).await;
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        let foreign_parent = body["data"]
+            .as_array()
+            .expect("array")
+            .first()
+            .expect("seeded steps")["id"]
+            .as_i64()
+            .expect("seeded step id");
+        let resp = post_step(wi_id, "/steps", serde_json::json!({
+            "description": "Wrong parent",
+            "work_center_id": center.id,
+            "deliver_to_location": "Complete",
+            "parent_step_id": foreign_parent,
+        })).await;
+        assert_eq!(resp.status(), 422, "a foreign parent must be a readable 422");
+
+        // ── Readable 422s for the required fields and unknown tools ─────────
+        let bad: Vec<(serde_json::Value, &str)> = vec![
+            (
+                serde_json::json!({ "work_center_id": center.id, "deliver_to_location": "x" }),
+                "missing description",
+            ),
+            (
+                serde_json::json!({ "description": "x", "work_center_id": center.id }),
+                "missing deliver-to",
+            ),
+            (
+                serde_json::json!({ "description": "x", "deliver_to_location": "x" }),
+                "missing work center",
+            ),
+            (
+                serde_json::json!({
+                    "description": "x",
+                    "work_center_id": center.id,
+                    "deliver_to_location": "x",
+                    "tool_ids": [2147000000],
+                }),
+                "unknown tool",
+            ),
+        ];
+        for (payload, why) in bad {
+            let resp = post_step(wi_id, "/steps", payload).await;
+            assert_eq!(resp.status(), 422, "{why} must be a 422");
+            let body: serde_json::Value = test::read_body_json(resp).await;
+            assert!(
+                body["message"].as_str().unwrap_or_default().len() > 10,
+                "{why} must carry a readable message"
+            );
+        }
+
+        // ── An unknown instruction is a 404, not a step-creation 500 ────────
+        let resp = post_step(2147000000, "/steps", serde_json::json!({
+            "description": "x",
+            "work_center_id": center.id,
+            "deliver_to_location": "x",
+        })).await;
+        assert_eq!(resp.status(), 404, "an unknown instruction must be a 404");
+
+        // ── The routing view carries the authored fields ────────────────────
+        let resp = test::call_service(&app, test::TestRequest::get().uri("/api/work-instruction-steps").to_request()).await;
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        let ours: Vec<&serde_json::Value> = body["data"]
+            .as_array()
+            .expect("array")
+            .iter()
+            .filter(|r| r["work_instruction_id"].as_i64() == Some(wi_id))
+            .collect();
+        assert_eq!(ours.len(), 4, "both prefixes' steps plus the nested chain");
+        let top = ours.iter().find(|r| r["id"].as_i64() == Some(step1_id)).expect("first step");
+        assert_eq!(top["deliver_to_location"].as_str(), Some("QC bench"));
+        assert_eq!(top["tool_ids"].as_array().expect("tool_ids").len(), 1);
+        assert_eq!(top["tool_ids"][0].as_i64(), Some(tool_id as i64));
     }
 }

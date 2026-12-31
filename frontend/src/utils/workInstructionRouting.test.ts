@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   centersForWorkOrder,
-  deliverTo,
   groupStepsByCenter,
   nestChildSteps,
   resolveStepTools,
@@ -42,22 +41,19 @@ describe('resolveStepTools', () => {
     { id: 12, asset_name: 'Torque Wrench', work_center_id: 5 },
     { id: 13, asset_name: 'Caliper', work_center_id: null },
   ];
-  it('bubbles the instance that sits in the step\'s center', () => {
-    expect(resolveStepTools('Torque Wrench', 1, registry)).toEqual([
+  it('bubbles each listed id, in order', () => {
+    expect(resolveStepTools([11, 13], registry)).toEqual([
       { id: 11, name: 'Torque Wrench', destination: '/work-centers/1?tool=11' },
+      { id: 13, name: 'Caliper', destination: '/tools/13' },
     ]);
   });
-  it('shows no entry when no instance of the phrase sits in the step\'s center', () => {
-    expect(resolveStepTools('Caliper', 1, registry)).toEqual([]);
-    expect(resolveStepTools('Marking Pen', 1, registry)).toEqual([]);
+  it('skips an id the registry no longer has', () => {
+    expect(resolveStepTools([11, 99], registry).map((b) => b.id)).toEqual([11]);
   });
-  it('resolves nothing for an unrouted step or empty text', () => {
-    expect(resolveStepTools('Torque Wrench', null, registry)).toEqual([]);
-    expect(resolveStepTools('', 1, registry)).toEqual([]);
-    expect(resolveStepTools(undefined, 1, registry)).toEqual([]);
-  });
-  it('dedupes repeated phrases and trims whitespace', () => {
-    expect(resolveStepTools(' Torque Wrench, Torque Wrench , Caliper', 1, registry).map((b) => b.id)).toEqual([11]);
+  it('resolves nothing for null, undefined or an empty list', () => {
+    expect(resolveStepTools(null, registry)).toEqual([]);
+    expect(resolveStepTools(undefined, registry)).toEqual([]);
+    expect(resolveStepTools([], registry)).toEqual([]);
   });
 });
 
@@ -86,6 +82,28 @@ describe('nestChildSteps', () => {
     const roots = nestChildSteps([step(1, { parent_step_id: 99 }), step(2, { parent_step_id: 2 })]);
     expect(roots.map((r) => r.id)).toEqual([1, 2]);
   });
+
+  it('stamps depth-aware labels from the tree path', () => {
+    const roots = nestChildSteps([
+      step(1, { step_number: 1 }),
+      step(2, { step_number: 1, sub_number: 1, parent_step_id: 1 }),
+      step(3, { step_number: 1, sub_number: 2, parent_step_id: 1 }),
+      step(4, { step_number: 2 }),
+    ]);
+    expect(roots.map((r) => r.label)).toEqual(['1', '2']);
+    expect(roots[0]!.children.map((c) => c.label)).toEqual(['1.1', '1.2']);
+  });
+
+  it('labels a third tier 1.1.1', () => {
+    const roots = nestChildSteps([
+      step(1, { step_number: 1 }),
+      step(2, { step_number: 1, sub_number: 1, parent_step_id: 1 }),
+      step(3, { step_number: 1, sub_number: 1, parent_step_id: 2 }),
+    ]);
+    expect(roots[0]!.label).toBe('1');
+    expect(roots[0]!.children[0]!.label).toBe('1.1');
+    expect(roots[0]!.children[0]!.children[0]!.label).toBe('1.1.1');
+  });
 });
 
 describe('groupStepsByCenter', () => {
@@ -105,33 +123,6 @@ describe('groupStepsByCenter', () => {
 
   it('returns nothing for an instruction with no steps', () => {
     expect(groupStepsByCenter(nestChildSteps([]))).toEqual([]);
-  });
-});
-
-describe('deliverTo', () => {
-  const steps = [step(1, MACH), step(2, TEST), step(3, TEST)];
-
-  it('hands off to the next top-level step in another center', () => {
-    expect(deliverTo(steps, 1)?.id).toBe(2);
-  });
-
-  it('is null when no later step sits in another center', () => {
-    expect(deliverTo(steps, 2)).toBeNull();
-    expect(deliverTo(steps, 3)).toBeNull();
-  });
-
-  it('skips child steps when looking for the handoff', () => {
-    // The only other-center step is a child of step 1, so there is no handoff.
-    const withChild = [step(1, MACH), step(2, { sub_number: 1, parent_step_id: 1, ...TEST }), step(3, MACH)];
-    expect(deliverTo(withChild, 1)).toBeNull();
-  });
-
-  it('is null for an unrouted step', () => {
-    expect(deliverTo([step(1, UNROUTED), step(2, TEST)], 1)).toBeNull();
-  });
-
-  it('is null for an unknown step id', () => {
-    expect(deliverTo(steps, 99)).toBeNull();
   });
 });
 

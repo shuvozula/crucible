@@ -30,6 +30,7 @@ mod m20261220_036_create_tools;
 mod m20261220_038_work_station_is_cabinet;
 mod m20261224_040_create_equipment;
 mod m20261224_042_instance_cage_lot;
+mod m20261226_043_step_authoring;
 // Registered last in the Migrator vector, after the data migrations — a schema
 // change that must run after the seeds; see the file header.
 mod m20261214_026_drop_item_lot_number;
@@ -56,6 +57,7 @@ mod d20261219_034_seed_work_instructions;
 mod d20261220_037_seed_tools;
 mod d20261220_039_seed_cabinets;
 mod d20261224_041_seed_equipment;
+mod d20261226_044_backfill_step_tools;
 
 // Re-export plumbing at crate root so submodules can access it.
 pub use schema_util::exec_raw_sql;
@@ -99,6 +101,10 @@ impl MigratorTrait for Migrator {
             // `inventory_lot_id`. Registered here rather than with m026 so the
             // column exists before d041 assigns the spares' lot.
             Box::new(m20261224_042_instance_cage_lot::Migration) as Box<dyn MigrationTrait>,
+            // Step authoring (spec 2026-12-26): step_tools join, deliver-to
+            // column, asset FK + NOT NULL. Before the seeds so d044 can
+            // backfill into the fresh table/column.
+            Box::new(m20261226_043_step_authoring::Migration) as Box<dyn MigrationTrait>,
             // ── Data migrations (seed/reference data — always runs last) ──
             Box::new(d20250101_001_db_seed_data::Migration) as Box<dyn MigrationTrait>,
             Box::new(d20250602_005_bom_seed_data::Migration) as Box<dyn MigrationTrait>,
@@ -126,6 +132,9 @@ impl MigratorTrait for Migrator {
             Box::new(d20261220_039_seed_cabinets::Migration) as Box<dyn MigrationTrait>,
             // Derives the tools registry from the steps' own required_tools text.
             Box::new(d20261220_037_seed_tools::Migration) as Box<dyn MigrationTrait>,
+            // Backfills step_tools + deliver-to for the seeded steps — after
+            // d037 so the registry rows it matches against exist.
+            Box::new(d20261226_044_backfill_step_tools::Migration) as Box<dyn MigrationTrait>,
             // Equipment instances: resolves against d030's stations and d029's
             // assets, so it has to run after both.
             Box::new(d20261224_041_seed_equipment::Migration) as Box<dyn MigrationTrait>,
