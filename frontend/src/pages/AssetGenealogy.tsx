@@ -11,9 +11,15 @@ const readGenealogyId = (): number | null => {
   return Number.isInteger(id) && id > 0 ? id : null;
 };
 
+const TABS = [
+  {key: 'tree', label: 'BOM TREE'},
+  {key: 'product', label: 'PRODUCT'},
+];
+
 const AssetGenealogy: React.FC = () => {
   // The route is authoritative — back/forward and moduleNavigator re-read it.
   const [entryId, setEntryId] = useState<number | null>(readGenealogyId);
+  const [tab, setTab] = useState('tree');
   useEffect(() => {
     const sync = () => setEntryId(readGenealogyId());
     window.addEventListener('popstate', sync);
@@ -25,8 +31,34 @@ const AssetGenealogy: React.FC = () => {
     <div className="p-6">
       <div className="mb-4 flex items-center gap-4">
         <h2 className="text-xl font-semibold text-[#fafafa]">Genealogy</h2>
+        <div className="flex gap-1 rounded-md border border-[#27272a] bg-[#1c1c1f] p-1">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTab(t.key)}
+              className={`rounded px-3 py-1 text-xs font-semibold tracking-wide transition-colors ${
+                tab === t.key ? 'bg-violet-500/20 text-violet-300' : 'text-[#71717a] hover:text-[#a1a1aa]'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
-      <AssetGenealogyTree highlightId={entryId} heightClass="h-[calc(100vh-13rem)]" />
+      {tab === 'tree' ? (
+        <AssetGenealogyTree highlightId={entryId} heightClass="h-[calc(100vh-13rem)]" />
+      ) : (
+        // The teardown sim is a self-contained offline page; the iframe keeps its
+        // WebGL context and console out of the app bundle. Mounted only on the tab.
+        <iframe
+          src="/sim/astra4-live.html"
+          title="Rocket 058 — interactive product view"
+          className="w-full rounded-lg border border-[#27272a] bg-[#ece7dd]"
+          style={{height: 'calc(100vh - 13rem)'}}
+          allow="fullscreen"
+        />
+      )}
     </div>
   );
 };
